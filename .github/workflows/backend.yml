@@ -1,0 +1,62 @@
+name: Backend CI
+
+on:
+  pull_request:
+    paths:
+      - 'services/**'
+      - 'database/**'
+      - 'packages/**'
+      - 'infra/docker/**'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/backend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - 'database/**'
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: memento
+          POSTGRES_PASSWORD: memento_ci_only
+          POSTGRES_DB: memento
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://memento:memento_ci_only@localhost:5432/memento?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.12.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Validate Prisma schema
+        run: pnpm --filter @memento/database validate
+      - name: Typecheck services
+        run: pnpm --filter "./services/*" typecheck
+      - name: Build services
+        run: pnpm --filter "./services/*" build
+      - name: Unit tests
+        run: pnpm --filter "./services/*" test:unit
+      - name: Validate API Docker image build
+        run: docker build -f infra/docker/Dockerfile.api -t memento-api:ci .

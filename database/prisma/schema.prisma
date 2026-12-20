@@ -1,0 +1,106 @@
+// Memento PostgreSQL 17 Prisma Schema (Phase 1 Foundation)
+//
+// IMPORTANT:
+// This Phase 1 schema establishes the Prisma datasource, generator, and canonical
+// enums from Section 8.1 of the Memento Production Technical Architecture.
+// The complete production models (User, Device, MediaItem, MediaLocation,
+// ExpirationSchedule, ExpirationRule, CleanupBatch, CleanupItem, CleanupOperation,
+// TrashItem, LifecycleEvent, SyncEvent, DeviceCommand, Notification, WatchRoot,
+// ProtectedItem, AppSetting, AuditEvent, MediaObject), relations, indexes, RLS
+// policies, and initial migration belong to Phase 2 (DB-001 / DB-004).
+//
+// See docs/architecture/unresolved-questions.md for minor PDF truncation items
+// that must be reviewed prior to Phase 2 migration authoring.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Platform {
+  WINDOWS
+  ANDROID
+  WEB
+}
+
+enum DeviceStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+  LOST
+  DELETED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+  OTHER
+}
+
+// Note: EXPIRING_SOON is a derived display state per Section 10, retained in the
+// canonical enum per Section 8.1 pending Phase 2/3 confirmation.
+enum LifecycleState {
+  DETECTED
+  STABILITY_CHECK
+  AWAITING_DECISION
+  ACTIVE
+  EXPIRING_SOON
+  EXPIRED
+  AWAITING_USER_REVIEW
+  USER_CONFIRMED
+  AWAITING_PLATFORM_APPROVAL
+  TRASH_PENDING
+  TRASHED
+  RESTORED
+  MISSING
+  FAILED
+  KEPT_FOREVER
+  PERMANENTLY_DELETED
+  DEVICE_REVOKED
+}
+
+enum OperationType {
+  TRASH
+  RESTORE
+  PERMANENT_DELETE
+  VAULT_UPLOAD
+  VAULT_DELETE
+}
+
+enum OperationStatus {
+  CREATED
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
+enum CommandStatus {
+  CREATED
+  DELIVERED
+  ACKNOWLEDGED
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  CANCELLED
+}
+
+enum CleanupBatchStatus {
+  OPEN
+  PARTIALLY_CONFIRMED
+  CONFIRMED
+  COMPLETED
+  DISMISSED
+}
+
+enum SyncDirection {
+  PUSH
+  PULL
+}

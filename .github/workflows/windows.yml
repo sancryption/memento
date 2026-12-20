@@ -1,0 +1,33 @@
+name: Windows CI
+
+on:
+  pull_request:
+    paths:
+      - 'apps/windows/**'
+      - 'packages/generated-clients/csharp/**'
+      - '.github/workflows/windows.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/windows/**'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: apps/windows/global.json
+      - name: Restore dependencies
+        run: dotnet restore Memento.sln
+      - name: Build solution
+        run: dotnet build Memento.sln --configuration Release --no-restore
+      - name: Run unit tests
+        run: dotnet test Memento.Tests/Memento.Tests.csproj --configuration Release --no-build

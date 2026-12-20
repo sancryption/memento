@@ -1,0 +1,493 @@
+openapi: 3.1.0
+info:
+  title: Memento API
+  version: 1.0.0
+  description: Canonical Memento production API contract (Section 13 of Memento Production Technical Architecture). Domain placeholder pending owner approval.
+servers:
+  - url: https://api.memento.example.com/v1
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+  /ready:
+    get:
+      operationId: getReadiness
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /auth/session:
+    post:
+      operationId: createAuthSession
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      operationId: logoutSession
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+  /auth/refresh:
+    post:
+      operationId: refreshAuthSession
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /devices:
+    get:
+      operationId: listDevices
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: registerDevice
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /devices/{id}:
+    patch:
+      operationId: updateDevice
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /devices/{id}/revoke:
+    post:
+      operationId: revokeDevice
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+  /devices/{id}/commands:
+    post:
+      operationId: createDeviceCommand
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /devices/{id}/commands/{commandId}/ack:
+    post:
+      operationId: acknowledgeDeviceCommand
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/CommandId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /settings:
+    get:
+      operationId: getSettings
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+    patch:
+      operationId: updateSettings
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+  /rules:
+    post:
+      operationId: createExpirationRule
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /rules/{id}:
+    patch:
+      operationId: updateExpirationRule
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteExpirationRule
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+  /media:
+    post:
+      operationId: registerMediaItem
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /media/{id}:
+    get:
+      operationId: getMediaItem
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /media/{id}/expiration:
+    patch:
+      operationId: updateMediaExpiration
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /media/{id}/extend:
+    post:
+      operationId: extendMediaExpiration
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /media/{id}/keep-forever:
+    post:
+      operationId: keepMediaForever
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /calendar:
+    get:
+      operationId: listCalendar
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          $ref: '#/components/responses/CalendarResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /calendar/dates/{date}:
+    get:
+      operationId: getCalendarDate
+      parameters:
+        - $ref: '#/components/parameters/LocalDate'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+  /cleanup-batches:
+    post:
+      operationId: createCleanupBatch
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cleanup-batches/{id}:
+    get:
+      operationId: getCleanupBatch
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /cleanup-batches/{id}/confirm:
+    post:
+      operationId: confirmCleanup
+      parameters:
+        - $ref: '#/components/parameters/BatchId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmCleanupRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cleanup-items/{id}/skip:
+    post:
+      operationId: skipCleanupItem
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /operations/{id}/restore:
+    post:
+      operationId: restoreOperation
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /operations/{id}/permanent-delete:
+    post:
+      operationId: permanentlyDeleteOperation
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /sync/push:
+    post:
+      operationId: pushSyncEvents
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+  /sync/pull:
+    get:
+      operationId: pullSyncEvents
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+  /media-vault/uploads:
+    post:
+      operationId: createVaultUpload
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          $ref: '#/components/responses/OkEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /media-vault/uploads/{id}/complete:
+    post:
+      operationId: completeVaultUpload
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /media-vault/{id}/download:
+    get:
+      operationId: getVaultDownload
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /media-vault/{id}:
+    delete:
+      operationId: deleteVaultObject
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /account/export:
+    post:
+      operationId: requestAccountExport
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /account/delete:
+    post:
+      operationId: requestAccountDeletion
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BatchId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CommandId:
+      name: commandId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    From:
+      name: from
+      in: query
+      schema:
+        type: string
+        format: date
+    To:
+      name: to
+      in: query
+      schema:
+        type: string
+        format: date
+    LocalDate:
+      name: date
+      in: path
+      required: true
+      schema:
+        type: string
+        format: date
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+  schemas:
+    ConfirmCleanupRequest:
+      type: object
+      required:
+        - selectedItems
+        - confirmationText
+      properties:
+        selectedItems:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required:
+              - itemId
+              - expectedVersion
+            properties:
+              itemId:
+                type: string
+                format: uuid
+              expectedVersion:
+                type: integer
+                minimum: 1
+        confirmationText:
+          type: string
+          const: MOVE_TO_RECOVERABLE_TRASH
+    ApiError:
+      type: object
+      required:
+        - error
+        - requestId
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+        requestId:
+          type: string
+          format: uuid
+  responses:
+    OkEnvelope:
+      description: Standard JSON response envelope
+      content:
+        application/json:
+          schema:
+            type: object
+    CalendarResponse:
+      description: Virtual calendar projection response
+      content:
+        application/json:
+          schema:
+            type: object
+    CommandAccepted:
+      description: Local device command or async job accepted (not a success result)
+      content:
+        application/json:
+          schema:
+            type: object
+    NoContent:
+      description: Completed with no response body
+    Unauthorized:
+      description: Authentication required
+    Forbidden:
+      description: Forbidden or feature disabled
+    NotFound:
+      description: Resource not found
+    Conflict:
+      description: Version, idempotency, or command conflict
+    ServiceUnavailable:
+      description: Required dependency unavailable

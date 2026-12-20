@@ -1,0 +1,132 @@
+// AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
+// Contract hash: a6da79d9f35410d8
+package com.memento.generated
+
+enum class Platform {
+    WINDOWS,
+    ANDROID,
+    WEB,
+}
+
+enum class DeviceStatus {
+    PENDING,
+    ACTIVE,
+    REVOKED,
+    LOST,
+    DELETED,
+}
+
+enum class MediaType {
+    IMAGE,
+    VIDEO,
+    DOCUMENT,
+    OTHER,
+}
+
+enum class LifecycleState {
+    DETECTED,
+    STABILITY_CHECK,
+    AWAITING_DECISION,
+    ACTIVE,
+    EXPIRING_SOON,
+    EXPIRED,
+    AWAITING_USER_REVIEW,
+    USER_CONFIRMED,
+    AWAITING_PLATFORM_APPROVAL,
+    TRASH_PENDING,
+    TRASHED,
+    RESTORED,
+    MISSING,
+    FAILED,
+    KEPT_FOREVER,
+    PERMANENTLY_DELETED,
+    DEVICE_REVOKED,
+}
+
+enum class OperationType {
+    TRASH,
+    RESTORE,
+    PERMANENT_DELETE,
+    VAULT_UPLOAD,
+    VAULT_DELETE,
+}
+
+enum class OperationStatus {
+    CREATED,
+    QUEUED,
+    RUNNING,
+    SUCCEEDED,
+    FAILED,
+    CANCELLED,
+    EXPIRED,
+}
+
+enum class CommandStatus {
+    CREATED,
+    DELIVERED,
+    ACKNOWLEDGED,
+    SUCCEEDED,
+    FAILED,
+    EXPIRED,
+    CANCELLED,
+}
+
+enum class CleanupBatchStatus {
+    OPEN,
+    PARTIALLY_CONFIRMED,
+    CONFIRMED,
+    COMPLETED,
+    DISMISSED,
+}
+
+enum class SyncDirection {
+    PUSH,
+    PULL,
+}
+
+enum class ConfirmationToken {
+    MOVE_TO_RECOVERABLE_TRASH,
+}
+
+object MementoApiContract {
+    const val CONTRACT_HASH = "a6da79d9f35410d8"
+    val OPERATIONS: List<String> = listOf(
+        "getHealth",
+        "getReadiness",
+        "createAuthSession",
+        "logoutSession",
+        "refreshAuthSession",
+        "listDevices",
+        "registerDevice",
+        "updateDevice",
+        "revokeDevice",
+        "createDeviceCommand",
+        "acknowledgeDeviceCommand",
+        "getSettings",
+        "updateSettings",
+        "createExpirationRule",
+        "updateExpirationRule",
+        "deleteExpirationRule",
+        "registerMediaItem",
+        "getMediaItem",
+        "updateMediaExpiration",
+        "extendMediaExpiration",
+        "keepMediaForever",
+        "listCalendar",
+        "getCalendarDate",
+        "createCleanupBatch",
+        "getCleanupBatch",
+        "confirmCleanup",
+        "skipCleanupItem",
+        "restoreOperation",
+        "permanentlyDeleteOperation",
+        "pushSyncEvents",
+        "pullSyncEvents",
+        "createVaultUpload",
+        "completeVaultUpload",
+        "getVaultDownload",
+        "deleteVaultObject",
+        "requestAccountExport",
+        "requestAccountDeletion",
+    )
+}

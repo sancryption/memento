@@ -1,0 +1,47 @@
+{
+  "name": "memento",
+  "private": true,
+  "description": "Memento cross-device temporary-media management monorepo (production engineering foundation).",
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "pnpm --filter @memento/web dev",
+    "dev:api": "pnpm --filter @memento/api dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:unit": "turbo run test:unit",
+    "test:integration": "turbo run test:integration",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,cjs,json,yaml,yml,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,cjs,json,yaml,yml,md}\"",
+    "contracts:validate": "node scripts/validate-contracts/validate.mjs",
+    "clients:generate": "node scripts/generate-clients/generate.mjs",
+    "clients:check-drift": "node scripts/generate-clients/generate.mjs --check",
+    "security:check": "node scripts/security/check-defaults.mjs",
+    "db:validate": "pnpm --filter @memento/database validate",
+    "db:generate": "pnpm --filter @memento/database generate",
+    "local:up": "docker compose -f infra/docker/docker-compose.yml up -d",
+    "local:down": "docker compose -f infra/docker/docker-compose.yml down",
+    "local:logs": "docker compose -f infra/docker/docker-compose.yml logs -f",
+    "local:reset": "node scripts/security/confirm-local-reset.mjs",
+    "windows:build": "dotnet build apps/windows/Memento.sln --configuration Release",
+    "windows:test": "dotnet test apps/windows/Memento.sln --configuration Release --no-build",
+    "android:build": "cmd /c \"cd apps\\android && gradlew.bat assembleDebug\"",
+    "android:test": "cmd /c \"cd apps\\android && gradlew.bat testDebugUnitTest\"",
+    "android:lint": "cmd /c \"cd apps\\android && gradlew.bat lintDebug\"",
+    "tf:fmt": "terraform fmt -check -recursive infra/terraform",
+    "tf:validate:dev": "terraform -chdir=infra/terraform/environments/dev init -backend=false && terraform -chdir=infra/terraform/environments/dev validate",
+    "tf:validate:staging": "terraform -chdir=infra/terraform/environments/staging init -backend=false && terraform -chdir=infra/terraform/environments/staging validate"
+  },
+  "devDependencies": {
+    "prettier": "3.5.3",
+    "turbo": "2.5.4",
+    "typescript": "5.8.3",
+    "tsx": "4.19.4"
+  }
+}

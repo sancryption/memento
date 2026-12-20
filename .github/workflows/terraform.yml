@@ -1,0 +1,30 @@
+name: Terraform CI
+
+on:
+  pull_request:
+    paths:
+      - 'infra/terraform/**'
+      - '.github/workflows/terraform.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        environment: [dev, staging, prod]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.9.8'
+      - name: Terraform format check
+        run: terraform fmt -check -recursive infra/terraform
+      - name: Terraform init (backend disabled)
+        run: terraform -chdir=infra/terraform/environments/${{ matrix.environment }} init -backend=false
+      - name: Terraform validate
+        run: terraform -chdir=infra/terraform/environments/${{ matrix.environment }} validate
+      # No automatic terraform apply in Phase 1. Production apply requires explicit
+      # approval gates and AWS OIDC role assumption configured by the project owner.

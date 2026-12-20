@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Memento Canonical Enums",
+  "version": "1.0.0",
+  "enums": {
+    "Platform": ["WINDOWS", "ANDROID", "WEB"],
+    "DeviceStatus": ["PENDING", "ACTIVE", "REVOKED", "LOST", "DELETED"],
+    "MediaType": ["IMAGE", "VIDEO", "DOCUMENT", "OTHER"],
+    "LifecycleState": [
+      "DETECTED",
+      "STABILITY_CHECK",
+      "AWAITING_DECISION",
+      "ACTIVE",
+      "EXPIRING_SOON",
+      "EXPIRED",
+      "AWAITING_USER_REVIEW",
+      "USER_CONFIRMED",
+      "AWAITING_PLATFORM_APPROVAL",
+      "TRASH_PENDING",
+      "TRASHED",
+      "RESTORED",
+      "MISSING",
+      "FAILED",
+      "KEPT_FOREVER",
+      "PERMANENTLY_DELETED",
+      "DEVICE_REVOKED"
+    ],
+    "OperationType": [
+      "TRASH",
+      "RESTORE",
+      "PERMANENT_DELETE",
+      "VAULT_UPLOAD",
+      "VAULT_DELETE"
+    ],
+    "OperationStatus": [
+      "CREATED",
+      "QUEUED",
+      "RUNNING",
+      "SUCCEEDED",
+      "FAILED",
+      "CANCELLED",
+      "EXPIRED"
+    ],
+    "CommandStatus": [
+      "CREATED",
+      "DELIVERED",
+      "ACKNOWLEDGED",
+      "SUCCEEDED",
+      "FAILED",
+      "EXPIRED",
+      "CANCELLED"
+    ],
+    "CleanupBatchStatus": [
+      "OPEN",
+      "PARTIALLY_CONFIRMED",
+      "CONFIRMED",
+      "COMPLETED",
+      "DISMISSED"
+    ],
+    "SyncDirection": ["PUSH", "PULL"],
+    "ConfirmationToken": ["MOVE_TO_RECOVERABLE_TRASH"]
+  }
+}

@@ -1,0 +1,40 @@
+name: Contracts & Security Defaults
+
+on:
+  pull_request:
+    paths:
+      - 'packages/contracts/**'
+      - 'packages/schemas/**'
+      - 'packages/generated-clients/**'
+      - 'packages/test-fixtures/**'
+      - 'scripts/**'
+      - '.env.example'
+      - '.github/workflows/contracts.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/contracts/**'
+      - 'packages/schemas/**'
+      - 'packages/generated-clients/**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - name: Validate canonical contracts
+        run: node scripts/validate-contracts/validate.mjs
+      - name: Check generated client drift
+        run: node scripts/generate-clients/generate.mjs --check
+      - name: Verify safe default feature flags and fail-closed guards
+        run: node scripts/security/check-defaults.mjs
+      - name: Secret scanning (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

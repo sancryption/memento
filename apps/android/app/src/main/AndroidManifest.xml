@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Phase 1: Do not request unrestricted storage permissions or MANAGE_EXTERNAL_STORAGE. -->
+    <!-- Scoped media permissions (READ_MEDIA_IMAGES / READ_MEDIA_VIDEO) and POST_NOTIFICATIONS -->
+    <!-- will be introduced with user-facing permission rationale flows in Phase 7. -->
+    <application
+        android:allowBackup="false"
+        android:label="Memento"
+        android:supportsRtl="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

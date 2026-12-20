@@ -1,0 +1,16 @@
+# Code Owners for Memento
+# Replace @memento-team-* placeholders with real GitHub teams before enabling branch protection.
+
+* @memento-team-architecture
+/apps/web/ @memento-team-web
+/apps/windows/ @memento-team-windows
+/apps/android/ @memento-team-android
+/services/ @memento-team-backend
+/database/ @memento-team-database @memento-team-security
+/packages/contracts/ @memento-team-architecture @memento-team-backend
+/packages/generated-clients/ @memento-team-architecture
+/infra/ @memento-team-infra @memento-team-security
+/.github/ @memento-team-infra @memento-team-security
+/SECURITY.md @memento-team-security
+/docs/threat-model/ @memento-team-security
+/docs/privacy/ @memento-team-security

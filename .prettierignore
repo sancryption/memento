@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+build
+coverage
+packages/generated-clients
+pnpm-lock.yaml
+apps/windows
+apps/android
+*.tsbuildinfo

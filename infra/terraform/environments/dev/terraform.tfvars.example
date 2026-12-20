@@ -1,0 +1,5 @@
+# Example variable values for dev (copy to dev.tfvars outside Git).
+environment = "dev"
+aws_region  = "us-east-1"
+dr_region   = "us-west-2"
+domain_name = "dev.memento.example.com"

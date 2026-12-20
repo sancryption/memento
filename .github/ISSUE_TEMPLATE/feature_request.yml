@@ -1,0 +1,21 @@
+name: Feature request
+description: Propose a change aligned with the Memento Production Technical Architecture
+labels: ["enhancement"]
+body:
+  - type: input
+    id: backlog_id
+    attributes:
+      label: Architecture backlog ID (if applicable)
+      placeholder: e.g., BE-007, WIN-012, WEB-005
+  - type: textarea
+    id: description
+    attributes:
+      label: Proposal
+    validations:
+      required: true
+  - type: textarea
+    id: safety_impact
+    attributes:
+      label: Privacy, security, and destructive-operation impact
+    validations:
+      required: true

@@ -1,0 +1,24 @@
+{
+  "title": "Memento Sync Event Contract",
+  "version": "1.0.0",
+  "requiredFields": [
+    "clientEventId",
+    "userId",
+    "deviceId",
+    "aggregateType",
+    "aggregateId",
+    "baseVersion",
+    "eventType",
+    "payloadCiphertext",
+    "occurredAt",
+    "clientTimezone",
+    "idempotencyKey"
+  ],
+  "signatureHeaders": [
+    "X-Memento-Device-Id",
+    "X-Memento-Key-Id",
+    "X-Memento-Timestamp",
+    "X-Memento-Nonce",
+    "X-Memento-Signature"
+  ]
+}

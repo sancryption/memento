@@ -1,0 +1,5 @@
+# Example variable values for prod (copy to prod.tfvars outside Git).
+environment = "prod"
+aws_region  = "us-east-1"
+dr_region   = "us-west-2"
+domain_name = "prod.memento.example.com"

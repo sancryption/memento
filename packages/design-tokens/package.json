@@ -1,0 +1,6 @@
+{
+  "name": "@memento/design-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared design token boundary (colors, typography, spacing, semantic states). Final branding pending owner approval."
+}

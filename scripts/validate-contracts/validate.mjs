@@ -1,0 +1,97 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = process.cwd();
+
+function fail(msg) {
+  console.error(`[contracts:validate] ERROR: ${msg}`);
+  process.exitCode = 1;
+}
+
+function readJson(relPath) {
+  const full = resolve(root, relPath);
+  const raw = readFileSync(full, 'utf8');
+  return JSON.parse(raw);
+}
+
+// 1. Validate canonical JSON contracts
+const enumsDoc = readJson('packages/contracts/schemas/enums.json');
+const lifecycleDoc = readJson('packages/contracts/lifecycle.json');
+const syncEventDoc = readJson('packages/contracts/events/sync-event.json');
+const safetyFixtures = readJson('packages/test-fixtures/lifecycle/safety-cases.json');
+
+const lifecycleStates = new Set(enumsDoc.enums?.LifecycleState ?? []);
+if (lifecycleStates.size === 0) {
+  fail('enums.json is missing LifecycleState enum values.');
+}
+
+for (const transition of lifecycleDoc.transitions ?? []) {
+  if (!lifecycleStates.has(transition.from)) {
+    fail(`lifecycle.json invalid "from" state: ${transition.from}`);
+  }
+  if (!lifecycleStates.has(transition.to)) {
+    fail(`lifecycle.json invalid "to" state: ${transition.to}`);
+  }
+}
+
+// Safety invariant check: ACTIVE -> TRASHED / PERMANENTLY_DELETED must never exist
+for (const transition of lifecycleDoc.transitions ?? []) {
+  if (
+    transition.from === 'ACTIVE' &&
+    ['TRASH_PENDING', 'TRASHED', 'PERMANENTLY_DELETED'].includes(transition.to)
+  ) {
+    fail(`Unsafe transition detected: ${transition.from} -> ${transition.to}`);
+  }
+}
+
+if (!Array.isArray(syncEventDoc.requiredFields) || syncEventDoc.requiredFields.length < 10) {
+  fail('sync-event.json missing required event fields.');
+}
+
+if (!Array.isArray(safetyFixtures.cases) || safetyFixtures.cases.length === 0) {
+  fail('lifecycle safety fixtures must contain at least one test case.');
+}
+
+// 2. Validate OpenAPI 3.1 skeleton and internal $ref integrity
+const openapi = readFileSync(resolve(root, 'packages/contracts/openapi.yaml'), 'utf8');
+if (!openapi.includes('openapi: 3.1.0')) {
+  fail('openapi.yaml must declare openapi: 3.1.0');
+}
+if (!openapi.includes('/cleanup-batches/{id}/confirm:')) {
+  fail('openapi.yaml missing /cleanup-batches/{id}/confirm endpoint.');
+}
+if (!openapi.includes('MOVE_TO_RECOVERABLE_TRASH')) {
+  fail('openapi.yaml missing MOVE_TO_RECOVERABLE_TRASH confirmation constant.');
+}
+
+// Verify every $ref '#/components/<section>/<name>' is defined in openapi.yaml
+const refRegex = /\$ref:\s*'#\/components\/(parameters|schemas|responses)\/([A-Za-z0-9_]+)'/g;
+let match;
+const refs = new Set();
+while ((match = refRegex.exec(openapi)) !== null) {
+  refs.add(`${match[1]}:${match[2]}`);
+}
+for (const ref of refs) {
+  const [section, name] = ref.split(':');
+  const defPattern = new RegExp(`^    ${name}:`, 'm');
+  if (!defPattern.test(openapi)) {
+    fail(`Unresolved OpenAPI $ref: #/components/${section}/${name}`);
+  }
+}
+
+// Verify unique operationIds
+const opIds = new Set();
+const opIdRegex = /operationId:\s*([A-Za-z0-9_]+)/g;
+while ((match = opIdRegex.exec(openapi)) !== null) {
+  const id = match[1];
+  if (opIds.has(id)) {
+    fail(`Duplicate OpenAPI operationId: ${id}`);
+  }
+  opIds.add(id);
+}
+
+if (!process.exitCode) {
+  console.log(
+    `[contracts:validate] OK (${opIds.size} operations, ${refs.size} component refs, ${lifecycleStates.size} lifecycle states, ${lifecycleDoc.transitions.length} transitions).`,
+  );
+}

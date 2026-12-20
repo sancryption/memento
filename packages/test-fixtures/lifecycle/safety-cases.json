@@ -1,0 +1,19 @@
+{
+  "description": "Cross-platform lifecycle transition safety fixtures (Phase 1 baseline).",
+  "cases": [
+    {
+      "id": "expired-must-not-auto-delete",
+      "from": "ACTIVE",
+      "event": "EXPIRATION_INSTANT_PASSED",
+      "expectedTo": "EXPIRED",
+      "mustNotTransitionTo": ["TRASH_PENDING", "TRASHED", "PERMANENTLY_DELETED"]
+    },
+    {
+      "id": "command-delivery-is-not-trashed",
+      "from": "USER_CONFIRMED",
+      "event": "COMMAND_DELIVERED",
+      "expectedTo": "TRASH_PENDING",
+      "mustNotTransitionTo": ["TRASHED", "PERMANENTLY_DELETED"]
+    }
+  ]
+}

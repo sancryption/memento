@@ -1,0 +1,67 @@
+# Dependencies
+node_modules/
+.pnp.*
+.pnpm-store/
+
+# Builds and caches
+dist/
+build/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+secrets/
+
+# Local databases & user data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.local-data/
+
+# .NET / Windows
+apps/windows/**/bin/
+apps/windows/**/obj/
+apps/windows/**/*.user
+apps/windows/**/TestResults/
+apps/windows/**/*.msix
+apps/windows/**/*.msixbundle
+.vs/
+
+# Android / Gradle
+apps/android/.gradle/
+apps/android/**/build/
+apps/android/local.properties
+apps/android/.idea/
+*.apk
+*.aab
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!*.tfvars.example
+
+# OS & editors
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json

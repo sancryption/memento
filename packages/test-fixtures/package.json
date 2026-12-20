@@ -1,0 +1,6 @@
+{
+  "name": "@memento/test-fixtures",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-platform fixtures for lifecycle, sync, scheduling, authorization, and destructive-operation tests."
+}

@@ -1,0 +1,5 @@
+# Example variable values for staging (copy to staging.tfvars outside Git).
+environment = "staging"
+aws_region  = "us-east-1"
+dr_region   = "us-west-2"
+domain_name = "staging.memento.example.com"

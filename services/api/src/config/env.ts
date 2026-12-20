@@ -1,0 +1,29 @@
+import { z } from 'zod';
+
+const booleanString = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((v) => v === 'true');
+
+export const apiEnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  APP_ENV: z.enum(['local', 'dev', 'staging', 'prod']).default('local'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  API_HOST: z.string().min(1).default('0.0.0.0'),
+  API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  DATABASE_URL: z.string().optional(),
+  SQS_ENDPOINT_URL: z.string().optional(),
+  SQS_EXPIRATION_QUEUE_URL: z.string().optional(),
+  COGNITO_USER_POOL_ID: z.string().optional(),
+  COGNITO_APP_CLIENT_ID: z.string().optional(),
+  FEATURE_VAULT_ENABLED: booleanString,
+  FEATURE_REMOTE_CLEANUP_COMMANDS_ENABLED: booleanString,
+  FEATURE_BROWSER_PUSH_ENABLED: booleanString,
+  FEATURE_EXPERIMENTAL_HEURISTICS_ENABLED: booleanString,
+});
+
+export type ApiEnv = z.infer<typeof apiEnvSchema>;
+
+export function loadApiEnv(raw: NodeJS.ProcessEnv = process.env): ApiEnv {
+  return apiEnvSchema.parse(raw);
+}

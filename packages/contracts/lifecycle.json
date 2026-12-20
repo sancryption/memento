@@ -1,0 +1,36 @@
+{
+  "title": "Memento Lifecycle Transition Contract",
+  "version": "1.0.0",
+  "derivedStates": ["EXPIRING_SOON"],
+  "invariants": [
+    "EXPIRATION_NEVER_DELETES_AUTOMATICALLY",
+    "CLEANUP_REQUIRES_EXPLICIT_VERSIONED_CONFIRMATION",
+    "PERMANENT_DELETE_REQUIRES_SEPARATE_ACTION",
+    "COMMAND_DELIVERY_IS_NOT_SUCCESS"
+  ],
+  "transitions": [
+    { "from": "DETECTED", "to": "STABILITY_CHECK", "actor": "client_watcher" },
+    { "from": "STABILITY_CHECK", "to": "AWAITING_DECISION", "actor": "client_worker" },
+    { "from": "STABILITY_CHECK", "to": "FAILED", "actor": "client_worker" },
+    { "from": "AWAITING_DECISION", "to": "ACTIVE", "actor": "user_or_rule" },
+    { "from": "AWAITING_DECISION", "to": "KEPT_FOREVER", "actor": "user" },
+    { "from": "ACTIVE", "to": "EXPIRED", "actor": "scheduler" },
+    { "from": "ACTIVE", "to": "KEPT_FOREVER", "actor": "user" },
+    { "from": "ACTIVE", "to": "MISSING", "actor": "client_reconciler" },
+    { "from": "EXPIRED", "to": "AWAITING_USER_REVIEW", "actor": "review_service" },
+    { "from": "AWAITING_USER_REVIEW", "to": "USER_CONFIRMED", "actor": "user" },
+    { "from": "AWAITING_USER_REVIEW", "to": "ACTIVE", "actor": "user_extend" },
+    { "from": "AWAITING_USER_REVIEW", "to": "KEPT_FOREVER", "actor": "user" },
+    { "from": "USER_CONFIRMED", "to": "AWAITING_PLATFORM_APPROVAL", "actor": "client" },
+    { "from": "USER_CONFIRMED", "to": "TRASH_PENDING", "actor": "client" },
+    { "from": "AWAITING_PLATFORM_APPROVAL", "to": "TRASH_PENDING", "actor": "platform_user_approved" },
+    { "from": "AWAITING_PLATFORM_APPROVAL", "to": "FAILED", "actor": "platform_user_denied" },
+    { "from": "TRASH_PENDING", "to": "TRASHED", "actor": "client_platform" },
+    { "from": "TRASH_PENDING", "to": "MISSING", "actor": "client_validator" },
+    { "from": "TRASH_PENDING", "to": "FAILED", "actor": "client_platform" },
+    { "from": "TRASHED", "to": "RESTORED", "actor": "user_client" },
+    { "from": "TRASHED", "to": "PERMANENTLY_DELETED", "actor": "user_recent_auth" },
+    { "from": "RESTORED", "to": "ACTIVE", "actor": "user" },
+    { "from": "RESTORED", "to": "KEPT_FOREVER", "actor": "user" }
+  ]
+}
