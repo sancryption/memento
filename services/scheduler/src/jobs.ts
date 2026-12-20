@@ -1,0 +1,33 @@
+export const claimJobSql = `
+WITH candidate AS (
+ SELECT id FROM "DurableJob"
+ WHERE ((status IN ('READY','RETRY_WAIT') AND "dueAt" <= now())
+ OR (status = 'LEASED' AND "leaseUntil" <= now())) AND attempts < "maxAttempts"
+ ORDER BY "dueAt", id FOR UPDATE SKIP LOCKED LIMIT 1
+)
+UPDATE "DurableJob" j SET status = 'LEASED', attempts = attempts + 1,
+ "leaseUntil" = now() + interval '60 seconds', "updatedAt" = now()
+FROM candidate WHERE j.id = candidate.id RETURNING j.*`;
+export interface Job { id: string; userId: string; kind: string; attempts: number; maxAttempts: number }
+export interface JobConnection { query(sql: string, values?: unknown[]): Promise<{rows: Job[]}> }
+// Handlers run in the same transaction as the receipt. Only transactional database
+// effects are supported; external effects need a separate persisted outbox.
+export async function runOneJob(db: JobConnection, handlers: ReadonlyMap<string, (db: JobConnection, job: Job) => Promise<void>>): Promise<boolean> {
+ await db.query('BEGIN');
+ try {
+  await db.query(`UPDATE "DurableJob" SET status='DEAD', "leaseUntil"=NULL, "updatedAt"=now() WHERE status='LEASED' AND "leaseUntil" <= now() AND attempts >= "maxAttempts"`);
+  const job = (await db.query(claimJobSql)).rows[0];
+  if (!job) { await db.query('COMMIT'); return false; }
+  await db.query('SAVEPOINT job_effect');
+  try {
+   const handler = handlers.get(job.kind);
+   if (!handler) throw new Error('UNSUPPORTED_JOB_KIND');
+   await handler(db,job);
+   await db.query(`UPDATE "DurableJob" SET status='SUCCEEDED', "leaseUntil"=NULL, "updatedAt"=now() WHERE id=$1`,[job.id]);
+  } catch {
+   await db.query('ROLLBACK TO SAVEPOINT job_effect');
+   await db.query(`UPDATE "DurableJob" SET status=CASE WHEN attempts >= "maxAttempts" THEN 'DEAD'::"JobStatus" ELSE 'RETRY_WAIT'::"JobStatus" END, "dueAt"=now()+make_interval(secs => LEAST(3600, power(2,LEAST(attempts,11))::int)), "leaseUntil"=NULL, "lastErrorCode"='HANDLER_FAILED', "updatedAt"=now() WHERE id=$1`,[job.id]);
+  }
+  await db.query('COMMIT'); return true;
+ } catch(error) { await db.query('ROLLBACK'); throw error; }
+}
