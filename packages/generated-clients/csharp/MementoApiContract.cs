@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: fc1a57e3ae965a77
+// Contract hash: 194887c9bbe1e24a
 namespace Memento.Generated;
 
 public enum Platform
@@ -122,10 +122,70 @@ public enum VaultStorageKind
     LocalManaged,
     UserDirectory,
 }
+public sealed record Credentials(
+    string email,
+    string password
+);
+
+public sealed record OneTimeSecret(
+    string token
+);
+
+public sealed record ResetPassword(
+    string token,
+    string newPassword
+);
+
+public sealed record RecentAuthRequest(
+    string password
+);
+
+public sealed record AuthSessionDto(
+    string accessToken,
+    string expiresAt,
+    string userId
+);
+
+public sealed record SessionDto(
+    string id,
+    string createdAt,
+    string expiresAt,
+    string? recentAuthAt
+);
+
+public sealed record AcceptedDto(
+    bool accepted
+);
+
+public sealed record ErrorDto(
+    string code,
+    string message
+);
+
+public sealed record EmailDto(
+    string email
+);
+
+public sealed record SessionListDto(
+    SessionDto[] data
+);
+public interface IMementoAuthTransport { System.Threading.Tasks.Task<T> Post<T>(string path, object? body, string? accessToken, string idempotencyKey); System.Threading.Tasks.Task<T> Get<T>(string path, string accessToken); }
+public sealed class MementoAuthClient(IMementoAuthTransport transport) {
+    public System.Threading.Tasks.Task<AcceptedDto> registerAccount(Credentials body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<AcceptedDto>("/auth/register", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<AuthSessionDto> createAuthSession(Credentials body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<AuthSessionDto>("/auth/session", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<AuthSessionDto> refreshAuthSession(string? accessToken = null, string? idempotencyKey = null) => transport.Post<AuthSessionDto>("/auth/refresh", null, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<object?> logoutSession(string? accessToken = null, string? idempotencyKey = null) => transport.Post<object?>("/auth/logout", null, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<object?> verifyEmail(OneTimeSecret body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<object?>("/auth/verify-email", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<AcceptedDto> requestPasswordReset(EmailDto body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<AcceptedDto>("/auth/password-reset/request", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<object?> completePasswordReset(ResetPassword body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<object?>("/auth/password-reset/complete", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<object?> establishRecentAuthentication(RecentAuthRequest body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<object?>("/auth/recent", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<SessionListDto> listAuthSessions(string accessToken) => transport.Get<SessionListDto>("/auth/sessions", accessToken);
+    public System.Threading.Tasks.Task<object?> revokeAuthSession(string id, string accessToken, string idempotencyKey) => transport.Post<object?>("/auth/sessions/{id}/revoke".Replace("{id}", System.Uri.EscapeDataString(id)), null, accessToken, idempotencyKey);
+}
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "fc1a57e3ae965a77";
+    public const string ContractHash = "194887c9bbe1e24a";
     public static readonly string[] Operations =
     [
         "getHealth",

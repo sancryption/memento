@@ -11,6 +11,36 @@ const jobsRaw = readFileSync(resolve(root, 'packages/contracts/jobs.json'), 'utf
 const vaultRaw = readFileSync(resolve(root, 'packages/contracts/vault.json'), 'utf8');
 const notificationsRaw = readFileSync(resolve(root, 'packages/contracts/notifications.json'), 'utf8');
 const enumsDoc = JSON.parse(enumsRaw);
+const authRaw = readFileSync(resolve(root, 'packages/contracts/auth-dtos.json'), 'utf8');
+const authSchemas = JSON.parse(authRaw).schemas;
+const authOperations = JSON.parse(authRaw).operations;
+const sessionEndpoints = JSON.parse(authRaw).sessionEndpoints;
+const tsClient = `export class MementoAuthClient {
+  constructor(private readonly baseUrl: string, private readonly fetcher: typeof fetch = fetch) {}
+  private async request<T>(path: string, body: unknown, accessToken?: string, idempotencyKey?: string, method = 'POST'): Promise<T> {
+    const response = await this.fetcher(this.baseUrl + '/auth/' + path, { method, credentials: 'include', headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}), ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    if (!response.ok) throw new Error('AUTH_REQUEST_REJECTED_' + response.status);
+    return response.status === 204 ? undefined as T : await response.json() as T;
+  }
+${Object.entries(authOperations).map(([name, op]) => `  ${name}(${op.request ? `body: ${op.request}, ` : ''}accessToken?: string, idempotencyKey: string = crypto.randomUUID()): Promise<${op.response ?? 'void'}> { return this.request('${op.path}', ${op.request ? 'body' : 'undefined'}, accessToken, idempotencyKey); }`).join('\n')}
+  listAuthSessions(accessToken: string): Promise<SessionListDto> { return this.request('${sessionEndpoints.list}', undefined, accessToken, undefined, 'GET'); }
+  revokeAuthSession(id: string, accessToken: string, idempotencyKey = crypto.randomUUID()): Promise<void> { return this.request('${sessionEndpoints.revoke}'.replace('{id}', encodeURIComponent(id)), undefined, accessToken, idempotencyKey); }
+}`;
+const csClient = `public interface IMementoAuthTransport { System.Threading.Tasks.Task<T> Post<T>(string path, object? body, string? accessToken, string idempotencyKey); System.Threading.Tasks.Task<T> Get<T>(string path, string accessToken); }
+public sealed class MementoAuthClient(IMementoAuthTransport transport) {
+${Object.entries(authOperations).map(([name, op]) => `    public System.Threading.Tasks.Task<${op.response ?? 'object?'}> ${name}(${op.request ? `${op.request} body, ` : ''}string? accessToken = null, string? idempotencyKey = null) => transport.Post<${op.response ?? 'object?'}>("/auth/${op.path}", ${op.request ? 'body' : 'null'}, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());`).join('\n')}
+    public System.Threading.Tasks.Task<SessionListDto> listAuthSessions(string accessToken) => transport.Get<SessionListDto>("/auth/${sessionEndpoints.list}", accessToken);
+    public System.Threading.Tasks.Task<object?> revokeAuthSession(string id, string accessToken, string idempotencyKey) => transport.Post<object?>("/auth/${sessionEndpoints.revoke}".Replace("{id}", System.Uri.EscapeDataString(id)), null, accessToken, idempotencyKey);
+}`;
+const ktClient = `interface MementoAuthTransport { suspend fun <T> post(path: String, body: Any?, accessToken: String?, idempotencyKey: String, responseType: Class<T>): T; suspend fun <T> get(path: String, accessToken: String, responseType: Class<T>): T }
+class MementoAuthClient(private val transport: MementoAuthTransport) {
+${Object.entries(authOperations).map(([name, op]) => `    suspend fun ${name}(${op.request ? `body: ${op.request}, ` : ''}accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): ${op.response ?? 'Unit'} = transport.post("/auth/${op.path}", ${op.request ? 'body' : 'null'}, accessToken, idempotencyKey, ${op.response ?? 'Unit'}::class.java)`).join('\n')}
+    suspend fun listAuthSessions(accessToken: String): SessionListDto = transport.get("/auth/${sessionEndpoints.list}", accessToken, SessionListDto::class.java)
+    suspend fun revokeAuthSession(id: String, accessToken: String, idempotencyKey: String): Unit = transport.post("/auth/${sessionEndpoints.revoke}".replace("{id}", java.net.URLEncoder.encode(id, "UTF-8")), null, accessToken, idempotencyKey, Unit::class.java)
+}`;
+const tsDtos = Object.entries(authSchemas).map(([name, fields]) => `export interface ${name} {\n${Object.entries(fields).map(([field, type]) => `  readonly ${field}: ${type === 'string?' ? 'string | null' : type};`).join('\n')}\n}`).join('\n\n');
+const csDtos = Object.entries(authSchemas).map(([name, fields]) => `public sealed record ${name}(\n${Object.entries(fields).map(([field, type]) => `    ${type === 'boolean' ? 'bool' : type === 'string?' ? 'string?' : type === 'SessionDto[]' ? 'SessionDto[]' : 'string'} ${field}`).join(',\n')}\n);`).join('\n\n');
+const ktDtos = Object.entries(authSchemas).map(([name, fields]) => `data class ${name}(\n${Object.entries(fields).map(([field, type]) => `    val ${field}: ${type === 'boolean' ? 'Boolean' : type === 'string?' ? 'String?' : type === 'SessionDto[]' ? 'List<SessionDto>' : 'String'}`).join(',\n')}\n)`).join('\n\n');
 
 const contractHash = createHash('sha256')
   .update(enumsRaw)
@@ -18,6 +48,7 @@ const contractHash = createHash('sha256')
   .update(jobsRaw)
   .update(vaultRaw)
   .update(notificationsRaw)
+  .update(authRaw)
   .digest('hex')
   .slice(0, 16);
 
@@ -49,6 +80,8 @@ const tsContent = `// AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY 
 // Contract hash: ${contractHash}
 
 ${tsEnums}
+${tsDtos}
+${tsClient}
 
 export const MEMENTO_API_OPERATIONS = [
 ${tsOps}
@@ -74,6 +107,8 @@ const ktContent = `// AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY 
 package com.memento.generated
 
 ${ktEnums}
+${ktDtos}
+${ktClient}
 
 object MementoApiContract {
     const val CONTRACT_HASH = "${contractHash}"
@@ -96,6 +131,8 @@ const csContent = `// AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY 
 namespace Memento.Generated;
 
 ${csEnums}
+${csDtos}
+${csClient}
 
 public static class MementoApiContract
 {

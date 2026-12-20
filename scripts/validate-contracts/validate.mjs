@@ -21,6 +21,15 @@ const syncEventDoc = readJson('packages/contracts/events/sync-event.json');
 const jobsDoc = readJson('packages/contracts/jobs.json');
 const vaultDoc = readJson('packages/contracts/vault.json');
 const notificationsDoc = readJson('packages/contracts/notifications.json');
+const authDtos = readJson('packages/contracts/auth-dtos.json');
+for (const [name, fields] of Object.entries(authDtos.schemas ?? {})) {
+  if (!Object.keys(fields).length) fail(`Empty authentication DTO: ${name}`);
+  for (const type of Object.values(fields)) if (!['string', 'string?', 'boolean', 'SessionDto[]'].includes(type)) fail(`Unsupported authentication DTO type: ${type}`);
+}
+for (const [name, operation] of Object.entries(authDtos.operations ?? {})) {
+  if (operation.request && !authDtos.schemas[operation.request]) fail(`Missing request DTO for ${name}`);
+  if (operation.response && !authDtos.schemas[operation.response]) fail(`Missing response DTO for ${name}`);
+}
 const safetyFixtures = readJson('packages/test-fixtures/lifecycle/safety-cases.json');
 
 const lifecycleStates = new Set(enumsDoc.enums?.LifecycleState ?? []);

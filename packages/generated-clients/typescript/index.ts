@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: fc1a57e3ae965a77
+// Contract hash: 194887c9bbe1e24a
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -26,6 +26,71 @@ export type JobStatus = 'READY' | 'LEASED' | 'SUCCEEDED' | 'RETRY_WAIT' | 'DEAD'
 export type NotificationChannel = 'IN_APP' | 'WINDOWS_LOCAL' | 'ANDROID_LOCAL' | 'WEB_SSE' | 'DEVELOPMENT';
 
 export type VaultStorageKind = 'LOCAL_MANAGED' | 'USER_DIRECTORY';
+export interface Credentials {
+  readonly email: string;
+  readonly password: string;
+}
+
+export interface OneTimeSecret {
+  readonly token: string;
+}
+
+export interface ResetPassword {
+  readonly token: string;
+  readonly newPassword: string;
+}
+
+export interface RecentAuthRequest {
+  readonly password: string;
+}
+
+export interface AuthSessionDto {
+  readonly accessToken: string;
+  readonly expiresAt: string;
+  readonly userId: string;
+}
+
+export interface SessionDto {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly expiresAt: string;
+  readonly recentAuthAt: string | null;
+}
+
+export interface AcceptedDto {
+  readonly accepted: boolean;
+}
+
+export interface ErrorDto {
+  readonly code: string;
+  readonly message: string;
+}
+
+export interface EmailDto {
+  readonly email: string;
+}
+
+export interface SessionListDto {
+  readonly data: SessionDto[];
+}
+export class MementoAuthClient {
+  constructor(private readonly baseUrl: string, private readonly fetcher: typeof fetch = fetch) {}
+  private async request<T>(path: string, body: unknown, accessToken?: string, idempotencyKey?: string, method = 'POST'): Promise<T> {
+    const response = await this.fetcher(this.baseUrl + '/auth/' + path, { method, credentials: 'include', headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}), ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    if (!response.ok) throw new Error('AUTH_REQUEST_REJECTED_' + response.status);
+    return response.status === 204 ? undefined as T : await response.json() as T;
+  }
+  registerAccount(body: Credentials, accessToken?: string, idempotencyKey: string = crypto.randomUUID()): Promise<AcceptedDto> { return this.request('register', body, accessToken, idempotencyKey); }
+  createAuthSession(body: Credentials, accessToken?: string, idempotencyKey: string = crypto.randomUUID()): Promise<AuthSessionDto> { return this.request('session', body, accessToken, idempotencyKey); }
+  refreshAuthSession(accessToken?: string, idempotencyKey: string = crypto.randomUUID()): Promise<AuthSessionDto> { return this.request('refresh', undefined, accessToken, idempotencyKey); }
+  logoutSession(accessToken?: string, idempotencyKey: string = crypto.randomUUID()): Promise<void> { return this.request('logout', undefined, accessToken, idempotencyKey); }
+  verifyEmail(body: OneTimeSecret, accessToken?: string, idempotencyKey: string = crypto.randomUUID()): Promise<void> { return this.request('verify-email', body, accessToken, idempotencyKey); }
+  requestPasswordReset(body: EmailDto, accessToken?: string, idempotencyKey: string = crypto.randomUUID()): Promise<AcceptedDto> { return this.request('password-reset/request', body, accessToken, idempotencyKey); }
+  completePasswordReset(body: ResetPassword, accessToken?: string, idempotencyKey: string = crypto.randomUUID()): Promise<void> { return this.request('password-reset/complete', body, accessToken, idempotencyKey); }
+  establishRecentAuthentication(body: RecentAuthRequest, accessToken?: string, idempotencyKey: string = crypto.randomUUID()): Promise<void> { return this.request('recent', body, accessToken, idempotencyKey); }
+  listAuthSessions(accessToken: string): Promise<SessionListDto> { return this.request('sessions', undefined, accessToken, undefined, 'GET'); }
+  revokeAuthSession(id: string, accessToken: string, idempotencyKey = crypto.randomUUID()): Promise<void> { return this.request('sessions/{id}/revoke'.replace('{id}', encodeURIComponent(id)), undefined, accessToken, idempotencyKey); }
+}
 
 export const MEMENTO_API_OPERATIONS = [
   'getHealth',

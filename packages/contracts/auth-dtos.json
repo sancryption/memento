@@ -1,0 +1,94 @@
+{
+  "version": "1.0.0",
+  "schemas": {
+    "Credentials": {
+      "email": "string",
+      "password": "string"
+    },
+    "OneTimeSecret": {
+      "token": "string"
+    },
+    "ResetPassword": {
+      "token": "string",
+      "newPassword": "string"
+    },
+    "RecentAuthRequest": {
+      "password": "string"
+    },
+    "AuthSessionDto": {
+      "accessToken": "string",
+      "expiresAt": "string",
+      "userId": "string"
+    },
+    "SessionDto": {
+      "id": "string",
+      "createdAt": "string",
+      "expiresAt": "string",
+      "recentAuthAt": "string?"
+    },
+    "AcceptedDto": {
+      "accepted": "boolean"
+    },
+    "ErrorDto": {
+      "code": "string",
+      "message": "string"
+    },
+    "EmailDto": {
+      "email": "string"
+    },
+    "SessionListDto": {
+      "data": "SessionDto[]"
+    }
+  },
+  "transport": {
+    "refresh": "HttpOnly SameSite=Strict cookie; Secure except explicit loopback development",
+    "accessLifetimeSeconds": 300,
+    "signingAlgorithm": "EdDSA"
+  },
+  "operations": {
+    "registerAccount": {
+      "path": "register",
+      "request": "Credentials",
+      "response": "AcceptedDto"
+    },
+    "createAuthSession": {
+      "path": "session",
+      "request": "Credentials",
+      "response": "AuthSessionDto"
+    },
+    "refreshAuthSession": {
+      "path": "refresh",
+      "request": null,
+      "response": "AuthSessionDto"
+    },
+    "logoutSession": {
+      "path": "logout",
+      "request": null,
+      "response": null
+    },
+    "verifyEmail": {
+      "path": "verify-email",
+      "request": "OneTimeSecret",
+      "response": null
+    },
+    "requestPasswordReset": {
+      "path": "password-reset/request",
+      "request": "EmailDto",
+      "response": "AcceptedDto"
+    },
+    "completePasswordReset": {
+      "path": "password-reset/complete",
+      "request": "ResetPassword",
+      "response": null
+    },
+    "establishRecentAuthentication": {
+      "path": "recent",
+      "request": "RecentAuthRequest",
+      "response": null
+    }
+  },
+  "sessionEndpoints": {
+    "list": "sessions",
+    "revoke": "sessions/{id}/revoke"
+  }
+}

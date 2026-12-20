@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: fc1a57e3ae965a77
+// Contract hash: 194887c9bbe1e24a
 package com.memento.generated
 
 enum class Platform {
@@ -109,9 +109,69 @@ enum class VaultStorageKind {
     LOCAL_MANAGED,
     USER_DIRECTORY,
 }
+data class Credentials(
+    val email: String,
+    val password: String
+)
+
+data class OneTimeSecret(
+    val token: String
+)
+
+data class ResetPassword(
+    val token: String,
+    val newPassword: String
+)
+
+data class RecentAuthRequest(
+    val password: String
+)
+
+data class AuthSessionDto(
+    val accessToken: String,
+    val expiresAt: String,
+    val userId: String
+)
+
+data class SessionDto(
+    val id: String,
+    val createdAt: String,
+    val expiresAt: String,
+    val recentAuthAt: String?
+)
+
+data class AcceptedDto(
+    val accepted: Boolean
+)
+
+data class ErrorDto(
+    val code: String,
+    val message: String
+)
+
+data class EmailDto(
+    val email: String
+)
+
+data class SessionListDto(
+    val data: List<SessionDto>
+)
+interface MementoAuthTransport { suspend fun <T> post(path: String, body: Any?, accessToken: String?, idempotencyKey: String, responseType: Class<T>): T; suspend fun <T> get(path: String, accessToken: String, responseType: Class<T>): T }
+class MementoAuthClient(private val transport: MementoAuthTransport) {
+    suspend fun registerAccount(body: Credentials, accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): AcceptedDto = transport.post("/auth/register", body, accessToken, idempotencyKey, AcceptedDto::class.java)
+    suspend fun createAuthSession(body: Credentials, accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): AuthSessionDto = transport.post("/auth/session", body, accessToken, idempotencyKey, AuthSessionDto::class.java)
+    suspend fun refreshAuthSession(accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): AuthSessionDto = transport.post("/auth/refresh", null, accessToken, idempotencyKey, AuthSessionDto::class.java)
+    suspend fun logoutSession(accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): Unit = transport.post("/auth/logout", null, accessToken, idempotencyKey, Unit::class.java)
+    suspend fun verifyEmail(body: OneTimeSecret, accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): Unit = transport.post("/auth/verify-email", body, accessToken, idempotencyKey, Unit::class.java)
+    suspend fun requestPasswordReset(body: EmailDto, accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): AcceptedDto = transport.post("/auth/password-reset/request", body, accessToken, idempotencyKey, AcceptedDto::class.java)
+    suspend fun completePasswordReset(body: ResetPassword, accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): Unit = transport.post("/auth/password-reset/complete", body, accessToken, idempotencyKey, Unit::class.java)
+    suspend fun establishRecentAuthentication(body: RecentAuthRequest, accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): Unit = transport.post("/auth/recent", body, accessToken, idempotencyKey, Unit::class.java)
+    suspend fun listAuthSessions(accessToken: String): SessionListDto = transport.get("/auth/sessions", accessToken, SessionListDto::class.java)
+    suspend fun revokeAuthSession(id: String, accessToken: String, idempotencyKey: String): Unit = transport.post("/auth/sessions/{id}/revoke".replace("{id}", java.net.URLEncoder.encode(id, "UTF-8")), null, accessToken, idempotencyKey, Unit::class.java)
+}
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "fc1a57e3ae965a77"
+    const val CONTRACT_HASH = "194887c9bbe1e24a"
     val OPERATIONS: List<String> = listOf(
         "getHealth",
         "getReadiness",
