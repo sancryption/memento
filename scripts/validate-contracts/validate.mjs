@@ -18,6 +18,9 @@ function readJson(relPath) {
 const enumsDoc = readJson('packages/contracts/schemas/enums.json');
 const lifecycleDoc = readJson('packages/contracts/lifecycle.json');
 const syncEventDoc = readJson('packages/contracts/events/sync-event.json');
+const jobsDoc = readJson('packages/contracts/jobs.json');
+const vaultDoc = readJson('packages/contracts/vault.json');
+const notificationsDoc = readJson('packages/contracts/notifications.json');
 const safetyFixtures = readJson('packages/test-fixtures/lifecycle/safety-cases.json');
 
 const lifecycleStates = new Set(enumsDoc.enums?.LifecycleState ?? []);
@@ -46,6 +49,15 @@ for (const transition of lifecycleDoc.transitions ?? []) {
 
 if (!Array.isArray(syncEventDoc.requiredFields) || syncEventDoc.requiredFields.length < 10) {
   fail('sync-event.json missing required event fields.');
+}
+if (jobsDoc.backend !== 'POSTGRESQL' || !jobsDoc.requiredFields.includes('idempotencyKey')) {
+  fail('jobs.json must define PostgreSQL durable, idempotent jobs.');
+}
+if (vaultDoc.enabledByDefault !== false || !vaultDoc.invariants.includes('CLIENT_ENCRYPTS_BEFORE_TRANSFER')) {
+  fail('vault.json must remain opt-in and client encrypted.');
+}
+if (notificationsDoc.externalPushRequired !== false || !notificationsDoc.requiredChannels.includes('IN_APP')) {
+  fail('notifications.json must require in-app records without external push.');
 }
 
 if (!Array.isArray(safetyFixtures.cases) || safetyFixtures.cases.length === 0) {

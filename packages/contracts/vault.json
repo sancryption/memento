@@ -1,0 +1,9 @@
+{
+  "title": "Memento Local Encrypted Vault Contract",
+  "version": "1.0.0",
+  "enabledByDefault": false,
+  "storageKinds": ["LOCAL_MANAGED", "USER_DIRECTORY"],
+  "requiredMetadata": ["vaultObjectId", "userId", "mediaItemId", "storageKey", "ciphertextBytes", "ciphertextSha256", "wrappedKeyCiphertext"],
+  "invariants": ["CLIENT_ENCRYPTS_BEFORE_TRANSFER", "SERVER_STORES_CIPHERTEXT_ONLY", "STORAGE_KEY_IS_OPAQUE_NOT_CALLER_PATH", "LOCAL_AND_VAULT_DELETION_ARE_SEPARATE", "DELETE_EVERYWHERE_REQUIRES_TWO_STEP_CONFIRMATION"],
+  "transfer": "Authenticated tenant-scoped ciphertext stream to an explicitly configured local storage root; completion verifies size and hash."
+}

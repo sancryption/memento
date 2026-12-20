@@ -1,0 +1,8 @@
+{
+  "title": "Memento Local Notification Contract",
+  "version": "1.0.0",
+  "requiredChannels": ["IN_APP", "WINDOWS_LOCAL", "ANDROID_LOCAL", "WEB_SSE"],
+  "optionalChannels": ["DEVELOPMENT"],
+  "invariants": ["NOTIFICATION_IS_NOT_OPERATION_SUCCESS", "NO_SENSITIVE_LOCAL_PATH_IN_PAYLOAD", "DURABLE_IN_APP_RECORD", "DELIVERY_IS_BEST_EFFORT"],
+  "externalPushRequired": false
+}

@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 72791eebf2de0af9
+// Contract hash: fc1a57e3ae965a77
 package com.memento.generated
 
 enum class Platform {
@@ -111,7 +111,7 @@ enum class VaultStorageKind {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "72791eebf2de0af9"
+    const val CONTRACT_HASH = "fc1a57e3ae965a77"
     val OPERATIONS: List<String> = listOf(
         "getHealth",
         "getReadiness",

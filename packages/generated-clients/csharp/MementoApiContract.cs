@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 72791eebf2de0af9
+// Contract hash: fc1a57e3ae965a77
 namespace Memento.Generated;
 
 public enum Platform
@@ -125,7 +125,7 @@ public enum VaultStorageKind
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "72791eebf2de0af9";
+    public const string ContractHash = "fc1a57e3ae965a77";
     public static readonly string[] Operations =
     [
         "getHealth",

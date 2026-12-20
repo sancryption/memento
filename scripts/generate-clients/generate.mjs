@@ -7,11 +7,17 @@ const root = process.cwd();
 
 const enumsRaw = readFileSync(resolve(root, 'packages/contracts/schemas/enums.json'), 'utf8');
 const openapiRaw = readFileSync(resolve(root, 'packages/contracts/openapi.yaml'), 'utf8');
+const jobsRaw = readFileSync(resolve(root, 'packages/contracts/jobs.json'), 'utf8');
+const vaultRaw = readFileSync(resolve(root, 'packages/contracts/vault.json'), 'utf8');
+const notificationsRaw = readFileSync(resolve(root, 'packages/contracts/notifications.json'), 'utf8');
 const enumsDoc = JSON.parse(enumsRaw);
 
 const contractHash = createHash('sha256')
   .update(enumsRaw)
   .update(openapiRaw)
+  .update(jobsRaw)
+  .update(vaultRaw)
+  .update(notificationsRaw)
   .digest('hex')
   .slice(0, 16);
 
