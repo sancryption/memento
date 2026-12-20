@@ -6,8 +6,8 @@ export interface ReadinessCheckResult {
   readonly status: 'ready' | 'not_ready';
   readonly dependencies: {
     readonly database: 'configured' | 'unconfigured' | 'unreachable';
-    readonly queue: 'configured' | 'unconfigured' | 'unreachable';
-    readonly auth: 'configured' | 'unconfigured';
+    readonly jobs: 'not_implemented' | 'ready' | 'unreachable';
+    readonly auth: 'not_implemented' | 'ready';
   };
 }
 
@@ -18,21 +18,14 @@ export interface BuildAppOptions {
 
 const defaultReadinessCheck = (env: ApiEnv) => async (): Promise<ReadinessCheckResult> => {
   const databaseConfigured = Boolean(env.DATABASE_URL && env.DATABASE_URL.trim().length > 0);
-  const queueConfigured = Boolean(
-    env.SQS_EXPIRATION_QUEUE_URL && env.SQS_EXPIRATION_QUEUE_URL.trim().length > 0,
-  );
-  const authConfigured = Boolean(
-    env.COGNITO_USER_POOL_ID && env.COGNITO_APP_CLIENT_ID,
-  );
-
-  const ready = databaseConfigured && queueConfigured;
+  // A configured URL is not proof of a reachable database or implemented worker/auth.
 
   return {
-    status: ready ? 'ready' : 'not_ready',
+    status: 'not_ready',
     dependencies: {
       database: databaseConfigured ? 'configured' : 'unconfigured',
-      queue: queueConfigured ? 'configured' : 'unconfigured',
-      auth: authConfigured ? 'configured' : 'unconfigured',
+      jobs: 'not_implemented',
+      auth: 'not_implemented',
     },
   };
 };
@@ -108,8 +101,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     });
   });
 
-  // Protected /v1 routes fail closed during Phase 1 while Cognito JWT verification
-  // is implemented in Phase 2 (BE-002).
+  // Protected /v1 routes fail closed until self-hosted authentication is implemented.
   app.all('/v1/*', async (request, reply) => {
     return reply.status(501).send({
       error: {

@@ -9,6 +9,7 @@ on:
       - 'packages/test-fixtures/**'
       - 'scripts/**'
       - '.env.example'
+      - 'infra/docker/**'
       - '.github/workflows/contracts.yml'
   push:
     branches: [main]
@@ -34,6 +35,8 @@ jobs:
         run: node scripts/generate-clients/generate.mjs --check
       - name: Verify safe default feature flags and fail-closed guards
         run: node scripts/security/check-defaults.mjs
+      - name: Validate local Compose topology
+        run: docker compose -f infra/docker/docker-compose.yml config --quiet
       - name: Secret scanning (gitleaks)
         uses: gitleaks/gitleaks-action@v2
         env:

@@ -7,6 +7,7 @@ on:
       - 'database/**'
       - 'packages/**'
       - 'infra/docker/**'
+      - '.env.example'
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'turbo.json'
@@ -52,6 +53,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Validate Prisma schema
         run: pnpm --filter @memento/database validate
+      - name: Validate local Compose topology
+        run: docker compose -f infra/docker/docker-compose.yml config --quiet
       - name: Typecheck services
         run: pnpm --filter "./services/*" typecheck
       - name: Build services
@@ -60,3 +63,7 @@ jobs:
         run: pnpm --filter "./services/*" test:unit
       - name: Validate API Docker image build
         run: docker build -f infra/docker/Dockerfile.api -t memento-api:ci .
+      - name: Validate web and worker Docker image builds
+        run: |
+          docker build -f infra/docker/Dockerfile.web -t memento-web:ci .
+          docker build -f infra/docker/Dockerfile.worker -t memento-worker:ci .

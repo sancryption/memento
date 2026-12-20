@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1.7
+FROM node:22-alpine AS build
+WORKDIR /app
+RUN corepack enable
+COPY package.json pnpm-workspace.yaml tsconfig.base.json ./
+COPY services/scheduler/package.json ./services/scheduler/
+RUN pnpm install --filter @memento/scheduler... --no-frozen-lockfile
+COPY services/scheduler ./services/scheduler
+RUN pnpm --filter @memento/scheduler build
+
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+USER node
+COPY --from=build --chown=node:node /app/services/scheduler/dist ./dist
+CMD ["node", "dist/worker.js"]
