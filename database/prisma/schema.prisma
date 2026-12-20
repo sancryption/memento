@@ -1,4 +1,4 @@
-// Memento PostgreSQL 17 Prisma Schema (Phase 1 Foundation)
+// Memento PostgreSQL 17 Prisma Schema (local-first foundation)
 //
 // IMPORTANT:
 // This Phase 1 schema establishes the Prisma datasource, generator, and canonical
@@ -9,8 +9,10 @@
 // ProtectedItem, AppSetting, AuditEvent, MediaObject), relations, indexes, RLS
 // policies, and initial migration belong to Phase 2 (DB-001 / DB-004).
 //
-// See docs/architecture/unresolved-questions.md for minor PDF truncation items
-// that must be reviewed prior to Phase 2 migration authoring.
+// The models below establish the self-hosted identity, job, notification and
+// encrypted local-vault storage direction. The remaining lifecycle models and
+// reviewed RLS migration are still required before Phase 2 is operational.
+// There is no cognitoSub: Memento owns account identity locally.
 
 generator client {
   provider = "prisma-client-js"
@@ -42,14 +44,12 @@ enum MediaType {
   OTHER
 }
 
-// Note: EXPIRING_SOON is a derived display state per Section 10, retained in the
-// canonical enum per Section 8.1 pending Phase 2/3 confirmation.
+// EXPIRING_SOON is derived for API/UI; do not persist it as a lifecycle state.
 enum LifecycleState {
   DETECTED
   STABILITY_CHECK
   AWAITING_DECISION
   ACTIVE
-  EXPIRING_SOON
   EXPIRED
   AWAITING_USER_REVIEW
   USER_CONFIRMED
@@ -103,4 +103,130 @@ enum CleanupBatchStatus {
 enum SyncDirection {
   PUSH
   PULL
+}
+
+enum JobStatus {
+  READY
+  LEASED
+  SUCCEEDED
+  RETRY_WAIT
+  DEAD
+  CANCELLED
+}
+
+enum NotificationChannel {
+  IN_APP
+  WINDOWS_LOCAL
+  ANDROID_LOCAL
+  WEB_SSE
+  DEVELOPMENT
+}
+
+enum VaultStorageKind {
+  LOCAL_MANAGED
+  USER_DIRECTORY
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique @db.VarChar(320)
+  emailVerifiedAt DateTime? @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+  credential      AuthCredential?
+  sessions        AuthSession[]
+  oneTimeTokens   AuthOneTimeToken[]
+  jobs            DurableJob[]
+  notifications   NotificationRecord[]
+  vaultObjects    VaultObject[]
+}
+
+model AuthCredential {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @unique @db.Uuid
+  passwordHash String   @db.Text
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model AuthSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  refreshTokenHash String    @unique @db.VarChar(128)
+  tokenFamilyId    String    @db.Uuid
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt        DateTime  @db.Timestamptz(6)
+  rotatedAt        DateTime? @db.Timestamptz(6)
+  revokedAt        DateTime? @db.Timestamptz(6)
+  recentAuthAt     DateTime? @db.Timestamptz(6)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([userId, tokenFamilyId])
+}
+
+model AuthOneTimeToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  purpose    String    @db.VarChar(32)
+  tokenHash  String    @unique @db.VarChar(128)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt  DateTime  @db.Timestamptz(6)
+  consumedAt DateTime? @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, purpose, expiresAt])
+}
+
+model DurableJob {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  kind           String    @db.VarChar(64)
+  idempotencyKey String    @db.VarChar(255)
+  status         JobStatus @default(READY)
+  dueAt          DateTime  @db.Timestamptz(6)
+  leaseUntil     DateTime? @db.Timestamptz(6)
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(10)
+  payload        Json
+  lastErrorCode  String?   @db.VarChar(64)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, kind, idempotencyKey])
+  @@index([status, dueAt])
+  @@index([userId, status, dueAt])
+}
+
+model NotificationRecord {
+  id             String              @id @default(uuid()) @db.Uuid
+  userId         String              @db.Uuid
+  channel        NotificationChannel
+  dedupeKey      String              @db.VarChar(255)
+  payload        Json
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+  readAt         DateTime?           @db.Timestamptz(6)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, channel, dedupeKey])
+  @@index([userId, createdAt])
+}
+
+model VaultObject {
+  id                   String           @id @default(uuid()) @db.Uuid
+  userId               String           @db.Uuid
+  mediaItemId          String?          @db.Uuid
+  storageKind          VaultStorageKind
+  storageKey           String           @unique @db.VarChar(512)
+  ciphertextBytes      BigInt
+  ciphertextSha256     String           @db.VarChar(64)
+  wrappedKeyCiphertext String           @db.Text
+  createdAt            DateTime         @default(now()) @db.Timestamptz(6)
+  deletedAt            DateTime?        @db.Timestamptz(6)
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, mediaItemId])
+  @@index([userId, deletedAt])
 }
