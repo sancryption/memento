@@ -34,7 +34,7 @@ paths:
       operationId: registerAccount
       security: []
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AuthIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -48,7 +48,7 @@ paths:
     post:
       operationId: verifyEmail
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AuthIdempotencyKey'
       security: []
       requestBody:
         required: true
@@ -63,7 +63,7 @@ paths:
     post:
       operationId: createAuthSession
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AuthIdempotencyKey'
       security: []
       requestBody:
         required: true
@@ -96,7 +96,7 @@ paths:
     post:
       operationId: requestPasswordReset
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AuthIdempotencyKey'
       security: []
       requestBody:
         required: true
@@ -111,7 +111,7 @@ paths:
     post:
       operationId: completePasswordReset
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AuthIdempotencyKey'
       security: []
       requestBody:
         required: true
@@ -126,7 +126,7 @@ paths:
     post:
       operationId: establishRecentAuthentication
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AuthIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -149,7 +149,7 @@ paths:
       operationId: revokeAuthSession
       parameters:
         - $ref: '#/components/parameters/ResourceId'
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/AuthIdempotencyKey'
       responses:
         '204':
           $ref: '#/components/responses/NoContent'
@@ -492,6 +492,13 @@ components:
       name: memento_refresh
       description: Rotating HttpOnly refresh token cookie; Secure outside loopback development.
   parameters:
+    AuthIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
     ResourceId:
       name: id
       in: path

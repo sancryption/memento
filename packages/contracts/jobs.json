@@ -2,9 +2,19 @@
   "title": "Memento Durable Local Job Contract",
   "version": "1.0.0",
   "backend": "POSTGRESQL",
-  "requiredFields": ["jobId", "userId", "kind", "idempotencyKey", "status", "dueAt", "attempts", "maxAttempts"],
+  "requiredFields": [
+    "jobId",
+    "userId",
+    "kind",
+    "idempotencyKey",
+    "status",
+    "dueAt",
+    "attempts",
+    "maxAttempts"
+  ],
   "claim": "Transactionally lease due jobs with row locking; expired leases may be reclaimed.",
   "completion": "A job result is persisted before acknowledgement. Eligibility jobs create reviews only and never authorize local file operations.",
   "retry": "Retries use the same stable job ID and idempotency key; exhausted jobs become DEAD for inspection.",
-  "scheduler": "Database due times use UTC; native Windows and Android schedulers operate independently offline."
+  "scheduler": "Database due times use UTC; native Windows and Android schedulers operate independently offline.",
+  "requestIdentity": "Enqueue binds the idempotency key to an immutable fingerprint of original due time and payload. Duplicate enqueue returns the same job; changed input is rejected even after retry dueAt changes."
 }
