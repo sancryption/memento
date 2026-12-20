@@ -5,7 +5,7 @@ The 20 December 2026 production architecture defines product behavior. The owner
 | Phase | Required local/self-hosted scope | Status |
 | --- | --- | --- |
 | 1 | Repository foundation, Compose PostgreSQL/API/web/worker, local configuration, health and secret handling; retire ElasticMQ from the required path | Scaffold migration in progress |
-| 2 | Prisma schema, tenant RLS, migrations; self-hosted Argon2id auth, verified email and reset through local adapters, signed access tokens, rotating refresh tokens, recent auth | Planned |
+| 2 | Prisma schema, tenant RLS, migrations; self-hosted Argon2id auth, verified email and reset through local adapters, signed access tokens, rotating refresh tokens, recent auth | Source integration in progress; verification blocked |
 | 3 | Lifecycle engine, database-backed due work and durable jobs, cleanup review generation; native scheduling remains independent | Planned |
 | 4 | Ed25519 device registration, signed commands, replay protection, idempotency, cursor sync, offline inbox/outbox | Planned |
 | 5 | Windows detection, stable identity, protected paths, local persistence and scheduler | Planned |
@@ -20,3 +20,5 @@ The 20 December 2026 production architecture defines product behavior. The owner
 ## Next implementation step
 
 After owner approval, update canonical contracts before consumers. Rework Phase 1 Compose and environment configuration, then Phase 2 schema/auth. Keep protected routes fail closed until real self-hosted authentication is implemented. Preserve existing Terraform files as archived optional material; remove them from mandatory build and CI gates only as part of the approved migration. No cloud account, paid service, or `terraform apply` is needed.
+
+Phase 3 remains blocked until the pre-implementation readiness checklist is verified. See foundation-evidence.md for actual check outcomes.

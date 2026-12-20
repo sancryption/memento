@@ -46,13 +46,13 @@ Approved decisions:
 - Cascade deletion may be used only for disposable dependent records where it cannot remove required audit or recovery history.
 - All remaining infrastructure, branding, licensing, contact, and publisher values remain blocked until supplied by the project owner.
 
-Status: Approved for Phase 2 schema planning, subject to the remaining owner-specific values being represented as explicit configuration placeholders. This approval predates the zero-cost revision and does not approve application code changes for it.
+Status: Approved for Phase 2 schema planning, subject to the remaining owner-specific values being represented as explicit configuration placeholders. The owner subsequently approved the zero-cost architecture and explicitly authorized foundational authentication, schema, worker and infrastructure implementation.
 
-## Zero-cost architecture decisions awaiting owner approval
+## Approved architecture and remaining implementation work
 
 - Approved: the [zero-cost infrastructure architecture](zero-cost-infrastructure.md) and phase plan. Contract/schema/infrastructure migration is authorized.
-- Choose how self-hosted verification and reset links are delivered in real use without a required external mail account. The local development adapter is not a claim of Internet email delivery.
+- Approved: local development adapter and private console/UI output deliver verification and reset secrets; external email is optional.
 - Specify supported remote-access/TLS guidance, if remote sync beyond a user-controlled LAN is an acceptance requirement. The local product works without WAN connectivity.
-- Resolve token format/signing key rotation, Argon2id parameters, refresh-token reuse handling, password recovery policy and optional MFA scope during the security design phase before implementation.
+- Authentication decisions are approved in authentication-decisions.md; source integration is implemented and runtime security verification remains pending.
 - Define local vault directory ownership, quota, backup/recovery and safe ciphertext deletion semantics. Preserve client-side encryption and separate local/vault scopes.
 - Confirm whether historical Terraform and AWS files should remain archived indefinitely. This proposal does not delete them.

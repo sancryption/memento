@@ -1,20 +1,29 @@
-# Foundation implementation evidence
+# Foundation gate evidence
 
-This change adds executable Ed25519 JWT, opaque-token hashing, cookie and recent-auth primitives; a parameterized Argon2id adapter; PostgreSQL refresh rotation with family serialization and committed reuse revocation; and a transactional database-only durable-job execution primitive.
+Status: implementation wired in source; pre-implementation gate remains BLOCKED pending execution of mandatory environment-dependent verification.
 
-These modules are not wired into API routes or the worker entrypoint. No authentication availability or queue readiness is claimed. The worker must remain disabled until startup, roles/RLS, handler registration, shutdown and integration tests exist. Password hashing requires the pinned argon2 package, which has not been installed or executed here.
+Implemented: canonical authentication DTOs and typed TypeScript/C#/Kotlin bindings, API authentication routes, Argon2id service, Ed25519 access tokens, transactional refresh rotation/reuse revocation, reset/logout/recent-auth/session revocation, restricted local-secret mailbox and private terminal reader, encrypted durable authentication idempotency, structural Prisma models, initial SQL migration with tenant RLS/composite foreign keys/restrictive retention and authentication audit triggers, worker startup/shutdown/readiness, local Compose migration service/runtime roles and CI gates.
 
-Verified commands:
+Exact final test command:
 
-- node --test services/auth/tests/tokens.test.mjs: 3 passed.
-- node --check services/auth/src/refresh.ts: passed syntax check only.
-- node --check services/auth/src/passwords.ts: passed syntax check only.
-- node --check services/scheduler/src/jobs.ts: passed syntax check only.
-- node scripts/validate-contracts/validate.mjs: passed existing structural validator.
-- node scripts/generate-clients/generate.mjs --check: passed existing enum/operation generator; typed DTO clients remain incomplete.
-- node scripts/security/check-defaults.mjs: passed existing default checks.
-- git diff --check: passed.
+```powershell
+node --test --test-concurrency=1 database/schema-static.test.mjs database/migration.test.mjs services/auth/tests/tokens.test.mjs services/auth/tests/concurrency.test.mjs services/auth/tests/flows.test.mjs services/auth/tests/idempotency.test.mjs services/scheduler/tests/concurrency.test.mjs services/scheduler/tests/retries.test.mjs services/scheduler/tests/recovery.test.mjs services/scheduler/tests/shutdown.test.mjs services/api/tests/integration/auth.test.mjs
+```
 
-BLOCKED — environment unavailable: PostgreSQL/RLS/refresh-concurrency/job-recovery integration tests, Compose startup, container builds, Argon2id runtime, TypeScript typecheck and dependency-based builds. Docker/PostgreSQL/compiler dependencies are unavailable in this environment.
+Result: 6 passed, 0 failed, 9 skipped. All 9 skipped database/Argon2/worker/API integration tests are **BLOCKED — environment unavailable**; they are not passes.
 
-Remaining code gaps: registration/login/reset/verification/logout/revocation API wiring, local secret adapter, complete schema and SQL/RLS migration, canonical typed DTO clients, worker process startup/shutdown, actual readiness checks and complete CI runtime gates. Gate remains incomplete. Phase 3 must not begin.
+Other checks executed:
+
+- `node scripts/validate-contracts/validate.mjs`: passed structural contract checks (46 operations, 27 component references).
+- `node scripts/generate-clients/generate.mjs`: regenerated all three languages.
+- `node scripts/generate-clients/generate.mjs --check`: passed drift checks.
+- `node scripts/security/check-defaults.mjs`: passed existing default checks.
+- `node --check` on authentication service/delivery, API auth routes/runtime and worker entrypoint: syntax checks passed; this is not a TypeScript typecheck.
+- Python PyYAML `safe_load` on OpenAPI, Compose and backend workflow: syntax parsed. Compose structure asserts required postgres/api/worker/web/migrate services and enabled worker.
+- `git diff --check`: passed.
+
+Environment-blocked: Docker/Compose execution, PostgreSQL migration rehearsal/RLS/concurrency/recovery, Argon2 native execution, Prisma schema and drift validation, TypeScript/C#/Kotlin compilation, pnpm dependency-based lint/build/test and complete CI execution. Docker/PostgreSQL/compiler dependencies are absent; package installation previously encountered registry DNS failure. Repeated unavailable infrastructure attempts were avoided.
+
+Repository artifact still required: generate and review the pinned pnpm lockfile after dependency installation becomes available. CI retains frozen installs and must not be represented as green without that lockfile and actual execution. C#/Kotlin clients expose typed transport interfaces; real native transport implementations remain client integration work, not mocks.
+
+Remaining validation risks: SQL/Prisma drift, native password-library/container compatibility, database transaction concurrency and API integration have not been verified by runtime execution. No claim of zero remaining defects is made. Product routes remain unavailable; Phase 3 is not authorized.
