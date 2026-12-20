@@ -214,6 +214,7 @@ model DurableJob {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId         String    @db.Uuid
   kind           String    @db.VarChar(64)
+  requestFingerprint String? @db.VarChar(64)
   idempotencyKey String    @db.VarChar(255)
   status         JobStatus @default(READY)
   dueAt          DateTime  @db.Timestamptz(6)
@@ -340,7 +341,7 @@ deletedAt DateTime? @db.Timestamptz(6)
  protected Boolean @default(false)
  expiresAt DateTime? @db.Timestamptz(6)
  decisionTimezone String @default("UTC")
- createdAt DateTime @default(now()) @db.Timestamptz(6)
+ createdAt DateTime? @db.Timestamptz(6)
  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
  vaultObjects VaultObject[]
  @@unique([userId, id])

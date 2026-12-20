@@ -59,6 +59,7 @@ CREATE TABLE "DurableJob" (
  "id" UUID NOT NULL PRIMARY KEY DEFAULT gen_random_uuid(),
  "userId" UUID NOT NULL,
  "kind" VARCHAR(64) NOT NULL,
+ "requestFingerprint" VARCHAR(64),
  "idempotencyKey" VARCHAR(255) NOT NULL,
  "status" "JobStatus" NOT NULL DEFAULT 'READY',
  "dueAt" TIMESTAMPTZ(6) NOT NULL,
@@ -144,7 +145,7 @@ CREATE TABLE "MediaItem" (
  "protected" BOOLEAN NOT NULL DEFAULT false,
  "expiresAt" TIMESTAMPTZ(6),
  "decisionTimezone" TEXT NOT NULL DEFAULT 'UTC',
- "createdAt" TIMESTAMPTZ(6) NOT NULL DEFAULT now()
+ "createdAt" TIMESTAMPTZ(6)
 );
 CREATE UNIQUE INDEX "MediaItem_userId_contentIdentity_key" ON "MediaItem" ("userId", "contentIdentity");
 CREATE UNIQUE INDEX "MediaItem_userId_id_key" ON "MediaItem" ("userId", "id");
@@ -414,19 +415,19 @@ GRANT SELECT, INSERT, UPDATE ON "User" TO memento_auth;
 ALTER TABLE "AuthCredential" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "AuthCredential" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_scope ON "AuthCredential" TO memento_tenant USING ("userId"=NULLIF(current_setting('memento.user_id',true),'')::uuid) WITH CHECK ("userId"=NULLIF(current_setting('memento.user_id',true),'')::uuid);
-GRANT SELECT, INSERT, UPDATE ON "AuthCredential" TO memento_tenant;
+-- Credential/session access is reserved to the authentication role.
 CREATE POLICY auth_scope ON "AuthCredential" TO memento_auth USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE ON "AuthCredential" TO memento_auth;
 ALTER TABLE "AuthSession" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "AuthSession" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_scope ON "AuthSession" TO memento_tenant USING ("userId"=NULLIF(current_setting('memento.user_id',true),'')::uuid) WITH CHECK ("userId"=NULLIF(current_setting('memento.user_id',true),'')::uuid);
-GRANT SELECT, INSERT, UPDATE ON "AuthSession" TO memento_tenant;
+-- Credential/session access is reserved to the authentication role.
 CREATE POLICY auth_scope ON "AuthSession" TO memento_auth USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE ON "AuthSession" TO memento_auth;
 ALTER TABLE "AuthOneTimeToken" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "AuthOneTimeToken" FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_scope ON "AuthOneTimeToken" TO memento_tenant USING ("userId"=NULLIF(current_setting('memento.user_id',true),'')::uuid) WITH CHECK ("userId"=NULLIF(current_setting('memento.user_id',true),'')::uuid);
-GRANT SELECT, INSERT, UPDATE ON "AuthOneTimeToken" TO memento_tenant;
+-- Credential/session access is reserved to the authentication role.
 CREATE POLICY auth_scope ON "AuthOneTimeToken" TO memento_auth USING (true) WITH CHECK (true);
 GRANT SELECT, INSERT, UPDATE ON "AuthOneTimeToken" TO memento_auth;
 ALTER TABLE "DurableJob" ENABLE ROW LEVEL SECURITY;
