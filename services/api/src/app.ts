@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { AuthService } from '@memento/auth';
+import { registerAuthRoutes } from './auth-routes.js';
 import { randomUUID } from 'node:crypto';
 import type { ApiEnv } from './config/env.js';
 
@@ -13,6 +15,7 @@ export interface ReadinessCheckResult {
 
 export interface BuildAppOptions {
   readonly env: ApiEnv;
+  readonly auth?: AuthService;
   readonly checkReadiness?: () => Promise<ReadinessCheckResult>;
 }
 
@@ -35,9 +38,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const checkReadiness = options.checkReadiness ?? defaultReadinessCheck(env);
 
   const app = Fastify({
+    bodyLimit: 8192,
+    disableRequestLogging: true,
     genReqId: (req) => {
       const incoming = req.headers['x-request-id'];
-      if (typeof incoming === 'string' && incoming.trim().length > 0) {
+      if (typeof incoming === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incoming)) {
         return incoming.trim();
       }
       return randomUUID();
@@ -47,6 +52,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       redact: {
         paths: [
           'req.headers.authorization',
+          'req.headers.cookie',
+          'res.headers.set-cookie',
+          'body.password',
+          'body.newPassword',
+          'body.token',
           'req.headers["x-memento-signature"]',
           'body.displayName',
           'body.locatorCiphertext',
@@ -63,7 +73,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
 
   app.setErrorHandler((error, request, reply) => {
-    request.log.error({ err: error, requestId: request.id }, 'Unhandled API error');
+    request.log.error({ requestId: request.id }, 'Unhandled API error');
     reply.status(500).send({
       error: {
         code: 'INTERNAL_ERROR',
@@ -101,7 +111,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     });
   });
 
-  // Protected /v1 routes fail closed until self-hosted authentication is implemented.
+  if (options.auth) registerAuthRoutes(app, options.auth, process.env.AUTH_ALLOWED_ORIGIN ?? 'http://localhost:3000', process.env.AUTH_ALLOW_LOOPBACK_HTTP !== 'true');
+  // Product routes remain unavailable during the foundation gate.
   app.all('/v1/*', async (request, reply) => {
     return reply.status(501).send({
       error: {

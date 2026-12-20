@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { opaqueToken, tokenHash } from './tokens.js';
+import type { QueryResultRow } from 'pg';
 export interface SqlResult<T> { rows: T[]; rowCount: number | null }
-export interface SqlConnection { query<T = Record<string, unknown>>(sql: string, values?: unknown[]): Promise<SqlResult<T>> }
-interface Session { id: string; userId: string; tokenFamilyId: string; rotatedAt: Date | null; revokedAt: Date | null; expiresAt: Date; recentAuthAt: Date | null }
+export interface SqlConnection { query<T extends QueryResultRow = Record<string, unknown>>(sql: string, values?: unknown[]): Promise<SqlResult<T>> }
+interface Session extends QueryResultRow { id: string; userId: string; tokenFamilyId: string; rotatedAt: Date | null; revokedAt: Date | null; expiresAt: Date; recentAuthAt: Date | null }
 // Caller owns a dedicated connection. Revocation is committed before rejection.
 export async function rotateRefresh(connection: SqlConnection, presented: string): Promise<{ token: string; sessionId: string; userId: string }> {
  if (!/^[A-Za-z0-9_-]{43}$/.test(presented)) throw new Error('INVALID_REFRESH_TOKEN');
@@ -13,6 +14,7 @@ export async function rotateRefresh(connection: SqlConnection, presented: string
   const lookup = await connection.query<Session>('SELECT * FROM "AuthSession" WHERE "refreshTokenHash" = $1', [tokenHash(presented)]);
   const found = lookup.rows[0];
   if (!found) throw new Error('INVALID_REFRESH_TOKEN');
+  await connection.query('SELECT id FROM "User" WHERE id=$1 FOR UPDATE', [found.userId]);
   await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [found.tokenFamilyId]);
   const locked = await connection.query<Session>('SELECT * FROM "AuthSession" WHERE id = $1 FOR UPDATE', [found.id]);
   const current = locked.rows[0];
