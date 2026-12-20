@@ -1,5 +1,7 @@
 # Unresolved Architecture Questions & Owner Approvals
 
+The owner's zero-cost/local-first constraint supersedes AWS as a required architecture. See [the proposed replacement](zero-cost-infrastructure.md). The existing Phase 2 approvals below are preserved. The owner approved the revised architecture; implementation is proceeding in contract/schema/infrastructure order.
+
 The following items were identified while translating the **Memento Production Technical Architecture** PDF (20 December 2026) into the Phase 1 repository foundation. None of these were silently invented; they require confirmation prior to Phase 2+ implementation.
 
 ## 1. Specification PDF Clipping / Truncation
@@ -22,9 +24,35 @@ The following items were identified while translating the **Memento Production T
 ## 3. Decisions Requiring Project-Owner Approval
 
 - **Software license & copyright owner:** No license file has been added.
-- **AWS Account IDs, primary region, DR region, and root domain:** Placeholders (`memento.example.com`, `us-east-1`, `us-west-2`) are used only in `*.example` files and OpenAPI metadata.
+- **Self-hosted endpoint and TLS topology:** Choose supported loopback/LAN and optional remote-access patterns, origin/cookie policy, and operator guidance. AWS account IDs and regions are no longer required; existing example values are legacy scaffold only.
 - **GitHub teams for `.github/CODEOWNERS`:** Placeholder team handles (`@memento-team-*`) must be replaced before enforcing branch protection.
-- **Cognito / FCM / SES sandbox accounts:** Documented separately from local Docker Compose.
+- **External email and push delivery:** Optional future adapters only. Define local verification/reset message access and explicit limitations for isolated installations. Cognito, FCM and SES accounts are not required.
 - **Security vulnerability contact email** in `SECURITY.md`.
 - **Final branding & design tokens** in `packages/design-tokens/tokens.json`.
 - **MSIX Publisher Identity** in `apps/windows/Memento.Installer/Package.appxmanifest`.
+
+## Owner approvals — Phase 2
+
+Approved decisions:
+
+- OperationStatus clipped value: `EXPIRED`.
+- CommandStatus clipped value: `CANCELLED`.
+- CleanupBatchStatus clipped value: `DISMISSED`.
+- UUID-valued Prisma fields must consistently use `@db.Uuid`.
+- `TrashItem` must include a direct `userId` column for tenant isolation and PostgreSQL RLS.
+- `EXPIRING_SOON` is derived and must not be persisted as a canonical lifecycle state.
+- Vault ownership uses `MediaObject.mediaItemId` as the single canonical relationship.
+- Audit events, lifecycle events, cleanup operations, and security history must not be cascade-deleted.
+- Cascade deletion may be used only for disposable dependent records where it cannot remove required audit or recovery history.
+- All remaining infrastructure, branding, licensing, contact, and publisher values remain blocked until supplied by the project owner.
+
+Status: Approved for Phase 2 schema planning, subject to the remaining owner-specific values being represented as explicit configuration placeholders. This approval predates the zero-cost revision and does not approve application code changes for it.
+
+## Zero-cost architecture decisions awaiting owner approval
+
+- Approved: the [zero-cost infrastructure architecture](zero-cost-infrastructure.md) and phase plan. Contract/schema/infrastructure migration is authorized.
+- Choose how self-hosted verification and reset links are delivered in real use without a required external mail account. The local development adapter is not a claim of Internet email delivery.
+- Specify supported remote-access/TLS guidance, if remote sync beyond a user-controlled LAN is an acceptance requirement. The local product works without WAN connectivity.
+- Resolve token format/signing key rotation, Argon2id parameters, refresh-token reuse handling, password recovery policy and optional MFA scope during the security design phase before implementation.
+- Define local vault directory ownership, quota, backup/recovery and safe ciphertext deletion semantics. Preserve client-side encryption and separate local/vault scopes.
+- Confirm whether historical Terraform and AWS files should remain archived indefinitely. This proposal does not delete them.

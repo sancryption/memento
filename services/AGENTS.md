@@ -1,10 +1,10 @@
 # AGENTS.md — `services/*`
 
-- Stack: TypeScript (strict), Fastify, OpenAPI 3.1, Zod, Prisma, PostgreSQL 17, Amazon Cognito, SQS, EventBridge Scheduler.
+- Stack: TypeScript (strict), Fastify, OpenAPI 3.1, Zod, Prisma, PostgreSQL 17, self-hosted Argon2id authentication, and PostgreSQL-backed durable jobs/scheduling. See `docs/architecture/zero-cost-infrastructure.md`.
 - **No Redis** in the initial production architecture.
 - **Preserve deployment boundaries**: do not invent extra microservices just because a logical module exists.
 - The backend **never directly accesses or modifies local client files**.
-- Protected endpoints MUST **fail closed** while Cognito authentication is unimplemented (Phase 2).
+- Protected endpoints MUST **fail closed** while self-hosted authentication is unimplemented (Phase 2).
 - Never mark a local file as trashed merely because a remote command was delivered.
 - Log redaction is mandatory: never log filenames, paths, URIs, tokens, or vault metadata.
 - All mutating endpoints (except logout/refresh) require `Idempotency-Key`.

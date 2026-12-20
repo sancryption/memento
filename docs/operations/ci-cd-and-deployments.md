@@ -1,3 +1,5 @@
+> **Legacy scaffold note: AWS OIDC and Terraform below are not mandatory deployment gates. The required path is local/self-hosted Docker Compose; see docs/architecture/zero-cost-infrastructure.md.**
+
 # CI/CD and Deployment Runbook
 
 ## GitHub Actions Workflows

@@ -6,7 +6,7 @@ These rules apply to Codex and Antigravity throughout this repository. Read appl
 
 Memento is a production cross-device temporary-media lifecycle manager for Windows 11, Android 13+, and a responsive web metadata control plane. Native clients observe permitted media, record lifetime decisions, present cleanup reviews, and execute authorized local operations. The backend synchronizes account-scoped metadata, intent, events, devices, commands, notifications, and audit records. Web never monitors a local filesystem or directly operates on local-only files.
 
-**Memento Production Technical Architecture**, dated **20 December 2026** (the owner's 60-page `Memento production technical architecture.pdf`), is the detailed technical source of truth. This contract summarizes obligations; it does not replace that document. Read it before architecture-sensitive work. If unavailable, request its location rather than reconstructing it from summaries.
+**Memento Production Technical Architecture**, dated **20 December 2026** (the owner's 60-page `Memento production technical architecture.pdf`), remains the source for product behavior and safety. The owner has superseded its AWS deployment choices with the mandatory [zero-cost infrastructure architecture](docs/architecture/zero-cost-infrastructure.md). Read both before architecture-sensitive work; record unresolved conflicts instead of guessing.
 
 Follow the [implementation phases](docs/architecture/implementation-phases.md) and [service boundaries](docs/architecture/services.md). Record gaps, including clipped PDF examples, in [unresolved questions](docs/architecture/unresolved-questions.md); obtain owner decisions before implementing affected behavior. Existing scaffolding does not resolve specification gaps. Architecture changes require explicit project-owner approval and a recorded decision.
 
@@ -16,9 +16,9 @@ Memento is a full production product built incrementally, not an MVP or demo. Pr
 - `apps/windows`: C#, .NET 10 LTS, WPF, SQLite/EF Core. `Memento.Core` must not depend on WPF, EF Core, or Windows APIs.
 - `apps/android`: Kotlin, API 33+, Compose, Room, MediaStore/SAF, WorkManager. `domain` must not depend on Compose, Room, MediaStore, or WorkManager.
 - `services/*`: Fastify/TypeScript with existing API, auth, sync, devices, notifications, scheduler, media, and audit boundaries.
-- `database/prisma`: PostgreSQL 17 and Prisma. Infrastructure: AWS, Cognito, ECS Fargate, SQS, EventBridge Scheduler, opt-in S3 vault, Terraform, local Docker Compose.
+- `database/prisma`: PostgreSQL 17 and Prisma. Infrastructure: local/self-hosted Docker Compose, PostgreSQL-backed jobs and scheduling, local filesystem storage, and an optional encrypted local vault.
 
-Do not substitute providers, frameworks, databases, or deployment patterns. No Redis in the initial release, Kubernetes, Firebase as primary backend, Supabase, Electron, Flutter, or React Native.
+The complete product must build and run without a paid service or external cloud account. Do not make AWS, Cognito, SQS, FCM, SES, S3, paid monitoring, or Terraform a required path. Cloud adapters are optional future work requiring owner approval. No Redis, Kubernetes, Firebase as primary backend, Supabase, Electron, Flutter, or React Native.
 
 ## Responsibility split
 
@@ -43,7 +43,7 @@ Ownership does not remove either agent's duty to test its changes. Coordinate in
 
 ## Identity, synchronization, and tenant isolation
 
-- Validate Cognito JWT signature, issuer, audience, expiry, and token use. Enforce resource ownership and recent authentication for high-risk actions. Use specified secure token storage; never put web refresh tokens in localStorage.
+- Self-host email/password authentication uses Argon2id, short-lived signed access tokens, rotating refresh tokens, verified email, and reset flows with local development delivery adapters. Validate token signature, issuer, audience, expiry, and token use. Enforce resource ownership and recent authentication for high-risk actions. Store web refresh tokens in secure HttpOnly cookies, never localStorage; use protected native credential storage.
 - Each native device has an Ed25519 identity with its private key retained on-device in protected storage. Verify registration challenges, device-originated requests/events, and result acknowledgements. Bind request signatures to body hash, device/key identity, timestamp, and nonce; enforce replay protection and revocation. Server commands must be signed, device-scoped, expiring, and locally validated.
 - Use contract-defined idempotency keys, stable event/command IDs, expected versions, deduplication, and persisted operation receipts. Reject stale versions for renewed review; never silently overwrite intent or retry destructive work against changed files.
 - Persist local decisions and outbox events transactionally. Use durable inbox/outbox processing, append-only events, per-account server sequences, cursor pull, and explicit conflict handling. Recover after process death, reboot, timeout, duplicate delivery, and reconnect without repeating file operations. Reconciliation repairs missed observations; notifications and persistent sockets are not correctness dependencies.
@@ -55,7 +55,7 @@ Ownership does not remove either agent's duty to test its changes. Coordinate in
 - Change `packages/contracts/` first for APIs, enums, errors, lifecycle transitions, or sync events. Do not invent endpoints or duplicate canonical shapes elsewhere. Review compatibility across TypeScript, C#, and Kotlin consumers.
 - Run `pnpm contracts:validate`, regenerate with `pnpm clients:generate`, then run `pnpm clients:check-drift`. Never hand-edit `packages/generated-clients/`. Update affected consumers and cross-platform fixtures together.
 - Codex owns database changes. Use reviewed, versioned expand/contract migrations; never rewrite applied migrations. Include ownership/RLS, indexes, constraints, retention implications, and rollout/recovery plans. Test from an empty database and the previous supported version, including affected native migrations.
-- Production migrations run through the specified one-shot migration task before application rollout. Never run `terraform apply` or destructive production migrations without explicit authorization.
+- Self-hosted migrations run through a documented one-shot Compose migration job before application rollout. Never run `terraform apply` or destructive production migrations without explicit authorization.
 
 ## Implementation integrity
 
@@ -83,7 +83,7 @@ For code changes, run `pnpm contracts:validate`, `pnpm clients:check-drift`, `pn
 - Windows: `pnpm windows:build`, `pnpm windows:test`, and relevant real platform/UI checks.
 - Android: `pnpm android:build`, `pnpm android:test`, `pnpm android:lint`, and relevant instrumentation/device/OEM checks.
 - Web: relevant Playwright journeys, responsive layouts, accessibility, and loading/empty/error/offline/stale states.
-- Infrastructure: `pnpm tf:fmt`, `pnpm tf:validate:dev`, `pnpm tf:validate:staging`, and applicable security/plan review. Follow architecture CI security, dependency, secret, container, and release gates.
+- Infrastructure: validate Docker Compose configuration, local/self-hosted startup, migration rehearsal, backup and restore, secret handling, and container security. Follow CI security, dependency, secret, container, and release gates. Terraform checks are not mandatory.
 
 Lifecycle/security changes must cover applicable unsafe transitions, last-moment extension, stale versions, replay/duplicates, revocation, denial, replacement/missing/locked files, crash recovery, offline reconnect, platform cancellation, and partial results. Use the architecture's full testing strategy and release matrix for release claims.
 

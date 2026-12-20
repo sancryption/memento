@@ -1,6 +1,6 @@
 /**
  * @memento/scheduler
- * EventBridge Scheduler and SQS consumers for eligibility evaluation, cleanup-review generation, retries, and DLQ handling.
+ * PostgreSQL-backed scheduler and durable job worker for eligibility evaluation, cleanup-review generation, retries, and dead-job inspection.
  * Status: Phase 1 fail-closed boundary. Full implementation: Phase 3 / Phase 10 (BE-013).
  */
 export interface SchedulerServiceBoundary {

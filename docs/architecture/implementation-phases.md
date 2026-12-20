@@ -1,25 +1,22 @@
-# Implementation Phase Tracker
+# Zero-Cost Implementation Phase Tracker
 
-Authoritative source: **Memento Production Technical Architecture** (20 December 2026), Section 21.
+The 20 December 2026 production architecture defines product behavior. The owner's zero-cost decision supersedes its AWS delivery choices. See [zero-cost infrastructure](zero-cost-infrastructure.md). This is an architecture plan, not a claim that the scaffold already implements these phases. The owner approved this revision; staged migration is in progress.
 
-| Phase | Scope | Status |
-|---|---|---|
-| **Phase 1** | Repository and infrastructure foundation | **In progress / foundation complete** |
-| Phase 2 | Database schema (Prisma + RLS) and Cognito authentication | Planned |
-| Phase 3 | Core lifecycle engine, schedules, cleanup review generation | Planned |
-| Phase 4 | Backend device registration, Ed25519 keys, sync push/pull, commands | Planned |
-| Phase 5 | Windows client foundation and detection (watcher, stability, identity) | Planned |
-| Phase 6 | Windows calendar, review, Recycle Bin trash/restore | Planned |
-| Phase 7 | Android foundation and MediaStore/SAF observation | Planned |
-| Phase 8 | Android calendar, platform approval, MediaStore trash/restore | Planned |
-| Phase 9 | Web dashboard metadata control plane | Planned |
-| Phase 10 | Notifications (FCM/SES/SSE) and command hardening | Planned |
-| Phase 11 | Optional client-side encrypted media vault | Planned |
-| Phase 12 | Security hardening, DR drills, and production deployment | Planned |
+| Phase | Required local/self-hosted scope | Status |
+| --- | --- | --- |
+| 1 | Repository foundation, Compose PostgreSQL/API/web/worker, local configuration, health and secret handling; retire ElasticMQ from the required path | Scaffold migration in progress |
+| 2 | Prisma schema, tenant RLS, migrations; self-hosted Argon2id auth, verified email and reset through local adapters, signed access tokens, rotating refresh tokens, recent auth | Planned |
+| 3 | Lifecycle engine, database-backed due work and durable jobs, cleanup review generation; native scheduling remains independent | Planned |
+| 4 | Ed25519 device registration, signed commands, replay protection, idempotency, cursor sync, offline inbox/outbox | Planned |
+| 5 | Windows detection, stable identity, protected paths, local persistence and scheduler | Planned |
+| 6 | Windows calendar, explicit cleanup review, Recycle Bin trash and restore, receipts | Planned |
+| 7 | Android MediaStore/SAF observation, Room and WorkManager, permission and delay states | Planned |
+| 8 | Android review, system approval, recoverable trash and restore, receipts | Planned |
+| 9 | Web metadata dashboard, authentication, review, device and audit journeys | Planned |
+| 10 | In-app, Windows and Android local notifications; durable delivery records, SSE while connected; command hardening | Planned |
+| 11 | Optional client-encrypted local vault in an operator or user-provided directory; backup, recovery and deletion scopes | Planned |
+| 12 | Security, privacy, backup/restore drills, offline and cross-device tests, self-hosted Compose release | Planned |
 
-## Recommended Handoff Point for Phase 2
+## Next implementation step
 
-Begin Phase 2 with:
-1. Resolving the minor PDF truncation items in `docs/architecture/unresolved-questions.md`.
-2. Completing `database/prisma/schema.prisma` with all models, explicit relations, composite tenant indexes, and RLS migration scripts (`DB-001`, `DB-004`).
-3. Implementing Cognito JWT verification, user bootstrap, recent-auth enforcement, and `/v1/auth/*` + `/v1/settings` + audit append in `services/auth`, `services/audit`, and `services/api` (`BE-002`, `BE-004`, `BE-012`).
+After owner approval, update canonical contracts before consumers. Rework Phase 1 Compose and environment configuration, then Phase 2 schema/auth. Keep protected routes fail closed until real self-hosted authentication is implemented. Preserve existing Terraform files as archived optional material; remove them from mandatory build and CI gates only as part of the approved migration. No cloud account, paid service, or `terraform apply` is needed.

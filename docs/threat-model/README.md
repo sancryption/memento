@@ -1,3 +1,5 @@
+> **Legacy scaffold note: Cognito and SSE-KMS references below describe the prior cloud architecture. See docs/architecture/zero-cost-infrastructure.md.**
+
 # Threat Model (Phase 1 Foundation)
 
 STRIDE review baseline (`ARCH-006`). To be expanded with verified controls and automated security tests in Phases 2, 4, 10, and 12.

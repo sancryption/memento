@@ -1,3 +1,5 @@
+> **Legacy scaffold note: S3 and ECS references below are superseded by the proposed local/self-hosted architecture in docs/architecture/zero-cost-infrastructure.md.**
+
 # Retention Policies
 
 Per Section 8 of the **Memento Production Technical Architecture**:

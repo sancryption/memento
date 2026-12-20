@@ -1,3 +1,5 @@
+> **Legacy scaffold note: Cognito/FCM sandboxes, ElasticMQ and Terraform below are not required. See docs/architecture/zero-cost-infrastructure.md for the proposed local/self-hosted path.**
+
 # Local Development Runbook
 
 ## Prerequisites

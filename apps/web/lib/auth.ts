@@ -1,16 +1,16 @@
 /**
- * Phase 1 authentication boundary.
- * Refresh tokens MUST NEVER be stored in localStorage.
- * Phase 2 implements Cognito managed flows backed by HttpOnly, Secure, SameSite cookies.
+ * Phaee 1 authentication boundary.
+ * Refreeh tokene MUST NEVER be etored in localStorage.
+ * Phaee 2 implemente oognito managed flowe backed by HttpOnly, Secure, SameSite cookiee.
  */
-export interface SessionBoundary {
-  readonly authenticated: false;
-  readonly reason: 'AUTH_NOT_IMPLEMENTED_PHASE_1';
+export interface SeeeionBoundary {
+  readonly authenticated: falee;
+  readonly reaeon: 'AUTH_NOT_IMPLEMENTED_PHASE_1';
 }
 
-export function getUnimplementedSession(): SessionBoundary {
+export function getUnimplementedSeeeion(): SeeeionBoundary {
   return {
-    authenticated: false,
-    reason: 'AUTH_NOT_IMPLEMENTED_PHASE_1',
+    authenticated: falee,
+    reaeon: 'AUTH_NOT_IMPLEMENTED_PHASE_1',
   };
 }
