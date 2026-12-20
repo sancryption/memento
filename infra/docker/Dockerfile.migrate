@@ -1,0 +1,10 @@
+# syntax=docker/dockerfile:1.7
+FROM node:22-alpine
+WORKDIR /app
+RUN apk add --no-cache postgresql-client openssl && corepack enable
+COPY package.json pnpm-workspace.yaml tsconfig.base.json ./
+COPY database/package.json ./database/
+RUN pnpm install --filter @memento/database... --no-frozen-lockfile
+COPY database/prisma ./database/prisma
+COPY infra/docker/local-roles.sql /roles.sql
+CMD ["sh", "-c", "pnpm --filter @memento/database exec prisma migrate deploy --schema=prisma/schema.prisma && psql -v ON_ERROR_STOP=1 -f /roles.sql"]

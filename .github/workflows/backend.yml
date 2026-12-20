@@ -40,6 +40,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://memento:memento_ci_only@localhost:5432/memento?schema=public
+      TEST_DATABASE_URL: postgresql://memento:memento_ci_only@localhost:5432/memento
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -53,17 +54,47 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Validate Prisma schema
         run: pnpm --filter @memento/database validate
+      - name: Rehearse empty-scaffold migration and tenant denial
+        run: node --test database/schema-static.test.mjs database/migration.test.mjs
       - name: Validate local Compose topology
         run: docker compose -f infra/docker/docker-compose.yml config --quiet
+      - name: Build services in dependency order
+        run: pnpm --filter "./services/*" build
       - name: Typecheck services
         run: pnpm --filter "./services/*" typecheck
-      - name: Build services
-        run: pnpm --filter "./services/*" build
       - name: Unit tests
         run: pnpm --filter "./services/*" test:unit
+      - name: Authentication route integration
+        run: pnpm --filter @memento/api test:integration
+      - name: Verify generated authentication clients and local security defaults
+        run: |
+          pnpm contracts:validate
+          pnpm clients:check-drift
+          pnpm security:check
+      - name: Typecheck and build web control-plane shell
+        run: |
+          pnpm --filter @memento/web typecheck
+          pnpm --filter @memento/web build
       - name: Validate API Docker image build
         run: docker build -f infra/docker/Dockerfile.api -t memento-api:ci .
       - name: Validate web and worker Docker image builds
         run: |
           docker build -f infra/docker/Dockerfile.web -t memento-web:ci .
           docker build -f infra/docker/Dockerfile.worker -t memento-worker:ci .
+          docker build -f infra/docker/Dockerfile.migrate -t memento-migrate:ci .
+
+      - name: Start complete local stack and verify readiness
+        env:
+          POSTGRES_PORT: 55432
+        run: |
+          node scripts/security/init-local-key.mjs
+          sudo chown -R 1000:1000 secrets
+          docker compose -f infra/docker/docker-compose.yml up -d postgres
+          docker compose -f infra/docker/docker-compose.yml --profile setup run --rm migrate
+          docker compose -f infra/docker/docker-compose.yml up --build -d
+          curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://localhost:3001/ready
+      - name: Stop local stack
+        if: always()
+        env:
+          POSTGRES_PORT: 55432
+        run: docker compose -f infra/docker/docker-compose.yml down

@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-memento_local_dev_only}
       POSTGRES_DB: ${POSTGRES_DB:-memento}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - memento_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -16,6 +16,24 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    networks: [memento_internal]
+
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.migrate
+    profiles: ["setup"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-memento}:${POSTGRES_PASSWORD:-memento_local_dev_only}@postgres:5432/${POSTGRES_DB:-memento}
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-memento}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-memento_local_dev_only}
+      PGDATABASE: ${POSTGRES_DB:-memento}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-local_auth_only}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:-local_worker_only}
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks: [memento_internal]
 
   api:
@@ -27,14 +45,21 @@ services:
       APP_ENV: local
       API_HOST: 0.0.0.0
       API_PORT: 3001
-      DATABASE_URL: postgresql://${POSTGRES_USER:-memento}:${POSTGRES_PASSWORD:-memento_local_dev_only}@postgres:5432/${POSTGRES_DB:-memento}?schema=public
       AUTH_ISSUER: http://localhost:3001
       AUTH_AUDIENCE: memento-local
-      AUTH_EMAIL_DELIVERY: disabled
+      AUTH_EMAIL_DELIVERY: local-file
+      AUTH_DATABASE_URL: postgresql://memento_auth_login:${AUTH_DB_PASSWORD:-local_auth_only}@postgres:5432/${POSTGRES_DB:-memento}
+      AUTH_SIGNING_KEY_FILE: /run/memento/auth.key
+      AUTH_KEY_ID: local-1
+      AUTH_LOCAL_MAILBOX_DIR: /run/memento/mailbox
+      AUTH_ALLOWED_ORIGIN: http://localhost:3000
+      AUTH_ALLOW_LOOPBACK_HTTP: "true"
       FEATURE_VAULT_ENABLED: "false"
       FEATURE_REMOTE_CLEANUP_COMMANDS_ENABLED: "false"
       FEATURE_BROWSER_PUSH_ENABLED: "false"
       FEATURE_EXPERIMENTAL_HEURISTICS_ENABLED: "false"
+    volumes:
+      - ../../secrets:/run/memento
     ports:
       - "127.0.0.1:3001:3001"
     depends_on:
@@ -47,19 +72,22 @@ services:
       retries: 6
     networks: [memento_internal]
 
-  # Worker image is present for deployment wiring but remains fail closed until
-  # the reviewed job migration and Phase 3 worker implementation are complete.
+  # Database-only foundation worker; product handlers are not enabled.
   worker:
-    profiles: ["pending-implementation"]
     build:
       context: ../..
       dockerfile: infra/docker/Dockerfile.worker
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-memento}:${POSTGRES_PASSWORD:-memento_local_dev_only}@postgres:5432/${POSTGRES_DB:-memento}?schema=public
+      WORKER_DATABASE_URL: postgresql://memento_worker_login:${WORKER_DB_PASSWORD:-local_worker_only}@postgres:5432/${POSTGRES_DB:-memento}
       JOB_POLL_INTERVAL_MS: 5000
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3002/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     networks: [memento_internal]
 
   web:
