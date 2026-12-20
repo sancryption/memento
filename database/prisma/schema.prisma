@@ -1,18 +1,5 @@
-// Memento PostgreSQL 17 Prisma Schema (local-first foundation)
-//
-// IMPORTANT:
-// This Phase 1 schema establishes the Prisma datasource, generator, and canonical
-// enums from Section 8.1 of the Memento Production Technical Architecture.
-// The complete production models (User, Device, MediaItem, MediaLocation,
-// ExpirationSchedule, ExpirationRule, CleanupBatch, CleanupItem, CleanupOperation,
-// TrashItem, LifecycleEvent, SyncEvent, DeviceCommand, Notification, WatchRoot,
-// ProtectedItem, AppSetting, AuditEvent, MediaObject), relations, indexes, RLS
-// policies, and initial migration belong to Phase 2 (DB-001 / DB-004).
-//
-// The models below establish the self-hosted identity, job, notification and
-// encrypted local-vault storage direction. The remaining lifecycle models and
-// reviewed RLS migration are still required before Phase 2 is operational.
-// There is no cognitoSub: Memento owns account identity locally.
+// Local-first structural schema. No product lifecycle execution is enabled.
+// All tenant foreign keys preserve ownership; audit/recovery deletes are restricted.
 
 generator client {
   provider = "prisma-client-js"
@@ -128,30 +115,68 @@ enum VaultStorageKind {
 }
 
 model User {
-  id              String    @id @default(uuid()) @db.Uuid
+timezone String @default("UTC")
+locale String @default("en-US")
+deletedAt DateTime? @db.Timestamptz(6)
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email           String    @unique @db.VarChar(320)
   emailVerifiedAt DateTime? @db.Timestamptz(6)
   createdAt       DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
   credential      AuthCredential?
   sessions        AuthSession[]
   oneTimeTokens   AuthOneTimeToken[]
   jobs            DurableJob[]
   notifications   NotificationRecord[]
   vaultObjects    VaultObject[]
+  devices Device[]
+  mediaItems MediaItem[]
+  auditEvents AuditEvent[]
+
+ mediaLocationRecords MediaLocation[]
+
+ expirationScheduleRecords ExpirationSchedule[]
+
+ expirationRuleRecords ExpirationRule[]
+
+ cleanupBatchRecords CleanupBatch[]
+
+ cleanupItemRecords CleanupItem[]
+
+ cleanupOperationRecords CleanupOperation[]
+
+ trashItemRecords TrashItem[]
+
+ lifecycleEventRecords LifecycleEvent[]
+
+ syncEventRecords SyncEvent[]
+
+ deviceCommandRecords DeviceCommand[]
+
+ watchRootRecords WatchRoot[]
+
+ protectedItemRecords ProtectedItem[]
+
+ appSettingRecords AppSetting[]
+
+ deviceNonceRecords DeviceNonce[]
+
 }
 
 model AuthCredential {
-  id           String   @id @default(uuid()) @db.Uuid
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId       String   @unique @db.Uuid
   passwordHash String   @db.Text
   createdAt    DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @db.Timestamptz(6)
   user         User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
 }
 
 model AuthSession {
-  id               String    @id @default(uuid()) @db.Uuid
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId           String    @db.Uuid
   refreshTokenHash String    @unique @db.VarChar(128)
   tokenFamilyId    String    @db.Uuid
@@ -164,10 +189,13 @@ model AuthSession {
 
   @@index([userId, revokedAt, expiresAt])
   @@index([userId, tokenFamilyId])
+
+ @@unique([userId, id])
+
 }
 
 model AuthOneTimeToken {
-  id         String    @id @default(uuid()) @db.Uuid
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId     String    @db.Uuid
   purpose    String    @db.VarChar(32)
   tokenHash  String    @unique @db.VarChar(128)
@@ -177,10 +205,13 @@ model AuthOneTimeToken {
   user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([userId, purpose, expiresAt])
+
+ @@unique([userId, id])
+
 }
 
 model DurableJob {
-  id             String    @id @default(uuid()) @db.Uuid
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId         String    @db.Uuid
   kind           String    @db.VarChar(64)
   idempotencyKey String    @db.VarChar(255)
@@ -192,16 +223,23 @@ model DurableJob {
   payload        Json
   lastErrorCode  String?   @db.VarChar(64)
   createdAt      DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
   user           User      @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@unique([userId, kind, idempotencyKey])
   @@index([status, dueAt])
   @@index([userId, status, dueAt])
+
+ @@unique([userId, id])
+
 }
 
 model NotificationRecord {
-  id             String              @id @default(uuid()) @db.Uuid
+deviceId String? @db.Uuid
+status String @default("PENDING")
+sentAt DateTime? @db.Timestamptz(6)
+failedAt DateTime? @db.Timestamptz(6)
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId         String              @db.Uuid
   channel        NotificationChannel
   dedupeKey      String              @db.VarChar(255)
@@ -212,10 +250,17 @@ model NotificationRecord {
 
   @@unique([userId, channel, dedupeKey])
   @@index([userId, createdAt])
+
+ @@unique([userId, id])
+
+ deviceIdRef Device? @relation("NotificationRecorddeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
 }
 
 model VaultObject {
-  id                   String           @id @default(uuid()) @db.Uuid
+status String @default("UPLOADING")
+objectVersion Int @default(1)
+  id                   String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId               String           @db.Uuid
   mediaItemId          String?          @db.Uuid
   storageKind          VaultStorageKind
@@ -226,7 +271,427 @@ model VaultObject {
   createdAt            DateTime         @default(now()) @db.Timestamptz(6)
   deletedAt            DateTime?        @db.Timestamptz(6)
   user                 User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  mediaItem MediaItem? @relation(fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
 
   @@index([userId, mediaItemId])
   @@index([userId, deletedAt])
+
+ @@unique([userId, id])
+
+}
+
+model Device {
+name String
+platformVersion String
+appVersion String
+fingerprint String @unique
+capabilities Json
+lastSeenAt DateTime? @db.Timestamptz(6)
+lastSyncCursor BigInt @default(0)
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ platform Platform
+ status DeviceStatus @default(PENDING)
+ publicKey String @db.Text
+ keyId String @db.VarChar(128)
+ revokedAt DateTime? @db.Timestamptz(6)
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ @@unique([userId, id])
+ @@unique([userId, keyId])
+
+ NotificationRecorddeviceIdBack NotificationRecord[] @relation("NotificationRecorddeviceId")
+
+ AuditEventdeviceIdBack AuditEvent[] @relation("AuditEventdeviceId")
+
+ MediaLocationdeviceIdBack MediaLocation[] @relation("MediaLocationdeviceId")
+
+ CleanupOperationdeviceIdBack CleanupOperation[] @relation("CleanupOperationdeviceId")
+
+ TrashItemdeviceIdBack TrashItem[] @relation("TrashItemdeviceId")
+
+ LifecycleEventdeviceIdBack LifecycleEvent[] @relation("LifecycleEventdeviceId")
+
+ SyncEventdeviceIdBack SyncEvent[] @relation("SyncEventdeviceId")
+
+ DeviceCommanddeviceIdBack DeviceCommand[] @relation("DeviceCommanddeviceId")
+
+ WatchRootdeviceIdBack WatchRoot[] @relation("WatchRootdeviceId")
+
+ DeviceNoncedeviceIdBack DeviceNonce[] @relation("DeviceNoncedeviceId")
+
+}
+model MediaItem {
+displayNameCiphertext String
+mediaType MediaType
+mimeType String?
+byteSize BigInt?
+contentIdentity String
+modifiedAt DateTime? @db.Timestamptz(6)
+detectedAt DateTime @default(now()) @db.Timestamptz(6)
+warningAt DateTime? @db.Timestamptz(6)
+deletedAt DateTime? @db.Timestamptz(6)
+@@unique([userId, contentIdentity])
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ state LifecycleState @default(DETECTED)
+ version Int @default(1)
+ localOnly Boolean @default(true)
+ protected Boolean @default(false)
+ expiresAt DateTime? @db.Timestamptz(6)
+ decisionTimezone String @default("UTC")
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ vaultObjects VaultObject[]
+ @@unique([userId, id])
+ @@index([userId, state, expiresAt])
+
+ MediaLocationmediaItemIdBack MediaLocation[] @relation("MediaLocationmediaItemId")
+
+ ExpirationSchedulemediaItemIdBack ExpirationSchedule[] @relation("ExpirationSchedulemediaItemId")
+
+ CleanupItemmediaItemIdBack CleanupItem[] @relation("CleanupItemmediaItemId")
+
+ CleanupOperationmediaItemIdBack CleanupOperation[] @relation("CleanupOperationmediaItemId")
+
+ LifecycleEventmediaItemIdBack LifecycleEvent[] @relation("LifecycleEventmediaItemId")
+
+ ProtectedItemmediaItemIdBack ProtectedItem[] @relation("ProtectedItemmediaItemId")
+
+}
+model AuditEvent {
+actorType String
+actorId String?
+resourceType String
+resourceId String?
+redactedPayload Json?
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ deviceId String? @db.Uuid
+ action String @db.VarChar(64)
+ outcome String @db.VarChar(64)
+ requestId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ @@index([userId, createdAt])
+
+ @@unique([userId, id])
+
+ deviceIdRef Device? @relation("AuditEventdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
+}
+
+model MediaLocation {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ mediaItemId String @db.Uuid
+ deviceId String @db.Uuid
+ locatorCiphertext String
+ locatorType String
+ platformObjectId String?
+ identityToken String
+ availability String @default("UNKNOWN")
+ lastVerifiedAt DateTime? @db.Timestamptz(6)
+ version Int @default(1)
+ updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+ @@unique([userId, deviceId, identityToken])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ mediaItemIdRef MediaItem @relation("MediaLocationmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+
+ deviceIdRef Device @relation("MediaLocationdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
+}
+
+model ExpirationSchedule {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ mediaItemId String @db.Uuid
+ preset String?
+ expiresAt DateTime? @db.Timestamptz(6)
+ decisionTimezone String
+ decisionSource String
+ createdBy String
+ supersededAt DateTime? @db.Timestamptz(6)
+ @@index([userId, expiresAt, supersededAt])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ mediaItemIdRef MediaItem @relation("ExpirationSchedulemediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+
+}
+
+model ExpirationRule {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ name String
+ scope Json
+ action Json
+ enabled Boolean @default(true)
+ priority Int @default(100)
+ updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+ deletedAt DateTime? @db.Timestamptz(6)
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+}
+
+model CleanupBatch {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ reviewDate DateTime @db.Date
+ status CleanupBatchStatus @default(OPEN)
+ totalCount Int @default(0)
+ totalBytes BigInt @default(0)
+ presentedAt DateTime? @db.Timestamptz(6)
+ confirmedAt DateTime? @db.Timestamptz(6)
+ completedAt DateTime? @db.Timestamptz(6)
+ @@unique([userId, reviewDate, status])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ CleanupItembatchIdBack CleanupItem[] @relation("CleanupItembatchId")
+
+ CleanupOperationbatchIdBack CleanupOperation[] @relation("CleanupOperationbatchId")
+
+}
+
+model CleanupItem {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ batchId String @db.Uuid
+ mediaItemId String @db.Uuid
+ selected Boolean @default(true)
+ decision String?
+ expectedVersion Int
+ decidedAt DateTime? @db.Timestamptz(6)
+ @@unique([userId, batchId, mediaItemId])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ mediaItemIdRef MediaItem @relation("CleanupItemmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+
+ batchIdRef CleanupBatch @relation("CleanupItembatchId", fields: [userId, batchId], references: [userId, id], onDelete: Restrict)
+
+}
+
+model CleanupOperation {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ mediaItemId String @db.Uuid
+ deviceId String? @db.Uuid
+ batchId String? @db.Uuid
+ type OperationType
+ status OperationStatus @default(CREATED)
+ idempotencyKey String
+ expectedVersion Int
+ platformReferenceCiphertext String?
+ failureCode String?
+ completedAt DateTime? @db.Timestamptz(6)
+ retryAt DateTime? @db.Timestamptz(6)
+ @@unique([userId, idempotencyKey])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ mediaItemIdRef MediaItem @relation("CleanupOperationmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+
+ deviceIdRef Device? @relation("CleanupOperationdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
+ batchIdRef CleanupBatch? @relation("CleanupOperationbatchId", fields: [userId, batchId], references: [userId, id], onDelete: Restrict)
+
+ TrashItemoperationIdBack TrashItem[] @relation("TrashItemoperationId")
+
+}
+
+model TrashItem {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ operationId String @db.Uuid
+ deviceId String @db.Uuid
+ platformReferenceCiphertext String?
+ restoreAvailable Boolean @default(true)
+ trashedAt DateTime @db.Timestamptz(6)
+ expiresAt DateTime? @db.Timestamptz(6)
+ @@unique([userId, operationId])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ deviceIdRef Device @relation("TrashItemdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
+ operationIdRef CleanupOperation @relation("TrashItemoperationId", fields: [userId, operationId], references: [userId, id], onDelete: Restrict)
+
+}
+
+model LifecycleEvent {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ mediaItemId String @db.Uuid
+ deviceId String? @db.Uuid
+ sequence BigInt?
+ eventType String
+ fromState LifecycleState?
+ toState LifecycleState?
+ payloadCiphertext String
+ occurredAt DateTime @db.Timestamptz(6)
+ @@index([userId, sequence])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ mediaItemIdRef MediaItem @relation("LifecycleEventmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+
+ deviceIdRef Device? @relation("LifecycleEventdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
+ DeviceCommandresultEventIdBack DeviceCommand[] @relation("DeviceCommandresultEventId")
+
+}
+
+model SyncEvent {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ deviceId String? @db.Uuid
+ clientEventId String @db.Uuid
+ direction SyncDirection
+ sequence BigInt?
+ eventType String
+ payloadCiphertext String
+ @@unique([userId, deviceId, clientEventId, direction])
+ @@index([userId, sequence])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ deviceIdRef Device? @relation("SyncEventdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
+}
+
+model DeviceCommand {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ deviceId String @db.Uuid
+ type String
+ payloadCiphertext String
+ signature String
+ status CommandStatus @default(CREATED)
+ idempotencyKey String
+ expiresAt DateTime @db.Timestamptz(6)
+ deliveredAt DateTime? @db.Timestamptz(6)
+ acknowledgedAt DateTime? @db.Timestamptz(6)
+ resultEventId String? @db.Uuid
+ @@unique([userId, idempotencyKey])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ deviceIdRef Device @relation("DeviceCommanddeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
+ resultEventIdRef LifecycleEvent? @relation("DeviceCommandresultEventId", fields: [userId, resultEventId], references: [userId, id], onDelete: Restrict)
+
+}
+
+model WatchRoot {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ deviceId String @db.Uuid
+ labelCiphertext String
+ locatorCiphertext String
+ recursive Boolean @default(true)
+ enabled Boolean @default(true)
+ policyMode String @default("REVIEW")
+ updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ deviceIdRef Device @relation("WatchRootdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
+}
+
+model ProtectedItem {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ mediaItemId String @db.Uuid
+ reason String
+ @@unique([userId, mediaItemId])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ mediaItemIdRef MediaItem @relation("ProtectedItemmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+
+}
+
+model AppSetting {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ key String
+ valueCiphertext String
+ updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+ @@unique([userId, key])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+}
+
+model DeviceNonce {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ deviceId String @db.Uuid
+ nonce String
+ expiresAt DateTime @db.Timestamptz(6)
+ @@unique([userId, deviceId, nonce])
+
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+ @@unique([userId, id])
+
+ deviceIdRef Device @relation("DeviceNoncedeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+
+}
+// System-owned pre-authentication request ledger. It has no tenant payload:
+// fingerprint uses keyed hashing and cached results are encrypted. No tenant role
+// can read or write this table; only the authentication boundary uses it.
+model AuthRequest {
+ id String @id @db.Uuid
+ requestHash String @db.VarChar(64)
+ responseCiphertext String @db.Text
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ expiresAt DateTime @db.Timestamptz(6)
+ @@index([expiresAt])
 }

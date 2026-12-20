@@ -1,15 +1,11 @@
-# Local-first schema migration plan (not applied)
+# Local foundation migration
 
-The Prisma schema now declares foundational local account identity, credential/session/token, tenant job, notification and encrypted local vault metadata models. It does not claim the full Phase 2 lifecycle schema or RLS is complete. There is no `cognitoSub` column in the current repository schema, so no destructive removal or data backfill is needed in this scaffold. A deployed database with Cognito identities would require a separate owner-reviewed account mapping and reconciliation plan.
+202612200001_local_foundation creates the current schema from an empty PostgreSQL 17 database. The previous scaffold had no applied migrations or tables. A nonempty independently deployed database requires explicit baselining and data review; do not force this migration over it.
 
-## Required reviewed migration sequence
+Run with the database owner through the one-shot migration service. Runtime login roles must be NOSUPERUSER NOBYPASSRLS and members only of their assigned NOLOGIN group. Authentication has access only to account/credential/session/one-time-token tables. Worker access is limited to jobs. Tenant connections set memento.user_id transaction-locally after authentication, never from caller-supplied tenant identifiers. RLS does not replace application checks.
 
-1. Generate an initial versioned SQL migration from the validated Prisma schema after dependencies and PostgreSQL 17 are available. Do not use `db push` for a production rollout and do not rewrite an applied migration.
-2. Add SQL constraints and indexes Prisma cannot express: email normalization uniqueness, token purpose restriction, positive job attempt limits, nonnegative ciphertext size, bounded job lease semantics, and storage key format. `storageKey` must be an opaque generated identifier, never a caller-supplied host path.
-3. Enable and FORCE PostgreSQL RLS on every tenant-owned table: `AuthCredential`, `AuthSession`, `AuthOneTimeToken`, `DurableJob`, `NotificationRecord`, and `VaultObject`. Scope policies to a transaction-local authenticated user ID, with a distinct tightly scoped worker/migration role. Application queries must independently check ownership. The `User` table needs self-ownership policy and a deliberate registration/bootstrap role.
-4. Add remaining lifecycle, device, sync, operation and audit models with `userId` and RLS before enabling protected product routes. Preserve audit/security records using restrictive deletes and explicit retention jobs. Add `TrashItem.userId` and canonical `VaultObject.mediaItemId` relation when `MediaItem` exists.
-5. Rehearse clean install and upgrade from the previous supported version, including session revocation, tenant denial, rollback by forward repair, backup and restore. Only then run the one-shot Compose migration job before API/worker rollout.
+Audit and recovery relations use RESTRICT. Runtime roles cannot delete audit history; separate owner-reviewed retention work is required. Session consumed-token hashes must survive until the entire token family expires. Never delete rotation history early.
 
-## Compatibility
+Rollback: stop API/worker, restore a verified pre-migration backup into a separate database, verify counts and ownership, and switch the local connection configuration. Do not ship a destructive down migration or rewrite this migration after application. Prefer additive forward repair. This migration has not yet been executed in the current environment.
 
-Contracts now use Memento-issued access tokens, rotating refresh cookies for web and local vault ciphertext transfer. Native refresh transport and key rotation remain security design decisions; implementation must not infer them from the database shape alone. Existing generated clients contain operation IDs and enums, not complete DTO bindings; typed client generation remains an integration gap.
+The schema includes structural lifecycle/location/rule/review/operation/trash/sync/command/watch-root/protection/settings models from PDF section 8.1, tenant UUID ownership, restrictive relations, and a canonical local vault link. Prisma validation, migration rehearsal and schema-drift comparison remain mandatory before rollout. No product behavior is enabled by these tables.
