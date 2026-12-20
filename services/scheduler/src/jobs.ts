@@ -1,3 +1,4 @@
+import { randomUUID, createHash } from 'node:crypto';
 export const claimJobSql = `
 WITH candidate AS (
  SELECT id FROM "DurableJob"
@@ -10,6 +11,15 @@ UPDATE "DurableJob" j SET status = 'LEASED', attempts = attempts + 1,
 FROM candidate WHERE j.id = candidate.id RETURNING j.*`;
 export interface Job { id: string; userId: string; kind: string; attempts: number; maxAttempts: number }
 export interface JobConnection { query(sql: string, values?: unknown[]): Promise<{rows: Job[]}> }
+export async function enqueueJob(db:JobConnection,input:{userId:string;kind:string;idempotencyKey:string;dueAt:Date;payload:unknown}):Promise<Job> {
+ const fingerprint=createHash('sha256').update(JSON.stringify({dueAt:input.dueAt.toISOString(),payload:input.payload})).digest('hex');
+ const values=[randomUUID(),input.userId,input.kind,input.idempotencyKey,input.dueAt,JSON.stringify(input.payload),fingerprint];
+ const inserted=await db.query('INSERT INTO "DurableJob" (id,"userId",kind,"idempotencyKey","dueAt",payload,"requestFingerprint") VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7) ON CONFLICT ("userId",kind,"idempotencyKey") DO NOTHING RETURNING *',values);
+ if(inserted.rows[0])return inserted.rows[0];
+ const existing=await db.query('SELECT * FROM "DurableJob" WHERE "userId"=$1 AND kind=$2 AND "idempotencyKey"=$3 AND "requestFingerprint"=$4',[input.userId,input.kind,input.idempotencyKey,fingerprint]);
+ if(!existing.rows[0])throw new Error('JOB_IDEMPOTENCY_CONFLICT');
+ return existing.rows[0];
+}
 // Handlers run in the same transaction as the receipt. Only transactional database
 // effects are supported; external effects need a separate persisted outbox.
 export async function runOneJob(db: JobConnection, handlers: ReadonlyMap<string, (db: JobConnection, job: Job) => Promise<void>>): Promise<boolean> {
