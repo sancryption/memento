@@ -2,9 +2,10 @@ openapi: 3.1.0
 info:
   title: Memento API
   version: 1.0.0
-  description: Canonical Memento production API contract (Section 13 of Memento Production Technical Architecture). Domain placeholder pending owner approval.
+  description: Local-first Memento API. Protected operations remain unavailable until self-hosted authentication is implemented.
 servers:
-  - url: https://api.memento.example.com/v1
+  - url: http://localhost:3001/v1
+    description: Loopback development only; remote deployments require operator-configured HTTPS.
 security:
   - bearerAuth: []
 paths:
@@ -24,12 +25,47 @@ paths:
           $ref: '#/components/responses/OkEnvelope'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /auth/register:
+    post:
+      operationId: registerAccount
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterAccountRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /auth/verify-email:
+    post:
+      operationId: verifyEmail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OneTimeTokenRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
   /auth/session:
     post:
       operationId: createAuthSession
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordSessionRequest'
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          $ref: '#/components/responses/AuthSessionResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
   /auth/logout:
@@ -41,12 +77,68 @@ paths:
   /auth/refresh:
     post:
       operationId: refreshAuthSession
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          $ref: '#/components/responses/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/password-reset/request:
+    post:
+      operationId: requestPasswordReset
       security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
+  /auth/password-reset/complete:
+    post:
+      operationId: completePasswordReset
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletePasswordResetRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+  /auth/recent:
+    post:
+      operationId: establishRecentAuthentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordProofRequest'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/sessions:
+    get:
+      operationId: listAuthSessions
       responses:
         '200':
           $ref: '#/components/responses/OkEnvelope'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
+  /auth/sessions/{id}/revoke:
+    post:
+      operationId: revokeAuthSession
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
   /devices:
     get:
       operationId: listDevices
@@ -311,6 +403,15 @@ paths:
           $ref: '#/components/responses/OkEnvelope'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /media-vault/uploads/{id}/ciphertext:
+    put:
+      operationId: writeVaultCiphertext
+      description: Write client-encrypted bytes to a server-managed, tenant-scoped local vault root. Never accepts native local-only paths.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      responses:
+        '202':
+          $ref: '#/components/responses/CommandAccepted'
   /media-vault/uploads/{id}/complete:
     post:
       operationId: completeVaultUpload
@@ -332,6 +433,13 @@ paths:
           $ref: '#/components/responses/OkEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+  /notifications:
+    get:
+      operationId: listNotifications
+      description: Durable in-app notification records; native local delivery is best effort.
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
   /media-vault/{id}:
     delete:
       operationId: deleteVaultObject
@@ -363,6 +471,12 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: Short-lived Memento-issued access token.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: memento_refresh
+      description: Rotating HttpOnly refresh token cookie; Secure outside loopback development.
   parameters:
     ResourceId:
       name: id
@@ -417,6 +531,66 @@ components:
       schema:
         type: string
   schemas:
+    EmailRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    RegisterAccountRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+    PasswordSessionRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    PasswordProofRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+    OneTimeTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    CompletePasswordResetRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+        newPassword:
+          type: string
+          minLength: 12
+    AuthSession:
+      type: object
+      required: [accessToken, expiresAt, userId]
+      properties:
+        accessToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        userId:
+          type: string
+          format: uuid
+      description: Web refresh credential is delivered by cookie, never in this body.
     ConfirmCleanupRequest:
       type: object
       required:
@@ -461,6 +635,12 @@ components:
           type: string
           format: uuid
   responses:
+    AuthSessionResponse:
+      description: Signed access token and rotating refresh cookie.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuthSession'
     OkEnvelope:
       description: Standard JSON response envelope
       content:

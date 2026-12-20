@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: a6da79d9f35410d8
+// Contract hash: 72791eebf2de0af9
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -21,12 +21,25 @@ export type SyncDirection = 'PUSH' | 'PULL';
 
 export type ConfirmationToken = 'MOVE_TO_RECOVERABLE_TRASH';
 
+export type JobStatus = 'READY' | 'LEASED' | 'SUCCEEDED' | 'RETRY_WAIT' | 'DEAD' | 'CANCELLED';
+
+export type NotificationChannel = 'IN_APP' | 'WINDOWS_LOCAL' | 'ANDROID_LOCAL' | 'WEB_SSE' | 'DEVELOPMENT';
+
+export type VaultStorageKind = 'LOCAL_MANAGED' | 'USER_DIRECTORY';
+
 export const MEMENTO_API_OPERATIONS = [
   'getHealth',
   'getReadiness',
+  'registerAccount',
+  'verifyEmail',
   'createAuthSession',
   'logoutSession',
   'refreshAuthSession',
+  'requestPasswordReset',
+  'completePasswordReset',
+  'establishRecentAuthentication',
+  'listAuthSessions',
+  'revokeAuthSession',
   'listDevices',
   'registerDevice',
   'updateDevice',
@@ -54,8 +67,10 @@ export const MEMENTO_API_OPERATIONS = [
   'pushSyncEvents',
   'pullSyncEvents',
   'createVaultUpload',
+  'writeVaultCiphertext',
   'completeVaultUpload',
   'getVaultDownload',
+  'listNotifications',
   'deleteVaultObject',
   'requestAccountExport',
   'requestAccountDeletion',

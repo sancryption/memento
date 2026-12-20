@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: a6da79d9f35410d8
+// Contract hash: 72791eebf2de0af9
 package com.memento.generated
 
 enum class Platform {
@@ -88,14 +88,43 @@ enum class ConfirmationToken {
     MOVE_TO_RECOVERABLE_TRASH,
 }
 
+enum class JobStatus {
+    READY,
+    LEASED,
+    SUCCEEDED,
+    RETRY_WAIT,
+    DEAD,
+    CANCELLED,
+}
+
+enum class NotificationChannel {
+    IN_APP,
+    WINDOWS_LOCAL,
+    ANDROID_LOCAL,
+    WEB_SSE,
+    DEVELOPMENT,
+}
+
+enum class VaultStorageKind {
+    LOCAL_MANAGED,
+    USER_DIRECTORY,
+}
+
 object MementoApiContract {
-    const val CONTRACT_HASH = "a6da79d9f35410d8"
+    const val CONTRACT_HASH = "72791eebf2de0af9"
     val OPERATIONS: List<String> = listOf(
         "getHealth",
         "getReadiness",
+        "registerAccount",
+        "verifyEmail",
         "createAuthSession",
         "logoutSession",
         "refreshAuthSession",
+        "requestPasswordReset",
+        "completePasswordReset",
+        "establishRecentAuthentication",
+        "listAuthSessions",
+        "revokeAuthSession",
         "listDevices",
         "registerDevice",
         "updateDevice",
@@ -123,8 +152,10 @@ object MementoApiContract {
         "pushSyncEvents",
         "pullSyncEvents",
         "createVaultUpload",
+        "writeVaultCiphertext",
         "completeVaultUpload",
         "getVaultDownload",
+        "listNotifications",
         "deleteVaultObject",
         "requestAccountExport",
         "requestAccountDeletion",

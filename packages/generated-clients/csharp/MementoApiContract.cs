@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: a6da79d9f35410d8
+// Contract hash: 72791eebf2de0af9
 namespace Memento.Generated;
 
 public enum Platform
@@ -98,16 +98,48 @@ public enum ConfirmationToken
     MoveToRecoverableTrash,
 }
 
+public enum JobStatus
+{
+    Ready,
+    Leased,
+    Succeeded,
+    RetryWait,
+    Dead,
+    Cancelled,
+}
+
+public enum NotificationChannel
+{
+    InApp,
+    WindowsLocal,
+    AndroidLocal,
+    WebSse,
+    Development,
+}
+
+public enum VaultStorageKind
+{
+    LocalManaged,
+    UserDirectory,
+}
+
 public static class MementoApiContract
 {
-    public const string ContractHash = "a6da79d9f35410d8";
+    public const string ContractHash = "72791eebf2de0af9";
     public static readonly string[] Operations =
     [
         "getHealth",
         "getReadiness",
+        "registerAccount",
+        "verifyEmail",
         "createAuthSession",
         "logoutSession",
         "refreshAuthSession",
+        "requestPasswordReset",
+        "completePasswordReset",
+        "establishRecentAuthentication",
+        "listAuthSessions",
+        "revokeAuthSession",
         "listDevices",
         "registerDevice",
         "updateDevice",
@@ -135,8 +167,10 @@ public static class MementoApiContract
         "pushSyncEvents",
         "pullSyncEvents",
         "createVaultUpload",
+        "writeVaultCiphertext",
         "completeVaultUpload",
         "getVaultDownload",
+        "listNotifications",
         "deleteVaultObject",
         "requestAccountExport",
         "requestAccountDeletion",

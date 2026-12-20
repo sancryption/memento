@@ -3,9 +3,24 @@
   "title": "Memento Canonical Enums",
   "version": "1.0.0",
   "enums": {
-    "Platform": ["WINDOWS", "ANDROID", "WEB"],
-    "DeviceStatus": ["PENDING", "ACTIVE", "REVOKED", "LOST", "DELETED"],
-    "MediaType": ["IMAGE", "VIDEO", "DOCUMENT", "OTHER"],
+    "Platform": [
+      "WINDOWS",
+      "ANDROID",
+      "WEB"
+    ],
+    "DeviceStatus": [
+      "PENDING",
+      "ACTIVE",
+      "REVOKED",
+      "LOST",
+      "DELETED"
+    ],
+    "MediaType": [
+      "IMAGE",
+      "VIDEO",
+      "DOCUMENT",
+      "OTHER"
+    ],
     "LifecycleState": [
       "DETECTED",
       "STABILITY_CHECK",
@@ -57,7 +72,31 @@
       "COMPLETED",
       "DISMISSED"
     ],
-    "SyncDirection": ["PUSH", "PULL"],
-    "ConfirmationToken": ["MOVE_TO_RECOVERABLE_TRASH"]
+    "SyncDirection": [
+      "PUSH",
+      "PULL"
+    ],
+    "ConfirmationToken": [
+      "MOVE_TO_RECOVERABLE_TRASH"
+    ],
+    "JobStatus": [
+      "READY",
+      "LEASED",
+      "SUCCEEDED",
+      "RETRY_WAIT",
+      "DEAD",
+      "CANCELLED"
+    ],
+    "NotificationChannel": [
+      "IN_APP",
+      "WINDOWS_LOCAL",
+      "ANDROID_LOCAL",
+      "WEB_SSE",
+      "DEVELOPMENT"
+    ],
+    "VaultStorageKind": [
+      "LOCAL_MANAGED",
+      "USER_DIRECTORY"
+    ]
   }
 }
