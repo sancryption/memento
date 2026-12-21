@@ -33,6 +33,8 @@ jobs:
         run: node scripts/validate-contracts/validate.mjs
       - name: Check generated client drift
         run: node scripts/generate-clients/generate.mjs --check
+      - name: Verify cross-platform client generation
+        run: node --test scripts/generate-clients/generate.test.mjs
       - name: Verify safe default feature flags and fail-closed guards
         run: node scripts/security/check-defaults.mjs
       - name: Validate local Compose topology

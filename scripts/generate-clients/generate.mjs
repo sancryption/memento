@@ -4,20 +4,23 @@ import { dirname, resolve } from 'node:path';
 
 const checkMode = process.argv.includes('--check');
 const root = process.cwd();
+// Git checkouts can contain CRLF even when the committed contracts use LF.
+// Hash canonical text so the contract identity is independent of the host OS.
+const readContract = (path) => readFileSync(resolve(root, path), 'utf8').replace(/\r\n/g, '\n');
 
-const enumsRaw = readFileSync(resolve(root, 'packages/contracts/schemas/enums.json'), 'utf8');
-const openapiRaw = readFileSync(resolve(root, 'packages/contracts/openapi.yaml'), 'utf8');
-const jobsRaw = readFileSync(resolve(root, 'packages/contracts/jobs.json'), 'utf8');
-const vaultRaw = readFileSync(resolve(root, 'packages/contracts/vault.json'), 'utf8');
-const notificationsRaw = readFileSync(resolve(root, 'packages/contracts/notifications.json'), 'utf8');
-const deviceProtocolRaw = readFileSync(resolve(root, 'packages/contracts/events/device-signature-v1.json'), 'utf8');
-const syncEventRaw = readFileSync(resolve(root, 'packages/contracts/events/sync-event.json'), 'utf8');
+const enumsRaw = readContract('packages/contracts/schemas/enums.json');
+const openapiRaw = readContract('packages/contracts/openapi.yaml');
+const jobsRaw = readContract('packages/contracts/jobs.json');
+const vaultRaw = readContract('packages/contracts/vault.json');
+const notificationsRaw = readContract('packages/contracts/notifications.json');
+const deviceProtocolRaw = readContract('packages/contracts/events/device-signature-v1.json');
+const syncEventRaw = readContract('packages/contracts/events/sync-event.json');
 const deviceProtocol = JSON.parse(deviceProtocolRaw);
 const enumsDoc = JSON.parse(enumsRaw);
-const authRaw = readFileSync(resolve(root, 'packages/contracts/auth-dtos.json'), 'utf8');
-const lifecycleRaw = readFileSync(resolve(root, 'packages/contracts/lifecycle.json'), 'utf8');
-const lifecycleDtosRaw = readFileSync(resolve(root, 'packages/contracts/lifecycle-dtos.json'), 'utf8');
-const syncDtosRaw = readFileSync(resolve(root, 'packages/contracts/sync-dtos.json'), 'utf8');
+const authRaw = readContract('packages/contracts/auth-dtos.json');
+const lifecycleRaw = readContract('packages/contracts/lifecycle.json');
+const lifecycleDtosRaw = readContract('packages/contracts/lifecycle-dtos.json');
+const syncDtosRaw = readContract('packages/contracts/sync-dtos.json');
 const lifecycleDefinitions = { ...JSON.parse(lifecycleDtosRaw).$defs, ...JSON.parse(syncDtosRaw).$defs };
 const primitiveTypes = {
   ts: { integer: 'number', boolean: 'boolean', string: 'string' },
@@ -215,7 +218,8 @@ const outputs = [
 ];
 
 let drifted = false;
-for (const [relPath, expected] of outputs) {
+for (const [relPath, generated] of outputs) {
+  const expected = generated.replace(/\r\n/g, '\n');
   const fullPath = resolve(root, relPath);
   if (checkMode) {
     if (!existsSync(fullPath)) {

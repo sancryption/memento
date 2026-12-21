@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 9d7505e5b6487cd1
+// Contract hash: fdc2a8cd830de412
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 

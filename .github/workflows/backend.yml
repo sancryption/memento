@@ -69,13 +69,15 @@ jobs:
         run: pnpm --filter "./services/*" test:unit
       - name: Authentication route integration
         run: pnpm --filter @memento/api test:integration
-      - name: Lifecycle integration on a disposable migrated database
+      - name: Lifecycle and device sync integration on a disposable migrated database
         env:
           TEST_LIFECYCLE_DATABASE_URL: postgresql://memento:memento_ci_only@localhost:5432/memento_lifecycle_test
+          TZ: Pacific/Honolulu
         run: |
           DATABASE_URL="$TEST_LIFECYCLE_DATABASE_URL" pnpm --filter @memento/database exec prisma migrate deploy --schema prisma/schema.prisma
           pnpm --filter @memento/scheduler exec node --test tests/lifecycle-postgres.test.mjs
           pnpm --filter @memento/api exec node --test tests/integration/lifecycle.test.mjs
+          pnpm --filter @memento/api exec node --test tests/integration/device-sync.test.mjs
       - name: Verify generated authentication clients and local security defaults
         run: |
           pnpm contracts:validate
@@ -101,8 +103,9 @@ jobs:
           sudo chown -R 1000:1000 secrets
           docker compose -f infra/docker/docker-compose.yml up -d postgres
           docker compose -f infra/docker/docker-compose.yml --profile setup run --rm migrate
-          docker compose -f infra/docker/docker-compose.yml up --build -d
+          docker compose -f infra/docker/docker-compose.yml up --build -d --wait
           curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://localhost:3001/ready
+          docker compose -f infra/docker/docker-compose.yml exec -T worker node -e "fetch('http://localhost:3002/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       - name: Stop local stack
         if: always()
         env:
