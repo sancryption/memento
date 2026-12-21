@@ -148,6 +148,7 @@ deletedAt DateTime? @db.Timestamptz(6)
  trashItemRecords TrashItem[]
 
  lifecycleEventRecords LifecycleEvent[]
+ lifecycleDecisionReceipts LifecycleDecisionReceipt[]
 
  syncEventRecords SyncEvent[]
 
@@ -169,7 +170,7 @@ model AuthCredential {
   passwordHash String   @db.Text
   createdAt    DateTime @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime @default(now()) @updatedAt @db.Timestamptz(6)
-  user         User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
@@ -185,7 +186,7 @@ model AuthSession {
   rotatedAt        DateTime? @db.Timestamptz(6)
   revokedAt        DateTime? @db.Timestamptz(6)
   recentAuthAt     DateTime? @db.Timestamptz(6)
-  user             User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([userId, revokedAt, expiresAt])
   @@index([userId, tokenFamilyId])
@@ -202,7 +203,7 @@ model AuthOneTimeToken {
   createdAt  DateTime  @default(now()) @db.Timestamptz(6)
   expiresAt  DateTime  @db.Timestamptz(6)
   consumedAt DateTime? @db.Timestamptz(6)
-  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([userId, purpose, expiresAt])
 
@@ -225,7 +226,7 @@ model DurableJob {
   lastErrorCode  String?   @db.VarChar(64)
   createdAt      DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
-  user           User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user           User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([userId, kind, idempotencyKey])
   @@index([status, dueAt])
@@ -247,14 +248,14 @@ failedAt DateTime? @db.Timestamptz(6)
   payload        Json
   createdAt      DateTime            @default(now()) @db.Timestamptz(6)
   readAt         DateTime?           @db.Timestamptz(6)
-  user           User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([userId, channel, dedupeKey])
   @@index([userId, createdAt])
 
  @@unique([userId, id])
 
- deviceIdRef Device? @relation("NotificationRecorddeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device? @relation("NotificationRecorddeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -271,8 +272,8 @@ objectVersion Int @default(1)
   wrappedKeyCiphertext String           @db.Text
   createdAt            DateTime         @default(now()) @db.Timestamptz(6)
   deletedAt            DateTime?        @db.Timestamptz(6)
-  user                 User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  mediaItem MediaItem? @relation(fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  mediaItem MediaItem? @relation(fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([userId, mediaItemId])
   @@index([userId, deletedAt])
@@ -297,7 +298,7 @@ lastSyncCursor BigInt @default(0)
  keyId String @db.VarChar(128)
  revokedAt DateTime? @db.Timestamptz(6)
  createdAt DateTime @default(now()) @db.Timestamptz(6)
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
  @@unique([userId, id])
  @@unique([userId, keyId])
 
@@ -320,6 +321,7 @@ lastSyncCursor BigInt @default(0)
  WatchRootdeviceIdBack WatchRoot[] @relation("WatchRootdeviceId")
 
  DeviceNoncedeviceIdBack DeviceNonce[] @relation("DeviceNoncedeviceId")
+ lifecycleReviewBatches CleanupBatch[]
 
 }
 model MediaItem {
@@ -339,10 +341,11 @@ deletedAt DateTime? @db.Timestamptz(6)
  version Int @default(1)
  localOnly Boolean @default(true)
  protected Boolean @default(false)
+ keepForever Boolean @default(false)
  expiresAt DateTime? @db.Timestamptz(6)
  decisionTimezone String @default("UTC")
  createdAt DateTime? @db.Timestamptz(6)
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
  vaultObjects VaultObject[]
  @@unique([userId, id])
  @@index([userId, state, expiresAt])
@@ -373,12 +376,12 @@ redactedPayload Json?
  outcome String @db.VarChar(64)
  requestId String @db.Uuid
  createdAt DateTime @default(now()) @db.Timestamptz(6)
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
  @@index([userId, createdAt])
 
  @@unique([userId, id])
 
- deviceIdRef Device? @relation("AuditEventdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device? @relation("AuditEventdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -398,13 +401,13 @@ model MediaLocation {
  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
  @@unique([userId, deviceId, identityToken])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- mediaItemIdRef MediaItem @relation("MediaLocationmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+ mediaItemIdRef MediaItem @relation("MediaLocationmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
- deviceIdRef Device @relation("MediaLocationdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device @relation("MediaLocationdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -417,15 +420,17 @@ model ExpirationSchedule {
  expiresAt DateTime? @db.Timestamptz(6)
  decisionTimezone String
  decisionSource String
+ resolvedOffset String?
  createdBy String
  supersededAt DateTime? @db.Timestamptz(6)
  @@index([userId, expiresAt, supersededAt])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- mediaItemIdRef MediaItem @relation("ExpirationSchedulemediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+ mediaItemIdRef MediaItem @relation("ExpirationSchedulemediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
+ lifecycleEvents LifecycleEvent[]
 
 }
 
@@ -441,7 +446,7 @@ model ExpirationRule {
  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
  deletedAt DateTime? @db.Timestamptz(6)
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
@@ -452,21 +457,24 @@ model CleanupBatch {
  userId String @db.Uuid
  createdAt DateTime @default(now()) @db.Timestamptz(6)
  reviewDate DateTime @db.Date
+ deviceId String? @db.Uuid
  status CleanupBatchStatus @default(OPEN)
  totalCount Int @default(0)
  totalBytes BigInt @default(0)
+ unknownSizeCount Int @default(0)
  presentedAt DateTime? @db.Timestamptz(6)
  confirmedAt DateTime? @db.Timestamptz(6)
  completedAt DateTime? @db.Timestamptz(6)
- @@unique([userId, reviewDate, status])
+ @@index([userId, deviceId, reviewDate])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
  CleanupItembatchIdBack CleanupItem[] @relation("CleanupItembatchId")
 
  CleanupOperationbatchIdBack CleanupOperation[] @relation("CleanupOperationbatchId")
+ device Device? @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -481,14 +489,15 @@ model CleanupItem {
  expectedVersion Int
  decidedAt DateTime? @db.Timestamptz(6)
  @@unique([userId, batchId, mediaItemId])
+ @@index([userId, mediaItemId])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- mediaItemIdRef MediaItem @relation("CleanupItemmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+ mediaItemIdRef MediaItem @relation("CleanupItemmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
- batchIdRef CleanupBatch @relation("CleanupItembatchId", fields: [userId, batchId], references: [userId, id], onDelete: Restrict)
+ batchIdRef CleanupBatch @relation("CleanupItembatchId", fields: [userId, batchId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -509,15 +518,15 @@ model CleanupOperation {
  retryAt DateTime? @db.Timestamptz(6)
  @@unique([userId, idempotencyKey])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- mediaItemIdRef MediaItem @relation("CleanupOperationmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+ mediaItemIdRef MediaItem @relation("CleanupOperationmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
- deviceIdRef Device? @relation("CleanupOperationdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device? @relation("CleanupOperationdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
- batchIdRef CleanupBatch? @relation("CleanupOperationbatchId", fields: [userId, batchId], references: [userId, id], onDelete: Restrict)
+ batchIdRef CleanupBatch? @relation("CleanupOperationbatchId", fields: [userId, batchId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
  TrashItemoperationIdBack TrashItem[] @relation("TrashItemoperationId")
 
@@ -535,13 +544,13 @@ model TrashItem {
  expiresAt DateTime? @db.Timestamptz(6)
  @@unique([userId, operationId])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- deviceIdRef Device @relation("TrashItemdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device @relation("TrashItemdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
- operationIdRef CleanupOperation @relation("TrashItemoperationId", fields: [userId, operationId], references: [userId, id], onDelete: Restrict)
+ operationIdRef CleanupOperation @relation("TrashItemoperationId", fields: [userId, operationId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -555,20 +564,37 @@ model LifecycleEvent {
  eventType String
  fromState LifecycleState?
  toState LifecycleState?
- payloadCiphertext String
+ payloadCiphertext String?
+ itemVersion Int?
+ actorType String?
+ expirationScheduleId String? @db.Uuid
  occurredAt DateTime @db.Timestamptz(6)
  @@index([userId, sequence])
+ @@unique([userId, sequence])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- mediaItemIdRef MediaItem @relation("LifecycleEventmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+ mediaItemIdRef MediaItem @relation("LifecycleEventmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
- deviceIdRef Device? @relation("LifecycleEventdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device? @relation("LifecycleEventdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
  DeviceCommandresultEventIdBack DeviceCommand[] @relation("DeviceCommandresultEventId")
+ expirationSchedule ExpirationSchedule? @relation(fields: [userId, expirationScheduleId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
+}
+
+model LifecycleDecisionReceipt {
+ userId String @db.Uuid
+ idempotencyKey String @db.VarChar(128)
+ requestHash String @db.VarChar(64)
+ result Json
+ expiresAt DateTime @db.Timestamptz(6)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+ @@id([userId, idempotencyKey])
+ @@index([expiresAt])
 }
 
 model SyncEvent {
@@ -584,11 +610,11 @@ model SyncEvent {
  @@unique([userId, deviceId, clientEventId, direction])
  @@index([userId, sequence])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- deviceIdRef Device? @relation("SyncEventdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device? @relation("SyncEventdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -608,13 +634,13 @@ model DeviceCommand {
  resultEventId String? @db.Uuid
  @@unique([userId, idempotencyKey])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- deviceIdRef Device @relation("DeviceCommanddeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device @relation("DeviceCommanddeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
- resultEventIdRef LifecycleEvent? @relation("DeviceCommandresultEventId", fields: [userId, resultEventId], references: [userId, id], onDelete: Restrict)
+ resultEventIdRef LifecycleEvent? @relation("DeviceCommandresultEventId", fields: [userId, resultEventId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -630,11 +656,11 @@ model WatchRoot {
  policyMode String @default("REVIEW")
  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- deviceIdRef Device @relation("WatchRootdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device @relation("WatchRootdeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -646,11 +672,11 @@ model ProtectedItem {
  reason String
  @@unique([userId, mediaItemId])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- mediaItemIdRef MediaItem @relation("ProtectedItemmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict)
+ mediaItemIdRef MediaItem @relation("ProtectedItemmediaItemId", fields: [userId, mediaItemId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 
@@ -663,7 +689,7 @@ model AppSetting {
  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
  @@unique([userId, key])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
@@ -678,11 +704,11 @@ model DeviceNonce {
  expiresAt DateTime @db.Timestamptz(6)
  @@unique([userId, deviceId, nonce])
 
- user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
  @@unique([userId, id])
 
- deviceIdRef Device @relation("DeviceNoncedeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict)
+ deviceIdRef Device @relation("DeviceNoncedeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
 }
 // System-owned pre-authentication request ledger. It has no tenant payload:

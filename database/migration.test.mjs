@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 // Dedicated disposable PostgreSQL database required; never point this at user data.
 const url=process.env.TEST_DATABASE_URL;
 test('migration and RLS deny missing and foreign tenant context',{skip:!url},async()=>{
@@ -20,5 +20,11 @@ test('migration and RLS deny missing and foreign tenant context',{skip:!url},asy
   assert.equal((await db.query('SELECT id FROM "AuthRequest"').catch(error=>({denied:error.code}))).denied,'42501');
   await db.query('ROLLBACK TO SAVEPOINT tenant_denial');
   await db.query('ROLLBACK');
+  const migrations='database/prisma/migrations';
+  for (const entry of readdirSync(migrations,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))) {
+   if(entry.isDirectory()&&entry.name!=='202612200001_local_foundation') {
+    await db.query(readFileSync(`${migrations}/${entry.name}/migration.sql`,'utf8'));
+   }
+  }
  }finally{db.release();await pool.end();}
 });

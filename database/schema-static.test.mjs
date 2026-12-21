@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readdirSync, readFileSync} from 'node:fs';
 const schema=readFileSync('database/prisma/schema.prisma','utf8');
-const sql=readFileSync('database/prisma/migrations/202612200001_local_foundation/migration.sql','utf8');
+const migrations='database/prisma/migrations';
+const sql=readdirSync(migrations,{withFileTypes:true})
+ .filter(entry=>entry.isDirectory())
+ .map(entry=>readFileSync(`${migrations}/${entry.name}/migration.sql`,'utf8'))
+ .join('\n');
 test('every structural model has SQL and forced RLS',()=>{
  for(const [,name,body] of schema.matchAll(/model (\w+) \{([\s\S]*?)\}/g)) {
   assert.ok(sql.includes(`CREATE TABLE "${name}"`),name);
