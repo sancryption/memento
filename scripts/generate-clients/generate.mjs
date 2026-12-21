@@ -12,6 +12,7 @@ const vaultRaw = readFileSync(resolve(root, 'packages/contracts/vault.json'), 'u
 const notificationsRaw = readFileSync(resolve(root, 'packages/contracts/notifications.json'), 'utf8');
 const enumsDoc = JSON.parse(enumsRaw);
 const authRaw = readFileSync(resolve(root, 'packages/contracts/auth-dtos.json'), 'utf8');
+const lifecycleRaw = readFileSync(resolve(root, 'packages/contracts/lifecycle.json'), 'utf8');
 const authSchemas = JSON.parse(authRaw).schemas;
 const authOperations = JSON.parse(authRaw).operations;
 const sessionEndpoints = JSON.parse(authRaw).sessionEndpoints;
@@ -49,6 +50,7 @@ const contractHash = createHash('sha256')
   .update(vaultRaw)
   .update(notificationsRaw)
   .update(authRaw)
+  .update(lifecycleRaw)
   .digest('hex')
   .slice(0, 16);
 

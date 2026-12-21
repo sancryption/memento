@@ -37,6 +37,8 @@ if (lifecycleStates.size === 0) {
   fail('enums.json is missing LifecycleState enum values.');
 }
 
+const phase3Decisions = new Set(Object.keys(lifecycleDoc.phase3?.decisions ?? {}));
+const usedPhase3Decisions = new Set();
 for (const transition of lifecycleDoc.transitions ?? []) {
   if (!lifecycleStates.has(transition.from)) {
     fail(`lifecycle.json invalid "from" state: ${transition.from}`);
@@ -44,6 +46,18 @@ for (const transition of lifecycleDoc.transitions ?? []) {
   if (!lifecycleStates.has(transition.to)) {
     fail(`lifecycle.json invalid "to" state: ${transition.to}`);
   }
+  if (transition.phase3Decision !== undefined) {
+    if (!phase3Decisions.has(transition.phase3Decision)) {
+      fail(`Unrecognized Phase 3 decision: ${transition.phase3Decision}`);
+    }
+    if (!['ACTIVE', 'KEPT_FOREVER', 'EXPIRED', 'AWAITING_USER_REVIEW'].includes(transition.to)) {
+      fail(`Phase 3 cannot authorize transition to ${transition.to}`);
+    }
+    usedPhase3Decisions.add(transition.phase3Decision);
+  }
+}
+for (const decision of phase3Decisions) {
+  if (!usedPhase3Decisions.has(decision)) fail(`Unused Phase 3 decision: ${decision}`);
 }
 
 // Safety invariant check: ACTIVE -> TRASHED / PERMANENTLY_DELETED must never exist

@@ -1,6 +1,6 @@
 {
   "title": "Memento Lifecycle Transition Contract",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "derivedStates": ["EXPIRING_SOON"],
   "invariants": [
     "EXPIRATION_NEVER_DELETES_AUTOMATICALLY",
@@ -8,19 +8,30 @@
     "PERMANENT_DELETE_REQUIRES_SEPARATE_ACTION",
     "COMMAND_DELIVERY_IS_NOT_SUCCESS"
   ],
+  "phase3": {
+    "absoluteSchedule": "REQUIRES_FUTURE_INSTANT_AND_RETAINS_IANA_DECISION_TIMEZONE",
+    "dueBoundary": "EXPIRES_AT_LESS_THAN_OR_EQUAL_TO_NOW",
+    "decisions": {
+      "SCHEDULE_ABSOLUTE": "FUTURE_INSTANT",
+      "KEEP_FOREVER": "SUPERSEDE_EXPIRATION",
+      "EVALUATE_DUE": "DUE_AND_UNPROTECTED",
+      "OPEN_REVIEW": "DUE_UNPROTECTED_AND_NO_OPEN_MEMBERSHIP",
+      "EXTEND_ABSOLUTE": "FUTURE_INSTANT"
+    }
+  },
   "transitions": [
     { "from": "DETECTED", "to": "STABILITY_CHECK", "actor": "client_watcher" },
     { "from": "STABILITY_CHECK", "to": "AWAITING_DECISION", "actor": "client_worker" },
     { "from": "STABILITY_CHECK", "to": "FAILED", "actor": "client_worker" },
-    { "from": "AWAITING_DECISION", "to": "ACTIVE", "actor": "user_or_rule" },
-    { "from": "AWAITING_DECISION", "to": "KEPT_FOREVER", "actor": "user" },
-    { "from": "ACTIVE", "to": "EXPIRED", "actor": "scheduler" },
-    { "from": "ACTIVE", "to": "KEPT_FOREVER", "actor": "user" },
+    { "from": "AWAITING_DECISION", "to": "ACTIVE", "actor": "user_or_rule", "phase3Decision": "SCHEDULE_ABSOLUTE" },
+    { "from": "AWAITING_DECISION", "to": "KEPT_FOREVER", "actor": "user", "phase3Decision": "KEEP_FOREVER" },
+    { "from": "ACTIVE", "to": "EXPIRED", "actor": "scheduler", "phase3Decision": "EVALUATE_DUE" },
+    { "from": "ACTIVE", "to": "KEPT_FOREVER", "actor": "user", "phase3Decision": "KEEP_FOREVER" },
     { "from": "ACTIVE", "to": "MISSING", "actor": "client_reconciler" },
-    { "from": "EXPIRED", "to": "AWAITING_USER_REVIEW", "actor": "review_service" },
+    { "from": "EXPIRED", "to": "AWAITING_USER_REVIEW", "actor": "review_service", "phase3Decision": "OPEN_REVIEW" },
     { "from": "AWAITING_USER_REVIEW", "to": "USER_CONFIRMED", "actor": "user" },
-    { "from": "AWAITING_USER_REVIEW", "to": "ACTIVE", "actor": "user_extend" },
-    { "from": "AWAITING_USER_REVIEW", "to": "KEPT_FOREVER", "actor": "user" },
+    { "from": "AWAITING_USER_REVIEW", "to": "ACTIVE", "actor": "user_extend", "phase3Decision": "EXTEND_ABSOLUTE" },
+    { "from": "AWAITING_USER_REVIEW", "to": "KEPT_FOREVER", "actor": "user", "phase3Decision": "KEEP_FOREVER" },
     { "from": "USER_CONFIRMED", "to": "AWAITING_PLATFORM_APPROVAL", "actor": "client" },
     { "from": "USER_CONFIRMED", "to": "TRASH_PENDING", "actor": "client" },
     { "from": "AWAITING_PLATFORM_APPROVAL", "to": "TRASH_PENDING", "actor": "platform_user_approved" },

@@ -56,3 +56,15 @@ Status: Approved for Phase 2 schema planning, subject to the remaining owner-spe
 - Authentication decisions are approved in authentication-decisions.md; source integration is implemented and runtime security verification remains pending.
 - Define local vault directory ownership, quota, backup/recovery and safe ciphertext deletion semantics. Preserve client-side encryption and separate local/vault scopes.
 - Confirm whether historical Terraform and AWS files should remain archived indefinitely. This proposal does not delete them.
+
+## Phase 3 — lifecycle decisions pending
+
+The 60-page production PDF was recovered outside the checkout. Sections 10–12 (pages 27–35) authorize accepting a future absolute expiration, persisting its IANA decision timezone and UTC instant (also sections 8 and 13), and evaluating an unprotected active item at `expiresAt <= now`. Review creation requires a unique open membership and remains separate from confirmation. The overdue query and visibility of delayed devices are acceptance requirements in EXP-004 and EXP-011 (page 50). Those requirements do not specify the policies below. See the [Phase 3 plan](phase-3-implementation-plan.md).
+
+| Decision needed | Work that depends on it |
+| --- | --- |
+| Define preset identifiers, elapsed versus calendar calculations, the anchor and local date boundary for each, custom-duration units and limits, and the warning window. | Preset and custom-duration contracts, calculation, and `EXPIRING_SOON` projection. Calendar query labels are not expiration presets. |
+| Define how wall-clock inputs in DST gaps and overlaps are resolved, plus handling of timezone-rule revisions for display. In all cases preserve the committed UTC instant and original decision timezone. | Local-time input conversion and DST disambiguation rules. Accepting a previously resolved instant and projecting it into its stored zone require no ambiguity policy. |
+| Define active-to-active rescheduling, whether extension must exceed the current schedule, changes to an expired item before review, reversal of Keep Forever, and invalidation of stale open reviews. | Remaining schedule edits and the transactional decision adapter. The canonical graph only supplies the documented state-changing edges. |
+| Define batch date/timezone, membership and reuse scope, snapshot replacement, visibility of protected/missing/revoked/permission-required items, and how unknown size contributes to totals. Delayed and offline devices must remain visible as such. | Durable due discovery and review generation, overdue query, list/detail DTOs, and worker/API rollout. |
+| Approve which lifecycle event metadata can be stored without encryption and how payloads are represented when there is no client ciphertext. Set retention and replay rules for lifecycle decision receipts, including the scope of an idempotency key across sessions and the outcome of replay after a newer decision. | Versioned event and receipt schema, redacted audit, and atomic lifecycle mutations. Per-account sequence ordering is specified by the PDF and will be included in the persistence design. |
