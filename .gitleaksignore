@@ -1,4 +1,6 @@
-# False positive: architecture prose "Access tokens: Ed25519-signed JWTs".
-# This fingerprint exempts only the historical documentation finding, not a
+# Verified prose false positives: the architecture algorithm description and
+# the historical comment quoting it. These fingerprints exempt only those
+# two text findings, not a
 # credential, path, rule, or future change. Full-history scanning stays enabled.
 5c61f484d63c92629ff3133fe3978c68d0197740:docs/architecture/authentication-decisions.md:generic-api-key:5
+b83c220a353cfec7df89fcd4cc4535e08a23bcef:.gitleaksignore:generic-api-key:1
