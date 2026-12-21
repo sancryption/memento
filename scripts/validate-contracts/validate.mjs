@@ -19,6 +19,8 @@ const enumsDoc = readJson('packages/contracts/schemas/enums.json');
 const lifecycleDoc = readJson('packages/contracts/lifecycle.json');
 const lifecycleDtos = readJson('packages/contracts/lifecycle-dtos.json').$defs;
 const syncEventDoc = readJson('packages/contracts/events/sync-event.json');
+const syncDtos = readJson('packages/contracts/sync-dtos.json').$defs;
+const deviceSignature = readJson('packages/contracts/events/device-signature-v1.json');
 const jobsDoc = readJson('packages/contracts/jobs.json');
 const vaultDoc = readJson('packages/contracts/vault.json');
 const notificationsDoc = readJson('packages/contracts/notifications.json');
@@ -90,8 +92,11 @@ for (const transition of lifecycleDoc.transitions ?? []) {
   }
 }
 
-if (!Array.isArray(syncEventDoc.requiredFields) || syncEventDoc.requiredFields.length < 10) {
-  fail('sync-event.json missing required event fields.');
+for (const schema of [syncEventDoc.pushEventSchema, syncEventDoc.pullEventSchema]) {
+  if (typeof schema !== 'string' || !syncDtos[schema.split('/').at(-1)]) fail('sync-event.json must reference a typed event.');
+}
+if (deviceSignature.requestFields.join('\n') !== 'protocol\nmethod\npath\nquery\ndeviceId\nkeyId\ntimestamp\nnonce\nbodySha256') {
+  fail('Device signature canonical field order changed.');
 }
 if (jobsDoc.backend !== 'POSTGRESQL' || !jobsDoc.requiredFields.includes('idempotencyKey')) {
   fail('jobs.json must define PostgreSQL durable, idempotent jobs.');
@@ -111,6 +116,12 @@ if (!Array.isArray(safetyFixtures.cases) || safetyFixtures.cases.length === 0) {
 const openapi = readFileSync(resolve(root, 'packages/contracts/openapi.yaml'), 'utf8');
 for (const [, name] of openapi.matchAll(/lifecycle-dtos\.json#\/\$defs\/([A-Za-z0-9_]+)/g)) {
   if (!lifecycleDtos[name]) fail(`Unknown lifecycle DTO: ${name}`);
+}
+for (const [, name] of openapi.matchAll(/sync-dtos\.json#\/\$defs\/([A-Za-z0-9_]+)/g)) {
+  if (!syncDtos[name]) fail(`Unknown device sync DTO: ${name}`);
+}
+for (const header of syncEventDoc.signatureHeaders) {
+  if (!openapi.includes(`name: ${header}`)) fail(`Missing device signature header: ${header}`);
 }
 if (!openapi.includes('openapi: 3.1.0')) {
   fail('openapi.yaml must declare openapi: 3.1.0');

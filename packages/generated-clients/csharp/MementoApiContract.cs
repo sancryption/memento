@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 9a4c48d411e02b27
+// Contract hash: 1a6acaf05eaafa74
 namespace Memento.Generated;
 
 public enum Platform
@@ -253,6 +253,91 @@ public sealed record LifecycleReviewListEnvelope(
     LifecycleReviewListDto data,
     string requestId
 );
+
+public sealed record SignedDeviceCommandDto(
+    string commandId,
+    string deviceId,
+    string confirmationId,
+    string itemId,
+    int expectedVersion,
+    string type,
+    string expiresAt,
+    string keyId,
+    string signature,
+    string status
+);
+
+public sealed record DeviceCommandAcknowledgement(
+    string commandId,
+    string deviceId,
+    string resultEventId,
+    string status,
+    string clientOccurredAt,
+    int expectedVersion,
+    string? receiptId = null,
+    string? failureReason = null
+);
+
+public sealed record DeviceChallengeDto(
+    string challengeId,
+    string userId,
+    string deviceId,
+    string keyId,
+    string publicKey,
+    string expiresAt,
+    string nonce
+);
+
+public sealed record DeviceLifecycleEvent(
+    string clientEventId,
+    string itemId,
+    int baseVersion,
+    string action,
+    string clientOccurredAt,
+    string clientTimezone,
+    string idempotencyKey,
+    ExpirationDecisionRequest? decision = null
+);
+
+public sealed record DeviceSyncPushRequest(
+    string? cursor = null,
+    DeviceLifecycleEvent[] events
+);
+
+public sealed record DeviceSyncPushResult(
+    string clientEventId,
+    string status,
+    string? sequence,
+    string? errorCode
+);
+
+public sealed record SyncLifecycleMetadata(
+    string itemId,
+    int version,
+    string decision,
+    string? fromState,
+    string state,
+    string occurredAt,
+    string? expiresAt,
+    string? decisionTimezone,
+    string? clientOccurredAt = null,
+    string? clientTimezone = null
+);
+
+public sealed record SyncLifecycleEvent(
+    string eventId,
+    string clientEventId,
+    string? deviceId,
+    string sequence,
+    string eventType,
+    SyncLifecycleMetadata metadata
+);
+
+public sealed record DeviceSyncPullResult(
+    SyncLifecycleEvent[] events,
+    string nextCursor,
+    bool hasMore
+);
 public interface IMementoAuthTransport { System.Threading.Tasks.Task<T> Post<T>(string path, object? body, string? accessToken, string idempotencyKey); System.Threading.Tasks.Task<T> Get<T>(string path, string accessToken); }
 public sealed class MementoAuthClient(IMementoAuthTransport transport) {
     public System.Threading.Tasks.Task<AcceptedDto> registerAccount(Credentials body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<AcceptedDto>("/auth/register", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
@@ -269,7 +354,9 @@ public sealed class MementoAuthClient(IMementoAuthTransport transport) {
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "9a4c48d411e02b27";
+    public const string ContractHash = "1a6acaf05eaafa74";
+    public const string DeviceSignatureProtocol = "memento-device-signature-v1";
+    public const int DeviceClockSkewMs = 300000;
     public static readonly string[] Operations =
     [
         "getHealth",
@@ -288,7 +375,10 @@ public static class MementoApiContract
         "registerDevice",
         "updateDevice",
         "revokeDevice",
+        "rotateDeviceKey",
+        "pullDeviceCommands",
         "createDeviceCommand",
+        "cancelDeviceCommand",
         "acknowledgeDeviceCommand",
         "getSettings",
         "updateSettings",

@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 9a4c48d411e02b27
+// Contract hash: 1a6acaf05eaafa74
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -157,6 +157,91 @@ export interface LifecycleReviewListEnvelope {
   readonly data: LifecycleReviewListDto;
   readonly requestId: string;
 }
+
+export interface SignedDeviceCommandDto {
+  readonly commandId: string;
+  readonly deviceId: string;
+  readonly confirmationId: string;
+  readonly itemId: string;
+  readonly expectedVersion: number;
+  readonly type: "TRASH";
+  readonly expiresAt: string;
+  readonly keyId: string;
+  readonly signature: string;
+  readonly status: "DELIVERED";
+}
+
+export interface DeviceCommandAcknowledgement {
+  readonly commandId: string;
+  readonly deviceId: string;
+  readonly resultEventId: string;
+  readonly status: "SUCCEEDED" | "FAILED" | "CANCELLED";
+  readonly clientOccurredAt: string;
+  readonly expectedVersion: number;
+  readonly receiptId?: string;
+  readonly failureReason?: "MISSING" | "PERMISSION_DENIED" | "LOCKED" | "IDENTITY_CHANGED" | "PLATFORM_CANCELLED" | "PLATFORM_ERROR";
+}
+
+export interface DeviceChallengeDto {
+  readonly challengeId: string;
+  readonly userId: string;
+  readonly deviceId: string;
+  readonly keyId: string;
+  readonly publicKey: string;
+  readonly expiresAt: string;
+  readonly nonce: string;
+}
+
+export interface DeviceLifecycleEvent {
+  readonly clientEventId: string;
+  readonly itemId: string;
+  readonly baseVersion: number;
+  readonly action: "SCHEDULE" | "EXTEND" | "KEEP_FOREVER";
+  readonly clientOccurredAt: string;
+  readonly clientTimezone: string;
+  readonly idempotencyKey: string;
+  readonly decision?: ExpirationDecisionRequest;
+}
+
+export interface DeviceSyncPushRequest {
+  readonly cursor?: string;
+  readonly events: DeviceLifecycleEvent[];
+}
+
+export interface DeviceSyncPushResult {
+  readonly clientEventId: string;
+  readonly status: "ACCEPTED" | "REJECTED";
+  readonly sequence: string | null;
+  readonly errorCode: string | null;
+}
+
+export interface SyncLifecycleMetadata {
+  readonly itemId: string;
+  readonly version: number;
+  readonly decision: string;
+  readonly fromState: string | null;
+  readonly state: string;
+  readonly occurredAt: string;
+  readonly expiresAt: string | null;
+  readonly decisionTimezone: string | null;
+  readonly clientOccurredAt?: string | null;
+  readonly clientTimezone?: string | null;
+}
+
+export interface SyncLifecycleEvent {
+  readonly eventId: string;
+  readonly clientEventId: string;
+  readonly deviceId: string | null;
+  readonly sequence: string;
+  readonly eventType: "LIFECYCLE_TRANSITION";
+  readonly metadata: SyncLifecycleMetadata;
+}
+
+export interface DeviceSyncPullResult {
+  readonly events: SyncLifecycleEvent[];
+  readonly nextCursor: string;
+  readonly hasMore: boolean;
+}
 export class MementoAuthClient {
   constructor(private readonly baseUrl: string, private readonly fetcher: typeof fetch = fetch) {}
   private async request<T>(path: string, body: unknown, accessToken?: string, idempotencyKey?: string, method = 'POST'): Promise<T> {
@@ -176,6 +261,9 @@ export class MementoAuthClient {
   revokeAuthSession(id: string, accessToken: string, idempotencyKey = crypto.randomUUID()): Promise<void> { return this.request('sessions/{id}/revoke'.replace('{id}', encodeURIComponent(id)), undefined, accessToken, idempotencyKey); }
 }
 
+export const MEMENTO_DEVICE_SIGNATURE_PROTOCOL = "memento-device-signature-v1";
+export const MEMENTO_DEVICE_CLOCK_SKEW_MS = 300000;
+
 export const MEMENTO_API_OPERATIONS = [
   'getHealth',
   'getReadiness',
@@ -193,7 +281,10 @@ export const MEMENTO_API_OPERATIONS = [
   'registerDevice',
   'updateDevice',
   'revokeDevice',
+  'rotateDeviceKey',
+  'pullDeviceCommands',
   'createDeviceCommand',
+  'cancelDeviceCommand',
   'acknowledgeDeviceCommand',
   'getSettings',
   'updateSettings',

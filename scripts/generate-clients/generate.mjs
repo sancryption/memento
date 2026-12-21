@@ -10,11 +10,15 @@ const openapiRaw = readFileSync(resolve(root, 'packages/contracts/openapi.yaml')
 const jobsRaw = readFileSync(resolve(root, 'packages/contracts/jobs.json'), 'utf8');
 const vaultRaw = readFileSync(resolve(root, 'packages/contracts/vault.json'), 'utf8');
 const notificationsRaw = readFileSync(resolve(root, 'packages/contracts/notifications.json'), 'utf8');
+const deviceProtocolRaw = readFileSync(resolve(root, 'packages/contracts/events/device-signature-v1.json'), 'utf8');
+const syncEventRaw = readFileSync(resolve(root, 'packages/contracts/events/sync-event.json'), 'utf8');
+const deviceProtocol = JSON.parse(deviceProtocolRaw);
 const enumsDoc = JSON.parse(enumsRaw);
 const authRaw = readFileSync(resolve(root, 'packages/contracts/auth-dtos.json'), 'utf8');
 const lifecycleRaw = readFileSync(resolve(root, 'packages/contracts/lifecycle.json'), 'utf8');
 const lifecycleDtosRaw = readFileSync(resolve(root, 'packages/contracts/lifecycle-dtos.json'), 'utf8');
-const lifecycleDefinitions = JSON.parse(lifecycleDtosRaw).$defs;
+const syncDtosRaw = readFileSync(resolve(root, 'packages/contracts/sync-dtos.json'), 'utf8');
+const lifecycleDefinitions = { ...JSON.parse(lifecycleDtosRaw).$defs, ...JSON.parse(syncDtosRaw).$defs };
 const primitiveTypes = {
   ts: { integer: 'number', boolean: 'boolean', string: 'string' },
   cs: { integer: 'int', boolean: 'bool', string: 'string' },
@@ -91,6 +95,9 @@ const contractHash = createHash('sha256')
   .update(authRaw)
   .update(lifecycleRaw)
   .update(lifecycleDtosRaw)
+  .update(deviceProtocolRaw)
+  .update(syncEventRaw)
+  .update(syncDtosRaw)
   .digest('hex')
   .slice(0, 16);
 
@@ -126,6 +133,9 @@ ${tsDtos}
 ${lifecycleDtos('ts')}
 ${tsClient}
 
+export const MEMENTO_DEVICE_SIGNATURE_PROTOCOL = ${JSON.stringify(deviceProtocol.id)};
+export const MEMENTO_DEVICE_CLOCK_SKEW_MS = ${deviceProtocol.clockSkewMs};
+
 export const MEMENTO_API_OPERATIONS = [
 ${tsOps}
 ] as const;
@@ -156,6 +166,8 @@ ${ktClient}
 
 object MementoApiContract {
     const val CONTRACT_HASH = "${contractHash}"
+    const val DEVICE_SIGNATURE_PROTOCOL = "${deviceProtocol.id}"
+    const val DEVICE_CLOCK_SKEW_MS = ${deviceProtocol.clockSkewMs}
     val OPERATIONS: List<String> = listOf(
 ${opIds.map((id) => `        "${id}",`).join('\n')}
     )
@@ -182,6 +194,8 @@ ${csClient}
 public static class MementoApiContract
 {
     public const string ContractHash = "${contractHash}";
+    public const string DeviceSignatureProtocol = "${deviceProtocol.id}";
+    public const int DeviceClockSkewMs = ${deviceProtocol.clockSkewMs};
     public static readonly string[] Operations =
     [
 ${opIds.map((id) => `        "${id}",`).join('\n')}
@@ -191,6 +205,7 @@ ${opIds.map((id) => `        "${id}",`).join('\n')}
 
 const outputs = [
   ['packages/generated-clients/typescript/index.ts', tsContent],
+  ['packages/generated-clients/typescript/device-sync.d.mts', `// AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.\n// Contract hash: ${contractHash}\n\n${lifecycleDtos('ts')}\n`],
   ['packages/generated-clients/kotlin/MementoApiContract.kt', ktContent],
   ['packages/generated-clients/csharp/MementoApiContract.cs', csContent],
 ];

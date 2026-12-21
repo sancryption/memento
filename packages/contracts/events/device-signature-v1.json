@@ -1,0 +1,32 @@
+{
+  "id": "memento-device-signature-v1",
+  "encoding": "UTF-8",
+  "separator": "\n",
+  "trailingSeparator": false,
+  "requestFields": ["protocol", "method", "path", "query", "deviceId", "keyId", "timestamp", "nonce", "bodySha256"],
+  "registrationFields": ["memento-device-registration-v1", "userId", "deviceId", "keyId", "publicKey", "expiresAt", "nonce"],
+  "commandFields": ["memento-device-command-v1", "commandId", "deviceId", "confirmationId", "itemId", "expectedVersion", "type", "expiresAt", "keyId"],
+  "publicKey": { "encoding": "base64url-unpadded", "bytes": 32 },
+  "signature": { "encoding": "base64url-unpadded", "bytes": 64 },
+  "nonce": { "encoding": "base64url-unpadded", "bytes": 32 },
+  "timestamp": "Unix epoch milliseconds in canonical decimal",
+  "bodySha256": "Lowercase hex SHA-256 over the exact transmitted UTF-8 bytes, including whitespace",
+  "path": "Exact ASCII percent-encoded path, including /v1; no decoding or re-encoding",
+  "query": "Without the leading question mark; sort the original encoded name/value pairs by ASCII name then value, and join with &. Reject duplicate names after decoding and require a literal equals separator.",
+  "clockSkewMs": 300000,
+  "registrationLifetimeMs": 300000,
+  "keyOverlapMs": 300000,
+  "cursor": {
+    "version": 1,
+    "fields": ["accountId", "deviceId", "sequence", "contractVersion", "expiresAt"],
+    "lifetimeMs": 2592000000,
+    "recoveryError": "SYNC_CURSOR_INVALID",
+    "recovery": "RESTART_FROM_ORIGIN",
+    "retention": "Retain sequence history with the account until an approved retention policy supports safe snapshot recovery."
+  },
+  "durability": {
+    "outbox": "Atomically persist local metadata intent and its immutable client event ID, base version and idempotency key. Resend until an accepted or terminal conflict result is committed locally. A transport failure leaves the outbox entry pending.",
+    "inbox": "Atomically apply unseen events, record their stable IDs and persist the next cursor. Resume from the last committed cursor, and deduplicate events on reread.",
+    "commands": "Persist command ID, expected versions and operation receipt before acknowledging. Repeat an acknowledgement with the same result event ID and idempotency key, using a fresh request nonce."
+  }
+}

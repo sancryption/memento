@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 9a4c48d411e02b27
+// Contract hash: 1a6acaf05eaafa74
 package com.memento.generated
 
 enum class Platform {
@@ -240,6 +240,91 @@ data class LifecycleReviewListEnvelope(
     val data: LifecycleReviewListDto,
     val requestId: String
 )
+
+data class SignedDeviceCommandDto(
+    val commandId: String,
+    val deviceId: String,
+    val confirmationId: String,
+    val itemId: String,
+    val expectedVersion: Int,
+    val type: String,
+    val expiresAt: String,
+    val keyId: String,
+    val signature: String,
+    val status: String
+)
+
+data class DeviceCommandAcknowledgement(
+    val commandId: String,
+    val deviceId: String,
+    val resultEventId: String,
+    val status: String,
+    val clientOccurredAt: String,
+    val expectedVersion: Int,
+    val receiptId: String? = null,
+    val failureReason: String? = null
+)
+
+data class DeviceChallengeDto(
+    val challengeId: String,
+    val userId: String,
+    val deviceId: String,
+    val keyId: String,
+    val publicKey: String,
+    val expiresAt: String,
+    val nonce: String
+)
+
+data class DeviceLifecycleEvent(
+    val clientEventId: String,
+    val itemId: String,
+    val baseVersion: Int,
+    val action: String,
+    val clientOccurredAt: String,
+    val clientTimezone: String,
+    val idempotencyKey: String,
+    val decision: ExpirationDecisionRequest? = null
+)
+
+data class DeviceSyncPushRequest(
+    val cursor: String? = null,
+    val events: List<DeviceLifecycleEvent>
+)
+
+data class DeviceSyncPushResult(
+    val clientEventId: String,
+    val status: String,
+    val sequence: String?,
+    val errorCode: String?
+)
+
+data class SyncLifecycleMetadata(
+    val itemId: String,
+    val version: Int,
+    val decision: String,
+    val fromState: String?,
+    val state: String,
+    val occurredAt: String,
+    val expiresAt: String?,
+    val decisionTimezone: String?,
+    val clientOccurredAt: String? = null,
+    val clientTimezone: String? = null
+)
+
+data class SyncLifecycleEvent(
+    val eventId: String,
+    val clientEventId: String,
+    val deviceId: String?,
+    val sequence: String,
+    val eventType: String,
+    val metadata: SyncLifecycleMetadata
+)
+
+data class DeviceSyncPullResult(
+    val events: List<SyncLifecycleEvent>,
+    val nextCursor: String,
+    val hasMore: Boolean
+)
 interface MementoAuthTransport { suspend fun <T> post(path: String, body: Any?, accessToken: String?, idempotencyKey: String, responseType: Class<T>): T; suspend fun <T> get(path: String, accessToken: String, responseType: Class<T>): T }
 class MementoAuthClient(private val transport: MementoAuthTransport) {
     suspend fun registerAccount(body: Credentials, accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): AcceptedDto = transport.post("/auth/register", body, accessToken, idempotencyKey, AcceptedDto::class.java)
@@ -255,7 +340,9 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "9a4c48d411e02b27"
+    const val CONTRACT_HASH = "1a6acaf05eaafa74"
+    const val DEVICE_SIGNATURE_PROTOCOL = "memento-device-signature-v1"
+    const val DEVICE_CLOCK_SKEW_MS = 300000
     val OPERATIONS: List<String> = listOf(
         "getHealth",
         "getReadiness",
@@ -273,7 +360,10 @@ object MementoApiContract {
         "registerDevice",
         "updateDevice",
         "revokeDevice",
+        "rotateDeviceKey",
+        "pullDeviceCommands",
         "createDeviceCommand",
+        "cancelDeviceCommand",
         "acknowledgeDeviceCommand",
         "getSettings",
         "updateSettings",

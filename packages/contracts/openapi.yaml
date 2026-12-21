@@ -165,7 +165,15 @@ paths:
       operationId: registerDevice
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRegistrationRequest'
       responses:
+        '200':
+          description: Single-use proof-of-possession challenge.
         '201':
           $ref: '#/components/responses/OkEnvelope'
         '409':
@@ -187,21 +195,69 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [REMOVED, LOST]
       responses:
         '200':
           $ref: '#/components/responses/OkEnvelope'
+  /devices/{id}/keys/rotate:
+    post:
+      operationId: rotateDeviceKey
+      description: Obtain a challenge for a new key or complete rotation with the new key's proof. Sign both requests with the current key.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/SigningDeviceId'
+        - $ref: '#/components/parameters/DeviceKeyId'
+        - $ref: '#/components/parameters/DeviceTimestamp'
+        - $ref: '#/components/parameters/DeviceNonce'
+        - $ref: '#/components/parameters/DeviceSignature'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /devices/{id}/commands:
+    get:
+      operationId: pullDeviceCommands
+      description: Read signed, unexpired command envelopes for the signing device. Delivery records pending work.
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/SigningDeviceId'
+        - $ref: '#/components/parameters/DeviceKeyId'
+        - $ref: '#/components/parameters/DeviceTimestamp'
+        - $ref: '#/components/parameters/DeviceNonce'
+        - $ref: '#/components/parameters/DeviceSignature'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
     post:
       operationId: createDeviceCommand
+      description: Requires the separately authorized cleanup confirmation workflow. Phase 4 returns COMMAND_CONFIRMATION_UNAVAILABLE.
       parameters:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '202':
           $ref: '#/components/responses/CommandAccepted'
-  /devices/{id}/commands/{commandId}/ack:
+        '501':
+          description: Command confirmation is unavailable.
+  /devices/{id}/commands/{commandId}/cancel:
     post:
-      operationId: acknowledgeDeviceCommand
+      operationId: cancelDeviceCommand
+      description: Cancel a command before its first delivery.
       parameters:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/CommandId'
@@ -209,6 +265,33 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/OkEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /devices/{id}/commands/{commandId}/ack:
+    post:
+      operationId: acknowledgeDeviceCommand
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+        - $ref: '#/components/parameters/CommandId'
+        - $ref: '#/components/parameters/SigningDeviceId'
+        - $ref: '#/components/parameters/DeviceKeyId'
+        - $ref: '#/components/parameters/DeviceTimestamp'
+        - $ref: '#/components/parameters/DeviceNonce'
+        - $ref: '#/components/parameters/DeviceSignature'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './sync-dtos.json#/$defs/DeviceCommandAcknowledgement'
+      responses:
+        '200':
+          $ref: '#/components/responses/OkEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
   /settings:
@@ -438,17 +521,57 @@ paths:
   /sync/push:
     post:
       operationId: pushSyncEvents
+      parameters:
+        - $ref: '#/components/parameters/SigningDeviceId'
+        - $ref: '#/components/parameters/DeviceKeyId'
+        - $ref: '#/components/parameters/DeviceTimestamp'
+        - $ref: '#/components/parameters/DeviceNonce'
+        - $ref: '#/components/parameters/DeviceSignature'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './sync-dtos.json#/$defs/DeviceSyncPushRequest'
       responses:
         '200':
           $ref: '#/components/responses/OkEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /sync/pull:
     get:
       operationId: pullSyncEvents
       parameters:
+        - $ref: '#/components/parameters/SigningDeviceId'
+        - $ref: '#/components/parameters/DeviceKeyId'
+        - $ref: '#/components/parameters/DeviceTimestamp'
+        - $ref: '#/components/parameters/DeviceNonce'
+        - $ref: '#/components/parameters/DeviceSignature'
         - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          description: Account lifecycle events ordered by increasing server sequence.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, requestId]
+                properties:
+                  data:
+                    $ref: './sync-dtos.json#/$defs/DeviceSyncPullResult'
+                  requestId: { type: string, format: uuid }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /media-vault/uploads:
     post:
       operationId: createVaultUpload
@@ -562,6 +685,42 @@ components:
       schema:
         type: string
         format: uuid
+    SigningDeviceId:
+      name: X-Memento-Device-Id
+      in: header
+      required: true
+      description: ID issued to the active signing device in the authenticated account.
+      schema:
+        type: string
+        format: uuid
+    DeviceKeyId:
+      name: X-Memento-Key-Id
+      in: header
+      required: true
+      description: Registered key ID for the signing device.
+      schema:
+        type: string
+    DeviceTimestamp:
+      name: X-Memento-Timestamp
+      in: header
+      required: true
+      description: Signed request timestamp subject to the server clock-skew check.
+      schema:
+        type: string
+    DeviceNonce:
+      name: X-Memento-Nonce
+      in: header
+      required: true
+      description: Single-use nonce for the signed request. An idempotent retry uses a fresh nonce and signature.
+      schema:
+        type: string
+    DeviceSignature:
+      name: X-Memento-Signature
+      in: header
+      required: true
+      description: Ed25519 signature binding the HTTP method, canonical request path, timestamp, nonce, device ID, key ID and request body hash.
+      schema:
+        type: string
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -594,6 +753,32 @@ components:
       schema:
         type: string
   schemas:
+    DeviceRegistrationRequest:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [step, keyId, publicKey]
+          properties:
+            step: { const: challenge }
+            keyId: { type: string, pattern: '^[A-Za-z0-9._-]{1,128}$' }
+            publicKey: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+        - type: object
+          additionalProperties: false
+          required: [step, challengeId, deviceId, signature, name, platform, platformVersion, appVersion, capabilities]
+          properties:
+            step: { const: complete }
+            challengeId: { type: string, format: uuid }
+            deviceId: { type: string, format: uuid }
+            signature: { type: string, pattern: '^[A-Za-z0-9_-]{86}$' }
+            name: { type: string, minLength: 1, maxLength: 100 }
+            platform: { type: string, enum: [WINDOWS, ANDROID] }
+            platformVersion: { type: string, minLength: 1, maxLength: 32 }
+            appVersion: { type: string, minLength: 1, maxLength: 32 }
+            capabilities:
+              type: array
+              maxItems: 32
+              uniqueItems: true
+              items: { type: string, pattern: '^[A-Za-z0-9_-]{1,48}$' }
     EmailRequest:
       type: object
       required: [email]
