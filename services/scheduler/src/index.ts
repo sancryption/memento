@@ -5,6 +5,8 @@
  */
 export { evaluateLifecycleDecision, type LifecycleDecision, type LifecycleSnapshot } from './lifecycle/policy.js';
 export { decisionLocalDate, type AbsoluteExpiration, type UtcInstant } from './lifecycle/time.js';
+export { resolveExpiration, utcTimestamp, type ExpirationChoice, type ResolvedExpiration } from './lifecycle/expiration.js';
+export { LifecycleError, LifecycleStore, type DecisionRequest } from './lifecycle/store.js';
 
 export interface SchedulerServiceBoundary {
   evaluateDuePartitions(now: Date): Promise<never>;

@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
+import type { PoolClient } from 'pg';
 export const claimJobSql = `
 WITH candidate AS (
  SELECT id FROM "DurableJob"
@@ -9,10 +10,12 @@ WITH candidate AS (
 UPDATE "DurableJob" j SET status = 'LEASED', attempts = attempts + 1,
  "leaseUntil" = now() + interval '60 seconds', "updatedAt" = now()
 FROM candidate WHERE j.id = candidate.id RETURNING j.*`;
-export interface Job { id: string; userId: string; kind: string; attempts: number; maxAttempts: number }
-export interface JobConnection { query(sql: string, values?: unknown[]): Promise<{rows: Job[]}> }
-export async function enqueueJob(db:JobConnection,input:{userId:string;kind:string;idempotencyKey:string;dueAt:Date;payload:unknown}):Promise<Job> {
- const fingerprint=createHash('sha256').update(JSON.stringify({dueAt:input.dueAt.toISOString(),payload:input.payload})).digest('hex');
+export interface Job { id: string; userId: string; kind: string; attempts: number; maxAttempts: number; idempotencyKey: string }
+export type JobConnection = Pick<PoolClient, 'query'>;
+export async function enqueueJob(db:JobConnection,input:{userId:string;kind:string;idempotencyKey:string;dueAt:Date|string;payload:unknown}):Promise<Job> {
+ // Database-originated UTC strings preserve precision beyond JavaScript Date.
+ const dueAt=typeof input.dueAt==='string'?input.dueAt:input.dueAt.toISOString();
+ const fingerprint=createHash('sha256').update(JSON.stringify({dueAt,payload:input.payload})).digest('hex');
  const values=[randomUUID(),input.userId,input.kind,input.idempotencyKey,input.dueAt,JSON.stringify(input.payload),fingerprint];
  const inserted=await db.query('INSERT INTO "DurableJob" (id,"userId",kind,"idempotencyKey","dueAt",payload,"requestFingerprint") VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7) ON CONFLICT ("userId",kind,"idempotencyKey") DO NOTHING RETURNING *',values);
  if(inserted.rows[0])return inserted.rows[0];

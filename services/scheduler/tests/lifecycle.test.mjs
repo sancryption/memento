@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { decisionLocalDate, evaluateLifecycleDecision } from '../dist/index.js';
+import { decisionLocalDate, evaluateLifecycleDecision, resolveExpiration, utcTimestamp } from '../dist/index.js';
 
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const contract = readJson('../../../packages/contracts/lifecycle.json');
@@ -13,7 +13,10 @@ const expiration = { expiresAt: now + 1n, decisionTimezone: 'America/New_York' }
 const decisions = {
   SCHEDULE_ABSOLUTE: { kind: 'SCHEDULE_ABSOLUTE', expiration },
   EXTEND_ABSOLUTE: { kind: 'EXTEND_ABSOLUTE', expiration },
+  RESCHEDULE: { kind: 'RESCHEDULE', expiration },
+  RESUME_SCHEDULE: { kind: 'RESUME_SCHEDULE', expiration },
   KEEP_FOREVER: { kind: 'KEEP_FOREVER' },
+  KEEP_EXPIRED: { kind: 'KEEP_EXPIRED' },
   EVALUATE_DUE: { kind: 'EVALUATE_DUE' },
   OPEN_REVIEW: { kind: 'OPEN_REVIEW', hasOpenMembership: false },
 };
@@ -40,7 +43,7 @@ test('every state, Phase 3 decision and contract actor combination respects the 
       const allowed = contract.transitions.find(({ from, phase3Decision }) =>
         from === state && phase3Decision === kind);
       for (const actor of actors) {
-        const actual = evaluate(state, kind, actor);
+        const actual = evaluate(state, kind, actor, kind === 'RESCHEDULE' ? { expiresAt: now + 100n } : {});
         const label = `${state} / ${kind} / ${actor}`;
         if (!allowed || allowed.actor !== actor) {
           assert.deepEqual(actual, rejection(allowed ? 'INVALID_ACTOR' : 'INVALID_TRANSITION'), label);
@@ -121,4 +124,65 @@ test('decision dates use the supplied IANA zone across DST, leap days and year r
   }
   assert.equal(decisionLocalDate({ expiresAt: -1n, decisionTimezone: 'UTC' }), '1969-12-31');
   assert.equal(decisionLocalDate({ expiresAt: 10n ** 25n, decisionTimezone: 'UTC' }), undefined);
+});
+
+const utc = (iso) => BigInt(Date.parse(iso)) * 1000n;
+
+test('elapsed presets and local end-of-day presets have distinct DST behavior', () => {
+  const start = utc('2026-03-08T04:00:00Z');
+  const expected = {
+    '1_HOUR': '2026-03-08T05:00:00.000000Z',
+    '3_HOURS': '2026-03-08T07:00:00.000000Z',
+    TONIGHT: '2026-03-08T04:59:59.000000Z',
+    TOMORROW: '2026-03-09T03:59:59.000000Z',
+    '7_DAYS': '2026-03-15T04:00:00.000000Z',
+    '30_DAYS': '2026-04-07T04:00:00.000000Z',
+  };
+  assert.deepEqual(Object.keys(expected), Object.keys(contract.phase3.presets).filter((preset) => preset !== 'CUSTOM'));
+  for (const [preset, instant] of Object.entries(expected)) {
+    const resolved = resolveExpiration({ preset, decisionTimezone: 'America/New_York' }, start);
+    assert.equal(utcTimestamp(resolved.expiration.expiresAt), instant, preset);
+  }
+});
+
+test('custom duration and absolute bounds are inclusive at 365 days, with future instants only', () => {
+  const custom = (values) => resolveExpiration({ preset: 'CUSTOM', decisionTimezone: 'UTC', ...values }, now);
+  assert.equal(custom({ durationMinutes: 1 }).expiration.expiresAt, now + 60_000_000n);
+  const last = now + 365n * 86_400_000_000n;
+  assert.equal(custom({ durationMinutes: 525_600 }).expiration.expiresAt, last);
+  assert.equal(custom({ expiresAt: utcTimestamp(last) }).expiration.expiresAt, last);
+  assert.equal(custom({ expiresAt: utcTimestamp(now + 1n) }).expiration.expiresAt, now + 1n);
+  for (const values of [
+    { durationMinutes: 0 }, { durationMinutes: 525_601 }, { durationMinutes: 1.5 },
+    { expiresAt: utcTimestamp(last + 1n) }, { expiresAt: utcTimestamp(now) },
+    { durationMinutes: 1, expiresAt: utcTimestamp(last) }, {},
+  ]) {
+    assert.deepEqual(custom(values), { ok: false, code: 'INVALID_DATE' });
+  }
+});
+
+test('DST gaps reject and overlaps choose the earlier occurrence with offset', () => {
+  const custom = (localDateTime) => resolveExpiration({
+    preset: 'CUSTOM', decisionTimezone: 'America/New_York', localDateTime,
+  }, utc('2026-01-01T00:00:00Z'));
+  assert.deepEqual(custom('2026-03-08T02:30:00'), { ok: false, code: 'NONEXISTENT_LOCAL_TIME' });
+  const overlap = custom('2026-11-01T01:30:00.123456');
+  assert.equal(utcTimestamp(overlap.expiration.expiresAt), '2026-11-01T05:30:00.123456Z');
+  assert.equal(overlap.expiration.resolvedOffset, '-04:00');
+  assert.equal(custom('2026-11-01T02:30:00').expiration.resolvedOffset, '-05:00');
+});
+
+test('rescheduling is blocked at eligibility and after an executable operation exists', () => {
+  assert.deepEqual(evaluate('ACTIVE', 'RESCHEDULE', 'user'), rejection('ALREADY_ELIGIBLE'));
+  assert.deepEqual(evaluate('ACTIVE', 'RESCHEDULE', 'user',
+    { expiresAt: now + 1n, hasExecutableOperation: true }), rejection('CLEANUP_CONFIRMED'));
+  const kept = evaluate('EXPIRED', 'KEEP_EXPIRED', 'user');
+  assert.equal(kept.event.to, 'ACTIVE');
+  assert.equal(kept.keepForever, true);
+  assert.deepEqual(kept.schedule, { kind: 'clear' });
+  assert.deepEqual(evaluate('ACTIVE', 'EVALUATE_DUE', 'scheduler', { keepForever: true }),
+    rejection('PROTECTED'));
+  const resumed = evaluate('ACTIVE', 'RESCHEDULE', 'user', { expiresAt: null, keepForever: true });
+  assert.equal(resumed.keepForever, false);
+  assert.deepEqual(resumed.schedule, { kind: 'replace', expiration });
 });

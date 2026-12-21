@@ -5,11 +5,13 @@ export interface LifecycleSnapshot {
   readonly version: number;
   readonly expiresAt: UtcInstant | null;
   readonly isProtected: boolean;
+  readonly keepForever?: boolean;
+  readonly hasExecutableOperation?: boolean;
 }
 
 export type LifecycleDecision =
-  | { readonly kind: 'SCHEDULE_ABSOLUTE' | 'EXTEND_ABSOLUTE'; readonly expiration: AbsoluteExpiration }
-  | { readonly kind: 'KEEP_FOREVER' | 'EVALUATE_DUE' }
+  | { readonly kind: 'SCHEDULE_ABSOLUTE' | 'EXTEND_ABSOLUTE' | 'RESCHEDULE' | 'RESUME_SCHEDULE'; readonly expiration: AbsoluteExpiration }
+  | { readonly kind: 'KEEP_FOREVER' | 'KEEP_EXPIRED' | 'EVALUATE_DUE' }
   | { readonly kind: 'OPEN_REVIEW'; readonly hasOpenMembership: boolean };
 
 type RejectionCode =
@@ -18,6 +20,8 @@ type RejectionCode =
   | 'INVALID_TRANSITION'
   | 'INVALID_ACTOR'
   | 'INVALID_DATE'
+  | 'CLEANUP_CONFIRMED'
+  | 'ALREADY_ELIGIBLE'
   | 'PROTECTED'
   | 'NO_EXPIRATION'
   | 'NOT_DUE'
@@ -43,6 +47,7 @@ type DecisionResult =
       readonly occurredAt: UtcInstant;
     };
     readonly schedule: ScheduleChange;
+    readonly keepForever: boolean;
   };
 
 interface Evaluation {
@@ -90,31 +95,47 @@ export function evaluateLifecycleDecision(input: Evaluation): DecisionResult {
         occurredAt: now,
       },
       schedule,
+      keepForever: schedule.kind === 'clear' || (schedule.kind === 'retain' && snapshot.keepForever === true),
     };
   }
 
   switch (decision.kind) {
     case 'SCHEDULE_ABSOLUTE':
-    case 'EXTEND_ABSOLUTE': {
-      const isExtension = decision.kind === 'EXTEND_ABSOLUTE';
-      if (snapshot.state !== (isExtension ? 'AWAITING_USER_REVIEW' : 'AWAITING_DECISION')) {
+    case 'EXTEND_ABSOLUTE':
+    case 'RESCHEDULE':
+    case 'RESUME_SCHEDULE': {
+      const [state, authority] = {
+        SCHEDULE_ABSOLUTE: ['AWAITING_DECISION', 'user_or_rule'],
+        EXTEND_ABSOLUTE: ['AWAITING_USER_REVIEW', 'user_extend'],
+        RESCHEDULE: ['ACTIVE', 'user'],
+        RESUME_SCHEDULE: ['KEPT_FOREVER', 'user'],
+      }[decision.kind];
+      if (snapshot.state !== state) return reject('INVALID_TRANSITION');
+      if (actor !== authority) return reject('INVALID_ACTOR');
+      if (snapshot.hasExecutableOperation) return reject('CLEANUP_CONFIRMED');
+      if (decision.kind === 'EXTEND_ABSOLUTE' && snapshot.expiresAt === null) {
         return reject('INVALID_TRANSITION');
       }
-      if (actor !== (isExtension ? 'user_extend' : 'user_or_rule')) return reject('INVALID_ACTOR');
-      // The supported extension starts from an existing due review.
-      if (isExtension && (snapshot.expiresAt === null || snapshot.expiresAt > now)) {
-        return reject('INVALID_TRANSITION');
+      if (decision.kind === 'RESCHEDULE' && !snapshot.isProtected &&
+          !snapshot.keepForever && snapshot.expiresAt !== null && snapshot.expiresAt <= now) {
+        return reject('ALREADY_ELIGIBLE');
       }
       if (decision.expiration.expiresAt <= now || !isDecisionTimezone(decision.expiration.decisionTimezone)) {
         return reject('INVALID_DATE');
       }
       return accept('ACTIVE', { kind: 'replace', expiration: decision.expiration });
     }
+    case 'KEEP_EXPIRED':
+      if (snapshot.state !== 'EXPIRED') return reject('INVALID_TRANSITION');
+      if (actor !== 'user') return reject('INVALID_ACTOR');
+      if (snapshot.hasExecutableOperation) return reject('CLEANUP_CONFIRMED');
+      return accept('ACTIVE', { kind: 'clear' });
     case 'KEEP_FOREVER':
       if (!['AWAITING_DECISION', 'ACTIVE', 'AWAITING_USER_REVIEW'].includes(snapshot.state)) {
         return reject('INVALID_TRANSITION');
       }
       if (actor !== 'user') return reject('INVALID_ACTOR');
+      if (snapshot.hasExecutableOperation) return reject('CLEANUP_CONFIRMED');
       return accept('KEPT_FOREVER', { kind: 'clear' });
     case 'EVALUATE_DUE':
     case 'OPEN_REVIEW': {
@@ -123,7 +144,7 @@ export function evaluateLifecycleDecision(input: Evaluation): DecisionResult {
         return reject('INVALID_TRANSITION');
       }
       if (actor !== (openingReview ? 'review_service' : 'scheduler')) return reject('INVALID_ACTOR');
-      if (snapshot.isProtected) return reject('PROTECTED');
+      if (snapshot.isProtected || snapshot.keepForever) return reject('PROTECTED');
       if (snapshot.expiresAt === null) return reject('NO_EXPIRATION');
       if (snapshot.expiresAt > now) return reject('NOT_DUE');
       if (openingReview && decision.hasOpenMembership !== false) return reject('DUPLICATE_REVIEW');

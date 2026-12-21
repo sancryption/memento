@@ -13,11 +13,12 @@
     "test:unit": "pnpm run test"
   },
   "devDependencies": {
-    "typescript": "5.8.3",
+    "@types/node": "22.15.2",
     "@types/pg": "8.15.1",
-    "@types/node": "22.15.2"
+    "typescript": "5.8.3"
   },
   "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
     "pg": "8.16.0"
   }
 }
