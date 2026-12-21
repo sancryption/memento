@@ -1,5 +1,31 @@
 {
   "$defs": {
+    "LifecycleItemDto": {
+      "type": "object",
+      "required": ["itemId", "version", "state", "isProtected", "keepForever", "expiresAt", "decisionTimezone", "expirationStatus"],
+      "properties": {
+        "itemId": { "type": "string", "format": "uuid" },
+        "version": { "type": "integer" },
+        "state": { "type": "string", "description": "Persisted lifecycle state." },
+        "isProtected": { "type": "boolean" },
+        "keepForever": { "type": "boolean" },
+        "expiresAt": { "type": ["string", "null"], "format": "date-time" },
+        "decisionTimezone": { "type": "string" },
+        "expirationStatus": {
+          "type": ["string", "null"],
+          "enum": ["EXPIRING_SOON", "ELIGIBLE_FOR_CLEANUP", null],
+          "description": "Read-only projection as of the server clock. This field authorizes no file operation."
+        }
+      }
+    },
+    "LifecycleItemEnvelope": {
+      "type": "object",
+      "required": ["data", "requestId"],
+      "properties": {
+        "data": { "$ref": "#/$defs/LifecycleItemDto" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
+    },
     "ExpirationDecisionRequest": {
       "type": "object",
       "additionalProperties": false,

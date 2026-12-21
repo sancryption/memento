@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 13ef1fd496ef2719
+// Contract hash: 9a4c48d411e02b27
 namespace Memento.Generated;
 
 public enum Platform
@@ -169,6 +169,22 @@ public sealed record EmailDto(
 public sealed record SessionListDto(
     SessionDto[] data
 );
+public sealed record LifecycleItemDto(
+    string itemId,
+    int version,
+    string state,
+    bool isProtected,
+    bool keepForever,
+    string? expiresAt,
+    string decisionTimezone,
+    string? expirationStatus
+);
+
+public sealed record LifecycleItemEnvelope(
+    LifecycleItemDto data,
+    string requestId
+);
+
 public sealed record ExpirationDecisionRequest(
     int expectedVersion,
     string preset,
@@ -253,7 +269,7 @@ public sealed class MementoAuthClient(IMementoAuthTransport transport) {
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "13ef1fd496ef2719";
+    public const string ContractHash = "9a4c48d411e02b27";
     public static readonly string[] Operations =
     [
         "getHealth",

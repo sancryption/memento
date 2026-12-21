@@ -109,6 +109,18 @@ export function registerLifecycleRoutes(
       },
     });
   }
+  const itemPath = '/v1/media/:id';
+  app.options(itemPath, preflight('GET'));
+  app.get(itemPath, async (request, reply) => {
+    const userId = await authorizedUser(request, reply);
+    if (!userId) return reply;
+    try {
+      const itemId = itemParams.parse(request.params).id.toLowerCase();
+      return { data: await store.readItem(userId, itemId), requestId: request.id };
+    } catch (error) {
+      return handleFailure(error, request, reply);
+    }
+  });
   const reviewPath = '/v1/cleanup-batches/:id';
   app.options('/v1/cleanup-batches', preflight('GET'));
   app.get('/v1/cleanup-batches', async (request, reply) => {

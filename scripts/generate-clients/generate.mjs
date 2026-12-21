@@ -28,7 +28,9 @@ function lifecycleType(property, language) {
     return language === 'kt' ? `List<${item}>` : `${item}[]`;
   }
   if (property.$ref) return property.$ref.split('/').at(-1);
-  if (language === 'ts' && property.enum) return property.enum.map((v) => JSON.stringify(v)).join(' | ');
+  if (language === 'ts' && property.enum) {
+    return property.enum.filter((value) => value !== null).map((value) => JSON.stringify(value)).join(' | ');
+  }
   return primitiveTypes[language][type];
 }
 

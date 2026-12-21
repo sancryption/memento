@@ -60,6 +60,19 @@ interface Evaluation {
 }
 
 const maxItemVersion = 2_147_483_647;
+const warningWindowMicros = 86_400_000_000n;
+
+export function deriveExpirationStatus(
+  snapshot: Pick<LifecycleSnapshot, 'state' | 'expiresAt' | 'isProtected' | 'keepForever'>,
+  now: UtcInstant,
+): 'EXPIRING_SOON' | 'ELIGIBLE_FOR_CLEANUP' | null {
+  const { state, expiresAt, isProtected, keepForever } = snapshot;
+  if (isProtected || keepForever || expiresAt === null) return null;
+  if (expiresAt <= now) {
+    return ['ACTIVE', 'EXPIRED', 'AWAITING_USER_REVIEW'].includes(state) ? 'ELIGIBLE_FOR_CLEANUP' : null;
+  }
+  return state === 'ACTIVE' && expiresAt - now <= warningWindowMicros ? 'EXPIRING_SOON' : null;
+}
 
 function validVersion(version: number): boolean {
   return Number.isInteger(version) && version > 0 && version <= maxItemVersion;

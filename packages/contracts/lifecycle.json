@@ -1,7 +1,7 @@
 {
   "title": "Memento Lifecycle Transition Contract",
-  "version": "1.2.0",
-  "derivedStates": ["EXPIRING_SOON"],
+  "version": "1.3.0",
+  "derivedStates": ["EXPIRING_SOON", "ELIGIBLE_FOR_CLEANUP"],
   "invariants": [
     "EXPIRATION_NEVER_DELETES_AUTOMATICALLY",
     "CLEANUP_REQUIRES_EXPLICIT_VERSIONED_CONFIRMATION",
@@ -11,6 +11,15 @@
   "phase3": {
     "absoluteSchedule": "FUTURE_INSTANT_AT_MOST_365_ELAPSED_DAYS_AHEAD",
     "dueBoundary": "EXPIRES_AT_LESS_THAN_OR_EQUAL_TO_NOW",
+    "expirationProjection": {
+      "warningWindowSeconds": 86400,
+      "clock": "ELAPSED_UTC",
+      "warning": "UNPROTECTED_ACTIVE_WITH_0_LT_REMAINING_LTE_WINDOW",
+      "eligibility": "UNPROTECTED_DUE_WITHOUT_CLEANUP_CONFIRMATION",
+      "effects": "NONE",
+      "phase3Notification": false,
+      "committedInstants": "FIXED_ACROSS_TIMEZONE_RULE_UPDATES"
+    },
     "presets": {
       "1_HOUR": 60,
       "3_HOURS": 180,

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { enqueueJob, type JobConnection } from '../jobs.js';
-import { evaluateLifecycleDecision, type LifecycleDecision } from './policy.js';
+import { deriveExpirationStatus, evaluateLifecycleDecision, type LifecycleDecision } from './policy.js';
 import { resolveExpiration, utcTimestamp, type ExpirationChoice } from './expiration.js';
 import { type UtcInstant } from './time.js';
 
@@ -46,6 +46,10 @@ export async function databaseClock(db: JobConnection): Promise<UtcInstant> {
 }
 
 export async function lockItem(db: JobConnection, userId: string, itemId: string): Promise<ItemRow | undefined> {
+  return loadItem(db, userId, itemId, true);
+}
+
+async function loadItem(db: JobConnection, userId: string, itemId: string, lock: boolean): Promise<ItemRow | undefined> {
   return (await db.query<ItemRow>(`
     SELECT m.state, m.version, m."keepForever", m."decisionTimezone",
            (extract(epoch FROM m."expiresAt") * 1000000)::bigint::text AS "expiryMicros",
@@ -53,7 +57,7 @@ export async function lockItem(db: JobConnection, userId: string, itemId: string
              SELECT FROM "ProtectedItem" p WHERE p."userId"=m."userId" AND p."mediaItemId"=m.id
            )) AS "isProtected"
     FROM "MediaItem" m WHERE m."userId"=$1 AND m.id=$2 AND m."deletedAt" IS NULL
-    FOR UPDATE OF m
+    ${lock ? 'FOR UPDATE OF m' : ''}
   `, [userId, itemId])).rows[0];
 }
 
@@ -129,6 +133,26 @@ export class LifecycleStore {
       `, [userId, cursor]);
       const items = rows.slice(0, 100);
       return { items, nextCursor: rows.length > 100 ? items.at(-1)?.batchId : null };
+    });
+  }
+
+  async readItem(userId: string, itemId: string) {
+    return this.transaction(true, async (db) => {
+      await db.query("SELECT set_config('memento.user_id', $1, true)", [userId]);
+      const item = await loadItem(db, userId, itemId, false);
+      if (!item) throw new LifecycleError('NOT_FOUND');
+      const expiresAt = itemExpiry(item);
+      const now = await databaseClock(db);
+      return {
+        itemId,
+        version: item.version,
+        state: item.state,
+        isProtected: item.isProtected || item.keepForever,
+        keepForever: item.keepForever,
+        expiresAt: expiresAt === null ? null : utcTimestamp(expiresAt),
+        decisionTimezone: item.decisionTimezone,
+        expirationStatus: deriveExpirationStatus({ ...item, expiresAt }, now),
+      };
     });
   }
 

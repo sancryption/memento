@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 13ef1fd496ef2719
+// Contract hash: 9a4c48d411e02b27
 package com.memento.generated
 
 enum class Platform {
@@ -156,6 +156,22 @@ data class EmailDto(
 data class SessionListDto(
     val data: List<SessionDto>
 )
+data class LifecycleItemDto(
+    val itemId: String,
+    val version: Int,
+    val state: String,
+    val isProtected: Boolean,
+    val keepForever: Boolean,
+    val expiresAt: String?,
+    val decisionTimezone: String,
+    val expirationStatus: String?
+)
+
+data class LifecycleItemEnvelope(
+    val data: LifecycleItemDto,
+    val requestId: String
+)
+
 data class ExpirationDecisionRequest(
     val expectedVersion: Int,
     val preset: String,
@@ -239,7 +255,7 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "13ef1fd496ef2719"
+    const val CONTRACT_HASH = "9a4c48d411e02b27"
     val OPERATIONS: List<String> = listOf(
         "getHealth",
         "getReadiness",

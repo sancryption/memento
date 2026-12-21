@@ -65,6 +65,7 @@ The owner approved these rules after reviewing the initial domain handoff.
 - Active rescheduling before eligibility supersedes the old schedule, increments the item version, and appends an event. Confirmed executable work cannot be rescheduled. Keep Forever clears the schedule and protects the item. From `EXPIRED` it returns the item to protected `ACTIVE`. An explicit new future schedule reverses the Keep Forever decision without reviving the old schedule. Independent protections continue to apply.
 - Group reviews by account, device, and expiration date in the decision timezone. Cross-device summaries cannot authorize a combined operation. Retain delayed or offline device items as pending and require a verified device result for completion.
 - Lifecycle events are immutable and retained with account/item audit history. Include them in account export and remove or anonymize them only under the approved account deletion policy. Keep mutation request fingerprints and results for 30 days. Identical requests replay the original result during the window. Reject the same key with a different request fingerprint. Retain destructive-operation receipts with audit history.
+- `EXPIRING_SOON` is a derived API/UI warning for an unprotected, active item whose expiration is more than zero and at most 24 elapsed UTC hours away. At `expiresAt <= now`, unconfirmed, unprotected items are eligible for cleanup. Reading the projection creates no review, operation, command, or notification. Committed UTC instants remain fixed across timezone-rule updates. Later notification work may consume this projection.
 
 ## Phase 3 — remaining specification gaps
 
@@ -72,6 +73,5 @@ The 60-page production PDF was recovered outside the checkout. Sections 10–12 
 
 | Decision needed | Work that depends on it |
 | --- | --- |
-| Define the advance-warning window and any timezone-data revision policy for future wall-clock decisions. | Derived `EXPIRING_SOON` and warning delivery. Existing committed UTC instants stay fixed across timezone updates. |
 | Define when a previously presented review freezes for later cleanup confirmation. | Executable confirmation and receipt flows remain outside Phase 3. Versioned, unconfirmed review membership can be invalidated on an item decision. |
 | Define account deletion/export orchestration and any future client-ciphertext event format. | Account deletion/export and Phase 4 transport. Phase 3 event records carry only structured, nonsensitive transition metadata. |

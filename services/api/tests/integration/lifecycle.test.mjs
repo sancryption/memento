@@ -63,6 +63,28 @@ test('authenticated lifecycle routes enforce origin, tenant ownership, versions,
     assert.equal((await patch(owner.token, { 'idempotency-key': randomUUID() })).json().error.code, 'STALE_VERSION');
     assert.equal((await patch(owner.token, { 'idempotency-key': idempotencyKey },
       { ...request, preset: '3_HOURS' })).json().error.code, 'IDEMPOTENCY_CONFLICT');
+    const read = (token) => app.inject({
+      method: 'GET', url: `/v1/media/${itemId}`, headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal((await read(foreign.token)).statusCode, 404);
+    const warning = (await read(owner.token)).json().data;
+    assert.equal(warning.state, 'ACTIVE');
+    assert.equal(warning.expirationStatus, 'EXPIRING_SOON');
+    assert.equal(warning.expiresAt, result.json().data.expiresAt);
+    await admin.query('UPDATE "User" SET timezone=\'Pacific/Honolulu\' WHERE id=$1', [owner.userId]);
+    assert.deepEqual((await read(owner.token)).json().data, warning);
+    await admin.query('UPDATE "MediaItem" SET "expiresAt"=now() WHERE id=$1', [itemId]);
+    const due = (await read(owner.token)).json().data;
+    assert.equal(due.expirationStatus, 'ELIGIBLE_FOR_CLEANUP');
+    assert.equal(due.state, 'ACTIVE');
+    assert.equal(due.version, warning.version);
+    // The decision enqueued one due job and appended one event. Reads add neither.
+    for (const [table, count] of [
+      ['DurableJob', 1], ['LifecycleEvent', 1], ['CleanupBatch', 0], ['CleanupOperation', 0],
+      ['DeviceCommand', 0], ['NotificationRecord', 0],
+    ]) {
+      assert.equal((await admin.query(`SELECT 1 FROM "${table}" WHERE "userId"=$1`, [owner.userId])).rowCount, count);
+    }
     const reviews = await app.inject({
       method: 'GET', url: '/v1/cleanup-batches', headers: { authorization: `Bearer ${owner.token}` },
     });
@@ -74,6 +96,7 @@ test('authenticated lifecycle routes enforce origin, tenant ownership, versions,
     })).statusCode, 501);
     await admin.query('UPDATE "AuthSession" SET "revokedAt"=now() WHERE id=$1', [owner.sessionId]);
     assert.equal((await patch(owner.token, { 'idempotency-key': idempotencyKey })).statusCode, 401);
+    assert.equal((await read(owner.token)).statusCode, 401);
   } finally {
     await app.close();
     await Promise.all([admin.end(), authPool.end(), lifecyclePool.end()]);

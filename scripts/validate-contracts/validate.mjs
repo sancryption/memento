@@ -39,6 +39,13 @@ if (lifecycleStates.size === 0) {
 }
 
 const phase3Decisions = new Set(Object.keys(lifecycleDoc.phase3?.decisions ?? {}));
+const derivedStates = new Set(lifecycleDoc.derivedStates);
+const wireExpirationStatuses = lifecycleDtos.LifecycleItemDto.properties.expirationStatus.enum;
+if (wireExpirationStatuses.length !== derivedStates.size + 1 ||
+    !wireExpirationStatuses.includes(null) ||
+    [...derivedStates].some((state) => !wireExpirationStatuses.includes(state))) {
+  fail('Expiration status DTO differs from the lifecycle projection contract.');
+}
 const wirePresets = lifecycleDtos.ExpirationDecisionRequest.properties.preset.enum;
 if (JSON.stringify(Object.keys(lifecycleDoc.phase3.presets)) !== JSON.stringify(wirePresets)) {
   fail('Phase 3 wire presets differ from the lifecycle contract.');
@@ -55,6 +62,9 @@ for (const transition of lifecycleDoc.transitions ?? []) {
   }
   if (!lifecycleStates.has(transition.to)) {
     fail(`lifecycle.json invalid "to" state: ${transition.to}`);
+  }
+  if (derivedStates.has(transition.from) || derivedStates.has(transition.to)) {
+    fail(`Derived expiration status cannot participate in lifecycle transitions: ${transition.from} -> ${transition.to}`);
   }
   if (transition.phase3Decision !== undefined) {
     if (!phase3Decisions.has(transition.phase3Decision)) {

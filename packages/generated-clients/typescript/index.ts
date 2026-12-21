@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 13ef1fd496ef2719
+// Contract hash: 9a4c48d411e02b27
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -73,6 +73,22 @@ export interface EmailDto {
 export interface SessionListDto {
   readonly data: SessionDto[];
 }
+export interface LifecycleItemDto {
+  readonly itemId: string;
+  readonly version: number;
+  readonly state: string;
+  readonly isProtected: boolean;
+  readonly keepForever: boolean;
+  readonly expiresAt: string | null;
+  readonly decisionTimezone: string;
+  readonly expirationStatus: "EXPIRING_SOON" | "ELIGIBLE_FOR_CLEANUP" | null;
+}
+
+export interface LifecycleItemEnvelope {
+  readonly data: LifecycleItemDto;
+  readonly requestId: string;
+}
+
 export interface ExpirationDecisionRequest {
   readonly expectedVersion: number;
   readonly preset: "1_HOUR" | "3_HOURS" | "TONIGHT" | "TOMORROW" | "7_DAYS" | "30_DAYS" | "CUSTOM";

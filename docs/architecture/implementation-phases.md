@@ -4,9 +4,9 @@ The 20 December 2026 production architecture defines product behavior. The owner
 
 | Phase | Required local/self-hosted scope | Status |
 | --- | --- | --- |
-| 1 | Repository foundation, Compose PostgreSQL/API/web/worker, local configuration, health and secret handling; retire ElasticMQ from the required path | Scaffold migration in progress |
-| 2 | Prisma schema, tenant RLS, migrations; self-hosted Argon2id auth, verified email and reset through local adapters, signed access tokens, rotating refresh tokens, recent auth | Source integration in progress; verification blocked |
-| 3 | Lifecycle engine, database-backed due work and durable jobs, cleanup review generation; native scheduling remains independent | Planned |
+| 1 | Repository foundation, Compose PostgreSQL/API/web/worker, local configuration, health and secret handling; retire ElasticMQ from the required path | Foundation gate verified, 21 December 2026 |
+| 2 | Prisma schema, tenant RLS, migrations; self-hosted Argon2id auth, verified email and reset through local adapters, signed access tokens, rotating refresh tokens, recent auth | Foundation gate verified, 21 December 2026 |
+| 3 | Lifecycle engine, database-backed due work and durable jobs, cleanup review generation; native scheduling remains independent | Signed off. The 30-test PostgreSQL regression suite passed with zero skips. |
 | 4 | Ed25519 device registration, signed commands, replay protection, idempotency, cursor sync, offline inbox/outbox | Planned |
 | 5 | Windows detection, stable identity, protected paths, local persistence and scheduler | Planned |
 | 6 | Windows calendar, explicit cleanup review, Recycle Bin trash and restore, receipts | Planned |
@@ -19,6 +19,6 @@ The 20 December 2026 production architecture defines product behavior. The owner
 
 ## Next implementation step
 
-After owner approval, update canonical contracts before consumers. Rework Phase 1 Compose and environment configuration, then Phase 2 schema/auth. Keep protected routes fail closed until real self-hosted authentication is implemented. Preserve existing Terraform files as archived optional material; remove them from mandatory build and CI gates only as part of the approved migration. No cloud account, paid service, or `terraform apply` is needed.
+The owner approved the derived 24-hour expiration warning and closed Phase 3 sign-off. See the [Phase 3 lifecycle handoff](phase-3-domain-handoff.md) for the contract and verification evidence. Phase 4 remains the next planned implementation phase.
 
-Phase 3 remains blocked until the pre-implementation readiness checklist is verified. See foundation-evidence.md for actual check outcomes.
+Antigravity can use the Phase 3 handoff when the applicable UI phase begins. See [foundation evidence](foundation-evidence.md) for the earlier foundation verification.

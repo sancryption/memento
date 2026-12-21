@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { decisionLocalDate, evaluateLifecycleDecision, resolveExpiration, utcTimestamp } from '../dist/index.js';
+import { decisionLocalDate, deriveExpirationStatus, evaluateLifecycleDecision, resolveExpiration, utcTimestamp } from '../dist/index.js';
 
 const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const contract = readJson('../../../packages/contracts/lifecycle.json');
@@ -127,6 +127,24 @@ test('decision dates use the supplied IANA zone across DST, leap days and year r
 });
 
 const utc = (iso) => BigInt(Date.parse(iso)) * 1000n;
+
+test('expiration projection uses an inclusive 24-hour UTC window and the exact due boundary', () => {
+  const start = utc('2026-03-08T06:30:00Z');
+  const window = BigInt(contract.phase3.expirationProjection.warningWindowSeconds) * 1_000_000n;
+  const status = (expiresAt, overrides = {}) =>
+    deriveExpirationStatus({ state: 'ACTIVE', isProtected: false, expiresAt, ...overrides }, start);
+  assert.equal(status(start + window + 1n), null);
+  assert.equal(status(start + window), 'EXPIRING_SOON');
+  assert.equal(status(start + 1n), 'EXPIRING_SOON');
+  assert.equal(status(start), 'ELIGIBLE_FOR_CLEANUP');
+  assert.equal(status(start - 1n, { state: 'EXPIRED' }), 'ELIGIBLE_FOR_CLEANUP');
+  assert.equal(status(start - 1n, { state: 'AWAITING_USER_REVIEW' }), 'ELIGIBLE_FOR_CLEANUP');
+  assert.equal(status(start - 1n, { state: 'USER_CONFIRMED' }), null);
+  assert.equal(status(start + 1n, { state: 'AWAITING_DECISION' }), null);
+  assert.equal(status(start + 1n, { isProtected: true }), null);
+  assert.equal(status(start - 1n, { keepForever: true }), null);
+  assert.equal(status(null), null);
+});
 
 test('elapsed presets and local end-of-day presets have distinct DST behavior', () => {
   const start = utc('2026-03-08T04:00:00Z');

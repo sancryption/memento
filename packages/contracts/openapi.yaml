@@ -270,7 +270,13 @@ paths:
         - $ref: '#/components/parameters/ResourceId'
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          description: Tenant-scoped lifecycle metadata with the expiration projection
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/LifecycleItemEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
   /media/{id}/expiration:
