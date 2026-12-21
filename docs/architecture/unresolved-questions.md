@@ -74,4 +74,8 @@ The 60-page production PDF was recovered outside the checkout. Sections 10–12 
 | Decision needed | Work that depends on it |
 | --- | --- |
 | Define when a previously presented review freezes for later cleanup confirmation. | Executable confirmation and receipt flows remain outside Phase 3. Versioned, unconfirmed review membership can be invalidated on an item decision. |
-| Define account deletion/export orchestration and any future client-ciphertext event format. | Account deletion/export and Phase 4 transport. Phase 3 event records carry only structured, nonsensitive transition metadata. |
+| Define account deletion/export orchestration and any future client-ciphertext event format. | Account deletion/export and future encrypted payloads. |
+
+## Phase 4 owner decisions
+
+The owner approved `memento-device-signature-v1` and typed, nonsensitive lifecycle metadata without a client-ciphertext event format. Production executable command creation remains gated on a confirmed, versioned cleanup flow. See the [Phase 4 handoff](phase-4-device-sync-handoff.md) for protocol, offline behavior and rollout.
