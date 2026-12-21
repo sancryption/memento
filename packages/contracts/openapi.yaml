@@ -279,9 +279,15 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './lifecycle-dtos.json#/$defs/ExpirationDecisionRequest'
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          $ref: '#/components/responses/LifecycleDecision'
         '409':
           $ref: '#/components/responses/Conflict'
   /media/{id}/extend:
@@ -290,9 +296,15 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './lifecycle-dtos.json#/$defs/ExpirationDecisionRequest'
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          $ref: '#/components/responses/LifecycleDecision'
         '409':
           $ref: '#/components/responses/Conflict'
   /media/{id}/keep-forever:
@@ -301,9 +313,15 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './lifecycle-dtos.json#/$defs/KeepForeverRequest'
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          $ref: '#/components/responses/LifecycleDecision'
         '409':
           $ref: '#/components/responses/Conflict'
   /calendar:
@@ -656,6 +674,12 @@ components:
           type: string
           format: uuid
   responses:
+    LifecycleDecision:
+      description: Committed, versioned lifecycle metadata decision
+      content:
+        application/json:
+          schema:
+            $ref: './lifecycle-dtos.json#/$defs/LifecycleDecisionEnvelope'
     AuthSessionResponse:
       description: Signed access token and rotating refresh cookie.
       content:

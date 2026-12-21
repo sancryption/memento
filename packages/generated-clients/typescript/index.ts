@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 166cbc3ab99a7fc3
+// Contract hash: d99e8ba0f552f116
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -72,6 +72,33 @@ export interface EmailDto {
 
 export interface SessionListDto {
   readonly data: SessionDto[];
+}
+export interface ExpirationDecisionRequest {
+  readonly expectedVersion: number;
+  readonly preset: "1_HOUR" | "3_HOURS" | "TONIGHT" | "TOMORROW" | "7_DAYS" | "30_DAYS" | "CUSTOM";
+  readonly decisionTimezone: string;
+  readonly durationMinutes?: number;
+  readonly expiresAt?: string;
+  readonly localDateTime?: string;
+}
+
+export interface KeepForeverRequest {
+  readonly expectedVersion: number;
+}
+
+export interface LifecycleDecisionDto {
+  readonly itemId: string;
+  readonly version: number;
+  readonly state: string;
+  readonly keepForever: boolean;
+  readonly expiresAt: string | null;
+  readonly decisionTimezone: string | null;
+  readonly resolvedOffset: string | null;
+}
+
+export interface LifecycleDecisionEnvelope {
+  readonly data: LifecycleDecisionDto;
+  readonly requestId: string;
 }
 export class MementoAuthClient {
   constructor(private readonly baseUrl: string, private readonly fetcher: typeof fetch = fetch) {}

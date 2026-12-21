@@ -17,6 +17,7 @@ function readJson(relPath) {
 // 1. Validate canonical JSON contracts
 const enumsDoc = readJson('packages/contracts/schemas/enums.json');
 const lifecycleDoc = readJson('packages/contracts/lifecycle.json');
+const lifecycleDtos = readJson('packages/contracts/lifecycle-dtos.json').$defs;
 const syncEventDoc = readJson('packages/contracts/events/sync-event.json');
 const jobsDoc = readJson('packages/contracts/jobs.json');
 const vaultDoc = readJson('packages/contracts/vault.json');
@@ -38,6 +39,15 @@ if (lifecycleStates.size === 0) {
 }
 
 const phase3Decisions = new Set(Object.keys(lifecycleDoc.phase3?.decisions ?? {}));
+const wirePresets = lifecycleDtos.ExpirationDecisionRequest.properties.preset.enum;
+if (JSON.stringify(Object.keys(lifecycleDoc.phase3.presets)) !== JSON.stringify(wirePresets)) {
+  fail('Phase 3 wire presets differ from the lifecycle contract.');
+}
+const wireMinutes = lifecycleDtos.ExpirationDecisionRequest.properties.durationMinutes;
+if (wireMinutes.minimum !== lifecycleDoc.phase3.customDurationMinutes.min ||
+    wireMinutes.maximum !== lifecycleDoc.phase3.customDurationMinutes.max) {
+  fail('Phase 3 wire duration limits differ from the lifecycle contract.');
+}
 const usedPhase3Decisions = new Set();
 for (const transition of lifecycleDoc.transitions ?? []) {
   if (!lifecycleStates.has(transition.from)) {
@@ -89,6 +99,9 @@ if (!Array.isArray(safetyFixtures.cases) || safetyFixtures.cases.length === 0) {
 
 // 2. Validate OpenAPI 3.1 skeleton and internal $ref integrity
 const openapi = readFileSync(resolve(root, 'packages/contracts/openapi.yaml'), 'utf8');
+for (const [, name] of openapi.matchAll(/lifecycle-dtos\.json#\/\$defs\/([A-Za-z0-9_]+)/g)) {
+  if (!lifecycleDtos[name]) fail(`Unknown lifecycle DTO: ${name}`);
+}
 if (!openapi.includes('openapi: 3.1.0')) {
   fail('openapi.yaml must declare openapi: 3.1.0');
 }

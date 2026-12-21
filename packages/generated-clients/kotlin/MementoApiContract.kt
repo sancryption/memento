@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 166cbc3ab99a7fc3
+// Contract hash: d99e8ba0f552f116
 package com.memento.generated
 
 enum class Platform {
@@ -156,6 +156,33 @@ data class EmailDto(
 data class SessionListDto(
     val data: List<SessionDto>
 )
+data class ExpirationDecisionRequest(
+    val expectedVersion: Int,
+    val preset: String,
+    val decisionTimezone: String,
+    val durationMinutes: Int? = null,
+    val expiresAt: String? = null,
+    val localDateTime: String? = null
+)
+
+data class KeepForeverRequest(
+    val expectedVersion: Int
+)
+
+data class LifecycleDecisionDto(
+    val itemId: String,
+    val version: Int,
+    val state: String,
+    val keepForever: Boolean,
+    val expiresAt: String?,
+    val decisionTimezone: String?,
+    val resolvedOffset: String?
+)
+
+data class LifecycleDecisionEnvelope(
+    val data: LifecycleDecisionDto,
+    val requestId: String
+)
 interface MementoAuthTransport { suspend fun <T> post(path: String, body: Any?, accessToken: String?, idempotencyKey: String, responseType: Class<T>): T; suspend fun <T> get(path: String, accessToken: String, responseType: Class<T>): T }
 class MementoAuthClient(private val transport: MementoAuthTransport) {
     suspend fun registerAccount(body: Credentials, accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): AcceptedDto = transport.post("/auth/register", body, accessToken, idempotencyKey, AcceptedDto::class.java)
@@ -171,7 +198,7 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "166cbc3ab99a7fc3"
+    const val CONTRACT_HASH = "d99e8ba0f552f116"
     val OPERATIONS: List<String> = listOf(
         "getHealth",
         "getReadiness",

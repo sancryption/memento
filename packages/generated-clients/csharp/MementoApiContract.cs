@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 166cbc3ab99a7fc3
+// Contract hash: d99e8ba0f552f116
 namespace Memento.Generated;
 
 public enum Platform
@@ -169,6 +169,33 @@ public sealed record EmailDto(
 public sealed record SessionListDto(
     SessionDto[] data
 );
+public sealed record ExpirationDecisionRequest(
+    int expectedVersion,
+    string preset,
+    string decisionTimezone,
+    int? durationMinutes = null,
+    string? expiresAt = null,
+    string? localDateTime = null
+);
+
+public sealed record KeepForeverRequest(
+    int expectedVersion
+);
+
+public sealed record LifecycleDecisionDto(
+    string itemId,
+    int version,
+    string state,
+    bool keepForever,
+    string? expiresAt,
+    string? decisionTimezone,
+    string? resolvedOffset
+);
+
+public sealed record LifecycleDecisionEnvelope(
+    LifecycleDecisionDto data,
+    string requestId
+);
 public interface IMementoAuthTransport { System.Threading.Tasks.Task<T> Post<T>(string path, object? body, string? accessToken, string idempotencyKey); System.Threading.Tasks.Task<T> Get<T>(string path, string accessToken); }
 public sealed class MementoAuthClient(IMementoAuthTransport transport) {
     public System.Threading.Tasks.Task<AcceptedDto> registerAccount(Credentials body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<AcceptedDto>("/auth/register", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
@@ -185,7 +212,7 @@ public sealed class MementoAuthClient(IMementoAuthTransport transport) {
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "166cbc3ab99a7fc3";
+    public const string ContractHash = "d99e8ba0f552f116";
     public static readonly string[] Operations =
     [
         "getHealth",

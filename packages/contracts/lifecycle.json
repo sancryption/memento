@@ -1,6 +1,6 @@
 {
   "title": "Memento Lifecycle Transition Contract",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "derivedStates": ["EXPIRING_SOON"],
   "invariants": [
     "EXPIRATION_NEVER_DELETES_AUTOMATICALLY",
@@ -9,14 +9,32 @@
     "COMMAND_DELIVERY_IS_NOT_SUCCESS"
   ],
   "phase3": {
-    "absoluteSchedule": "REQUIRES_FUTURE_INSTANT_AND_RETAINS_IANA_DECISION_TIMEZONE",
+    "absoluteSchedule": "FUTURE_INSTANT_AT_MOST_365_ELAPSED_DAYS_AHEAD",
     "dueBoundary": "EXPIRES_AT_LESS_THAN_OR_EQUAL_TO_NOW",
+    "presets": {
+      "1_HOUR": 60,
+      "3_HOURS": 180,
+      "TONIGHT": "LOCAL_END_OF_TODAY",
+      "TOMORROW": "LOCAL_END_OF_TOMORROW",
+      "7_DAYS": 10080,
+      "30_DAYS": 43200,
+      "CUSTOM": "DURATION_OR_ABSOLUTE_OR_LOCAL"
+    },
+    "customDurationMinutes": { "min": 1, "max": 525600 },
+    "localEndOfDay": "23:59:59",
+    "dstGap": "REJECT",
+    "dstOverlap": "EARLIER_OCCURRENCE_RETURN_RESOLVED_OFFSET",
+    "reviewGrouping": "ACCOUNT_DEVICE_EXPIRATION_DATE_IN_DECISION_ZONE",
+    "decisionReceiptRetentionDays": 30,
     "decisions": {
       "SCHEDULE_ABSOLUTE": "FUTURE_INSTANT",
       "KEEP_FOREVER": "SUPERSEDE_EXPIRATION",
       "EVALUATE_DUE": "DUE_AND_UNPROTECTED",
       "OPEN_REVIEW": "DUE_UNPROTECTED_AND_NO_OPEN_MEMBERSHIP",
-      "EXTEND_ABSOLUTE": "FUTURE_INSTANT"
+      "EXTEND_ABSOLUTE": "FUTURE_INSTANT",
+      "RESCHEDULE": "BEFORE_ELIGIBILITY_OR_EXPLICITLY_REPLACE_KEEP_FOREVER",
+      "RESUME_SCHEDULE": "EXPLICIT_NEW_FUTURE_EXPIRATION",
+      "KEEP_EXPIRED": "CLEAR_EXPIRATION_AND_RETURN_TO_PROTECTED_ACTIVE"
     }
   },
   "transitions": [
@@ -26,9 +44,12 @@
     { "from": "AWAITING_DECISION", "to": "ACTIVE", "actor": "user_or_rule", "phase3Decision": "SCHEDULE_ABSOLUTE" },
     { "from": "AWAITING_DECISION", "to": "KEPT_FOREVER", "actor": "user", "phase3Decision": "KEEP_FOREVER" },
     { "from": "ACTIVE", "to": "EXPIRED", "actor": "scheduler", "phase3Decision": "EVALUATE_DUE" },
+    { "from": "ACTIVE", "to": "ACTIVE", "actor": "user", "phase3Decision": "RESCHEDULE" },
     { "from": "ACTIVE", "to": "KEPT_FOREVER", "actor": "user", "phase3Decision": "KEEP_FOREVER" },
     { "from": "ACTIVE", "to": "MISSING", "actor": "client_reconciler" },
     { "from": "EXPIRED", "to": "AWAITING_USER_REVIEW", "actor": "review_service", "phase3Decision": "OPEN_REVIEW" },
+    { "from": "EXPIRED", "to": "ACTIVE", "actor": "user", "phase3Decision": "KEEP_EXPIRED" },
+    { "from": "KEPT_FOREVER", "to": "ACTIVE", "actor": "user", "phase3Decision": "RESUME_SCHEDULE" },
     { "from": "AWAITING_USER_REVIEW", "to": "USER_CONFIRMED", "actor": "user" },
     { "from": "AWAITING_USER_REVIEW", "to": "ACTIVE", "actor": "user_extend", "phase3Decision": "EXTEND_ABSOLUTE" },
     { "from": "AWAITING_USER_REVIEW", "to": "KEPT_FOREVER", "actor": "user", "phase3Decision": "KEEP_FOREVER" },

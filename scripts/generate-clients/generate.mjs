@@ -13,6 +13,39 @@ const notificationsRaw = readFileSync(resolve(root, 'packages/contracts/notifica
 const enumsDoc = JSON.parse(enumsRaw);
 const authRaw = readFileSync(resolve(root, 'packages/contracts/auth-dtos.json'), 'utf8');
 const lifecycleRaw = readFileSync(resolve(root, 'packages/contracts/lifecycle.json'), 'utf8');
+const lifecycleDtosRaw = readFileSync(resolve(root, 'packages/contracts/lifecycle-dtos.json'), 'utf8');
+const lifecycleDefinitions = JSON.parse(lifecycleDtosRaw).$defs;
+const primitiveTypes = {
+  ts: { integer: 'number', boolean: 'boolean', string: 'string' },
+  cs: { integer: 'int', boolean: 'bool', string: 'string' },
+  kt: { integer: 'Int', boolean: 'Boolean', string: 'String' },
+};
+
+function lifecycleType(property, language) {
+  const type = Array.isArray(property.type) ? property.type[0] : property.type;
+  if (property.$ref) return property.$ref.split('/').at(-1);
+  if (language === 'ts' && property.enum) return property.enum.map((v) => JSON.stringify(v)).join(' | ');
+  return primitiveTypes[language][type];
+}
+
+function lifecycleDtos(language) {
+  return Object.entries(lifecycleDefinitions).map(([name, definition]) => {
+    const fields = Object.entries(definition.properties).map(([key, property]) => {
+      const optional = !definition.required.includes(key);
+      const nullable = property.type?.includes('null') === true;
+      const type = lifecycleType(property, language);
+      if (language === 'ts') return `  readonly ${key}${optional ? '?' : ''}: ${type}${nullable ? ' | null' : ''};`;
+      const nativeType = type + (optional || nullable ? '?' : '');
+      return language === 'cs'
+        ? `    ${nativeType} ${key}${optional ? ' = null' : ''}`
+        : `    val ${key}: ${nativeType}${optional ? ' = null' : ''}`;
+    });
+    if (language === 'ts') return `export interface ${name} {\n${fields.join('\n')}\n}`;
+    return language === 'cs'
+      ? `public sealed record ${name}(\n${fields.join(',\n')}\n);`
+      : `data class ${name}(\n${fields.join(',\n')}\n)`;
+  }).join('\n\n');
+}
 const authSchemas = JSON.parse(authRaw).schemas;
 const authOperations = JSON.parse(authRaw).operations;
 const sessionEndpoints = JSON.parse(authRaw).sessionEndpoints;
@@ -51,6 +84,7 @@ const contractHash = createHash('sha256')
   .update(notificationsRaw)
   .update(authRaw)
   .update(lifecycleRaw)
+  .update(lifecycleDtosRaw)
   .digest('hex')
   .slice(0, 16);
 
@@ -83,6 +117,7 @@ const tsContent = `// AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY 
 
 ${tsEnums}
 ${tsDtos}
+${lifecycleDtos('ts')}
 ${tsClient}
 
 export const MEMENTO_API_OPERATIONS = [
@@ -110,6 +145,7 @@ package com.memento.generated
 
 ${ktEnums}
 ${ktDtos}
+${lifecycleDtos('kt')}
 ${ktClient}
 
 object MementoApiContract {
@@ -134,6 +170,7 @@ namespace Memento.Generated;
 
 ${csEnums}
 ${csDtos}
+${lifecycleDtos('cs')}
 ${csClient}
 
 public static class MementoApiContract
