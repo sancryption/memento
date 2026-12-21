@@ -1,32 +1,49 @@
-# Phase 3 lifecycle domain handoff
+# Phase 3 lifecycle implementation and UI handoff
 
-Phase 3 is in progress. The backend has a pure lifecycle evaluator and decision-timezone projection. The API and worker do not invoke the evaluator yet. The product's subsequent phases and UI work are still gated.
+Phase 3 uses the existing Fastify API, PostgreSQL database and Compose worker. See the [owner-approved decisions](unresolved-questions.md#phase-3--owner-approved-lifecycle-decisions) and the [phase order](implementation-phases.md). The backend produces review metadata and leaves local file operations to later, separately authorized phases.
 
-## Implementation sequence
+## API and client contracts
 
-1. Reconcile the production PDF's lifecycle and calendar sections with the canonical graph. Record missing decisions in [unresolved questions](unresolved-questions.md#phase-3--lifecycle-decisions-pending).
-2. Tag the source-defined Phase 3 decisions in the [lifecycle contract](../../packages/contracts/lifecycle.json) and regenerate TS, C#, and Kotlin contract bindings. No HTTP shapes have been added.
-3. Review the foundation's persistence and service roles before designing any additive migration. The current worker role can access durable jobs but lacks lifecycle-table authority. Existing schedule rows, batch uniqueness, event ciphertext, and nullable sequence do not establish a lifecycle transaction or receipt policy. The pure evaluator needs no database changes.
-4. Implement and verify the independent transition, absolute-time, and timezone-projection rules. Finish transactional persistence, due discovery, review batches, and thin API/worker integration in Phase 3 order after the corresponding decisions are recorded. The [phase tracker](implementation-phases.md) defines dependencies on later phases.
+The OpenAPI wire definitions use [lifecycle DTOs](../../packages/contracts/lifecycle-dtos.json) and the [canonical transition graph](../../packages/contracts/lifecycle.json). Generated TS, C#, and Kotlin contract hash is `13ef1fd496ef2719`.
 
-## Verified domain behavior
+| Route | Behavior |
+| --- | --- |
+| `PATCH /v1/media/{id}/expiration` | Assign a schedule, replace an active schedule before eligibility, or explicitly reverse Keep Forever. |
+| `POST /v1/media/{id}/extend` | Assign a new future expiration to an item awaiting review and supersede old membership. |
+| `POST /v1/media/{id}/keep-forever` | Clear the current schedule and protect the item. From `EXPIRED` the result is protected `ACTIVE`. |
+| `GET /v1/cleanup-batches` | List nonempty, open device-scoped reviews, including overdue work. |
+| `GET /v1/cleanup-batches/{id}` | Read versioned membership and byte totals. Both reads page in groups of up to 100 using the opaque `nextCursor`, with null marking the final page. |
 
-- The evaluator accepts a normalized UTC instant with an IANA zone and an explicit clock. Its internal unit is microseconds so eligibility can compare against PostgreSQL timestamps at full precision. This is an in-process representation.
-- An unprotected active item with a committed expiration is eligible when the clock reaches or passes its due instant. Protection, a missing schedule, an obsolete item version, or an incompatible state prevents that transition.
-- The approved Keep Forever edges return a schedule-clear intent. An extension from an already due review returns a new schedule intent. An earlier due job must pass its original expected version when it is evaluated against the current item.
-- Review transition evaluation requires a due and unprotected item in `EXPIRED` with no open review membership. The resulting state is `AWAITING_USER_REVIEW`. The caller still needs to create the membership atomically and apply the unresolved availability and grouping policies.
-- The original decision zone controls virtual date projection. Projecting an already resolved instant across DST differs from interpreting ambiguous wall-clock input. Tests cover the two existing instants in an autumn overlap. They do not choose either occurrence for future user input.
+All routes require bearer authentication. Mutations require an `Idempotency-Key` and the item's `expectedVersion`. Browser calls use the configured origin. Mutations return the committed item version, state, expiration in UTC plus its decision zone and resolved offset, and the Keep Forever indicator. Example schedule body
 
-## Integration requirements
+```json
+{"expectedVersion":3,"preset":"CUSTOM","decisionTimezone":"America/New_York","localDateTime":"2027-11-07T01:30:00"}
+```
 
-Codex must derive the actor and tenant from authenticated context, or derive the worker tenant from its trusted stored job. Apply expected version, protection and review checks under transaction and use an immutable schedule generation to recognize obsolete work. Persist the item, schedule, applicable review membership changes, ordered event, audit entry, and idempotency receipt atomically. Test retries, rollback and cross-tenant denial as the actual restricted runtime roles before registering handlers or routes.
+Pass one of `durationMinutes`, `expiresAt` or `localDateTime` with `CUSTOM`. Overlaps use the earlier occurrence, so the example resolves to 05:30 UTC with offset `-04:00` when it is within the allowed future horizon. Gaps return `NONEXISTENT_LOCAL_TIME`. A stale version returns `STALE_VERSION`; refresh review details before asking the user to choose again. An active item that already reached eligibility returns `ALREADY_ELIGIBLE`. Use the original idempotency key for a retry after a lost response. The same key with changed input returns `IDEMPOTENCY_CONFLICT` during the 30-day receipt window.
 
-Antigravity can use the contract graph and decision-date fixtures for design review. Wait for the typed API handoff before building screens. A review will need exact scheduled time, device/location, count, known and unknown sizes, recoverability and platform approval. Delayed, offline, stale and unavailable data must remain distinguishable. A review item or selection has no authority to perform cleanup. Product DTOs, grouping rules, loading and error examples, and concurrency guarantees remain pending.
+The review date comes from the scheduled instant in its stored decision zone. Each batch belongs to a single device. A review item includes exact expiration, expected version, availability, and nullable byte size. Display `knownTotalBytes` as the sum of known sizes and show `unknownSizeCount` separately. `DEVICE_OFFLINE` and `WAITING_FOR_DEVICE` are pending. `MISSING`, `PERMISSION_REQUIRED`, `PROTECTED`, and `DEVICE_REVOKED` explain unavailable items. Show loading until a read resolves, empty for a successful list with no items, and a retryable failure or stale indication when a read fails. Review metadata confers no cleanup authority. Recoverability, platform approval and operation outcomes depend on later native integration.
+
+## PostgreSQL deployment and recovery
+
+The migrations `202612210001_lifecycle_decisions` and `202612210002_lifecycle_role_guards` expand the schedule, review and event schema, add the tenant-scoped receipt ledger, and create restricted lifecycle and discovery roles. They retain legacy batches with no device as historical records. They normalize existing `KEPT_FOREVER` items by clearing stale expiration projections and superseding the schedules. Preflight duplicate current schedules and duplicate nonnull event sequences before an upgrade. Either duplicate makes the new uniqueness constraint fail atomically and requires a reviewed data repair. The migration preserves existing foreign keys and rejects cross-tenant review references.
+
+Back up the database before rollout, run `docker compose -f infra/docker/docker-compose.yml --profile setup run --rm migrate`, and wait for success before deploying the new API and worker. Configure the local lifecycle role password consistently between the migrate and API services using `LIFECYCLE_DB_PASSWORD`. The worker reconciles due rows from the database, rechecks item version and schedule under transaction, and atomically records eligibility, review membership and the durable job outcome. A failed transaction rolls back its events and review changes. If rollout fails, stop the new services and use a forward repair or restore the verified pre-upgrade backup before running a deployment that requires the old schema.
+
+Structured audit records omit locator and display-name data. Lifecycle events are retained with audit history. The worker purges expired decision receipts after the deduplication window. The warning window, confirmation freeze rules, and account export/deletion integration are listed in [unresolved questions](unresolved-questions.md#phase-3--remaining-specification-gaps).
 
 ## Verification
 
-- `pnpm contracts:validate`, `pnpm clients:generate`, `pnpm clients:check-drift`, and `pnpm security:check` passed. Contract hash `166cbc3ab99a7fc3` matches TS, C#, and Kotlin output. `pnpm db:validate` passed with a validation-only connection URL.
-- `pnpm test` passed all 11 workspace tasks. Eight PostgreSQL-dependent tests skipped on the host. They passed in the foundation regression suite against a fresh PostgreSQL 17 database in local Compose. Running the 17 foundation tests plus `services/scheduler/tests/lifecycle.test.mjs` in Node 22 produced 23 passes, zero failures and zero skips. The database-backed tests exercise the existing foundation because the new evaluator has no persistence adapter.
-- `node --test services/scheduler/tests/lifecycle.test.mjs` passed all six tests in Node 22 and in the Windows host process with `TZ=Pacific/Honolulu`. `pnpm --filter @memento/scheduler lint` and `pnpm --filter @memento/scheduler typecheck` passed in a clean Node 22 container using the workspace lockfile.
-- `docker compose -f infra/docker/docker-compose.yml config --quiet` and `docker compose --progress plain -f infra/docker/docker-compose.yml build worker web` passed.
-- The Windows `pnpm build` and latest workspace lint/typecheck reruns hit dependency resolution errors in Next.js and ESLint.
+| Check | Result |
+| --- | --- |
+| `pnpm contracts:validate`, `pnpm clients:generate`, `pnpm clients:check-drift`, `pnpm security:check` | Passed with 47 operation IDs, 26 lifecycle transitions and matching generated bindings. |
+| `pnpm db:validate` and `prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code` | Passed. No SQL/Prisma drift on the migrated database or its logical restore. |
+| `pnpm --filter "./services/*" lint` and `pnpm --filter "./services/*" typecheck` | Passed for auth, API and scheduler under Linux Node 22. |
+| `node --test --test-concurrency=1` on the database foundation, auth, scheduler and API integration suites in Compose | 29 passed with zero failures or skips, including 17 foundation tests and 12 Phase 3 tests. |
+| Focused scheduler and API rerun with `TZ=Pacific/Honolulu` | 12 passed with zero failures or skips, including simulated delivery after a committed review. |
+| Windows `pnpm test` | All 12 workspace tasks passed. Nine PostgreSQL-dependent scenarios skipped on the host and passed in the Linux database-backed tests. |
+| One-shot Compose migration on an empty database and from the original foundation migration | Passed. A synthetic legacy Keep Forever record retained its version and protection with the obsolete expiration cleared. |
+| `pg_dump -Fc`, `pg_restore --exit-on-error` | Passed with the synthetic upgraded database. |
+| `docker compose -f infra/docker/docker-compose.yml config --quiet`, Compose builds for `migrate api worker`, and readiness on temporary Compose instances | Passed. API and worker readiness returned HTTP 200 on the disposable upgraded database. The unauthenticated review list returned HTTP 401. |
+
+Verification used disposable databases on local PostgreSQL 17. The existing application database was outside the migration rehearsal.

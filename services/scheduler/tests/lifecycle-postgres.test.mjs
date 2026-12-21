@@ -128,6 +128,18 @@ test('real lifecycle roles isolate tenants, commit one decision and recover devi
     assert.deepEqual(claims.sort(), [false, true]);
     assert.equal((await state()).state, 'AWAITING_USER_REVIEW');
     assert.deepEqual(await eventKinds(), ['SCHEDULE_ABSOLUTE', 'RESCHEDULE', 'EVALUATE_DUE', 'OPEN_REVIEW']);
+    // Simulate delivery again after the transition and job outcome committed.
+    await admin.query(`UPDATE "DurableJob" SET status='READY',"dueAt"=now()
+      WHERE "userId"=$1 AND "idempotencyKey"=$2`, [account, `${itemId}:3`]);
+    assert.equal(await runWorker(), true);
+    assert.deepEqual(await eventKinds(), ['SCHEDULE_ABSOLUTE', 'RESCHEDULE', 'EVALUATE_DUE', 'OPEN_REVIEW']);
+    const ordered = await admin.query(`
+      SELECT sequence::int, "itemVersion", "createdAt">="occurredAt" AS recorded
+      FROM "LifecycleEvent" WHERE "userId"=$1 ORDER BY sequence
+    `, [account]);
+    assert.deepEqual(ordered.rows, [2, 3, 4, 5].map((itemVersion, index) => ({
+      itemVersion, sequence: index + 1, recorded: true,
+    })));
     assert.deepEqual((await admin.query(`
       SELECT b."deviceId",b."totalCount",b."unknownSizeCount",b."totalBytes",i."expectedVersion",i.selected,i.decision
       FROM "CleanupBatch" b JOIN "CleanupItem" i ON i."userId"=b."userId" AND i."batchId"=b.id
