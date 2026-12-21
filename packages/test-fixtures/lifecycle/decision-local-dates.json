@@ -1,0 +1,12 @@
+[
+  { "id": "before-spring-gap", "utc": "2026-03-08T06:59:59.999Z", "zone": "America/New_York", "localDate": "2026-03-08" },
+  { "id": "after-spring-gap", "utc": "2026-03-08T07:00:00.000Z", "zone": "America/New_York", "localDate": "2026-03-08" },
+  { "id": "first-autumn-occurrence", "utc": "2026-11-01T05:30:00.000Z", "zone": "America/New_York", "localDate": "2026-11-01" },
+  { "id": "second-autumn-occurrence", "utc": "2026-11-01T06:30:00.000Z", "zone": "America/New_York", "localDate": "2026-11-01" },
+  { "id": "summer-after-local-midnight", "utc": "2026-07-02T04:30:00.000Z", "zone": "America/New_York", "localDate": "2026-07-02" },
+  { "id": "winter-before-local-midnight", "utc": "2026-01-02T04:30:00.000Z", "zone": "America/New_York", "localDate": "2026-01-01" },
+  { "id": "leap-day", "utc": "2028-03-01T01:00:00.000Z", "zone": "America/New_York", "localDate": "2028-02-29" },
+  { "id": "fractional-offset-before-midnight", "utc": "2026-12-31T18:14:59.999Z", "zone": "Asia/Kathmandu", "localDate": "2026-12-31" },
+  { "id": "fractional-offset-year-rollover", "utc": "2026-12-31T18:15:00.000Z", "zone": "Asia/Kathmandu", "localDate": "2027-01-01" },
+  { "id": "same-instant-account-zone-changed", "utc": "2026-12-31T18:15:00.000Z", "zone": "UTC", "localDate": "2026-12-31" }
+]
