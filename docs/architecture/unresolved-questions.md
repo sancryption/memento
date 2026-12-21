@@ -59,7 +59,7 @@ Status: Approved for Phase 2 schema planning, subject to the remaining owner-spe
 
 ## Phase 3 — lifecycle decisions pending
 
-The 60-page production PDF was recovered outside the checkout. Sections 10–12 (pages 27–35) authorize accepting a future absolute expiration, persisting its IANA decision timezone and UTC instant (also sections 8 and 13), and evaluating an unprotected active item at `expiresAt <= now`. Review creation requires a unique open membership and remains separate from confirmation. The overdue query and visibility of delayed devices are acceptance requirements in EXP-004 and EXP-011 (page 50). Those requirements do not specify the policies below. See the [Phase 3 plan](phase-3-implementation-plan.md).
+The 60-page production PDF was recovered outside the checkout. Sections 10–12 (pages 27–35) authorize accepting a future absolute expiration, persisting its IANA decision timezone and UTC instant (also sections 8 and 13), and evaluating an unprotected active item at `expiresAt <= now`. Review creation requires a unique open membership and remains separate from confirmation. The overdue query and visibility of delayed devices are acceptance requirements in EXP-004 and EXP-011 (page 50). Those requirements do not specify the policies below. See the [Phase 3 domain handoff](phase-3-domain-handoff.md).
 
 | Decision needed | Work that depends on it |
 | --- | --- |
