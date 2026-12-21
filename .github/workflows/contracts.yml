@@ -9,6 +9,7 @@ on:
       - 'packages/test-fixtures/**'
       - 'scripts/**'
       - '.env.example'
+      - '.gitleaksignore'
       - 'infra/docker/**'
       - '.github/workflows/contracts.yml'
   push:
@@ -26,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
@@ -43,3 +46,8 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.24.3
+      # The action reads only the first page of PR commits. Include every ref
+      # so later commits in long PRs cannot fall outside the scan range.
+      - name: Scan complete Git history for secrets
+        run: gitleaks git --redact --log-opts="--all" .
