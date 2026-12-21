@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 1a6acaf05eaafa74
+// Contract hash: 9d7505e5b6487cd1
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -156,6 +156,20 @@ export interface LifecycleReviewListDto {
 export interface LifecycleReviewListEnvelope {
   readonly data: LifecycleReviewListDto;
   readonly requestId: string;
+}
+
+export interface DeviceSummaryDto {
+  readonly deviceId: string;
+  readonly name: string;
+  readonly platform: "WINDOWS" | "ANDROID" | "WEB";
+  readonly platformVersion: string;
+  readonly appVersion: string;
+  readonly capabilities: string[];
+  readonly status: "PENDING" | "ACTIVE" | "REVOKED" | "LOST" | "DELETED";
+  readonly availability: "ONLINE" | "OFFLINE" | "STALE" | "REVOKED";
+  readonly lastSeenAt: string | null;
+  readonly lastSyncSequence: string;
+  readonly revokedAt: string | null;
 }
 
 export interface SignedDeviceCommandDto {

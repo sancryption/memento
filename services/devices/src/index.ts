@@ -3,6 +3,10 @@
  * Device registration, capabilities, Ed25519 public keys, request-signature verification, command creation, expiry, revocation, and acknowledgement validation.
  * Status: Phase 1 fail-closed boundary. Full implementation: Phase 4 (BE-003 / BE-008).
  */
+export * from './protocol.js';
+export * from './store.js';
+export * from './commands.js';
+
 export interface DeviceCommandServiceBoundary {
   createCommand(input: unknown): Promise<never>;
   acknowledge(input: unknown): Promise<never>;

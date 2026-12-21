@@ -1,5 +1,22 @@
 {
   "$defs": {
+    "DeviceSummaryDto": {
+      "type":"object",
+      "required":["deviceId","name","platform","platformVersion","appVersion","capabilities","status","availability","lastSeenAt","lastSyncSequence","revokedAt"],
+      "properties":{
+        "deviceId":{"type":"string","format":"uuid"},
+        "name":{"type":"string"},
+        "platform":{"type":"string","enum":["WINDOWS","ANDROID","WEB"]},
+        "platformVersion":{"type":"string"},
+        "appVersion":{"type":"string"},
+        "capabilities":{"type":"array","items":{"type":"string"}},
+        "status":{"type":"string","enum":["PENDING","ACTIVE","REVOKED","LOST","DELETED"]},
+        "availability":{"type":"string","enum":["ONLINE","OFFLINE","STALE","REVOKED"]},
+        "lastSeenAt":{"type":["string","null"],"format":"date-time"},
+        "lastSyncSequence":{"type":"string"},
+        "revokedAt":{"type":["string","null"],"format":"date-time"}
+      }
+    },
     "SignedDeviceCommandDto": {
       "type":"object",
       "required":["commandId","deviceId","confirmationId","itemId","expectedVersion","type","expiresAt","keyId","signature","status"],

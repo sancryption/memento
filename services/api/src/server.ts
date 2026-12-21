@@ -3,6 +3,10 @@ import { buildApp } from './app.js';
 import { createLocalAuth } from './auth-runtime.js';
 import { Pool } from 'pg';
 import { LifecycleStore } from '@memento/scheduler';
+import { CommandStore, DeviceStore } from '@memento/devices';
+import { SyncCursor, SyncStore } from '@memento/sync';
+import { createPrivateKey, createPublicKey, hkdfSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 async function main(): Promise<void> {
   const env = loadApiEnv();
@@ -22,10 +26,21 @@ async function main(): Promise<void> {
   `)).rows[0];
   if (!lifecycleRole || lifecycleRole.unsafe || !lifecycleRole.authorized) throw new Error('UNSAFE_LIFECYCLE_DATABASE_ROLE');
   const lifecycle = new LifecycleStore(lifecyclePool);
-  const app = buildApp({ env, auth, lifecycle, checkReadiness: async () => {
+  const devices = new DeviceStore(lifecyclePool);
+  const authKeyFile = process.env.AUTH_SIGNING_KEY_FILE;
+  if (!authKeyFile) throw new Error('AUTH_SIGNING_KEY_FILE_REQUIRED');
+  const signingKey = createPrivateKey(readFileSync(authKeyFile));
+  const seed = signingKey.export({ format: 'der', type: 'pkcs8' });
+  const cursorKey = Buffer.from(hkdfSync('sha256', seed, Buffer.alloc(0), 'memento-sync-cursor-v1', 32));
+  const sync = new SyncStore(lifecycle, new SyncCursor(cursorKey));
+  const commandKeyId = process.env.AUTH_KEY_ID;
+  const commands = env.FEATURE_REMOTE_CLEANUP_COMMANDS_ENABLED && commandKeyId
+    ? { commands: new CommandStore(commandKeyId, createPublicKey(signingKey)) } : {};
+  const app = buildApp({ env, auth, lifecycle, devices, sync, ...commands, checkReadiness: async () => {
     try {
       await auth.pool.query('SELECT id FROM "AuthSession" LIMIT 1');
       await lifecyclePool.query('SELECT "expiresAt" FROM "LifecycleDecisionReceipt" LIMIT 1');
+      await lifecyclePool.query('SELECT "expiresAt" FROM "DeviceRegistrationChallenge" LIMIT 1');
       const worker = await fetch('http://worker:3002/ready', { signal: AbortSignal.timeout(2000) });
       return { status: worker.ok ? 'ready' : 'not_ready', dependencies: { database: 'configured', auth: 'ready', jobs: worker.ok ? 'ready' : 'unreachable' } };
     } catch { return { status: 'not_ready', dependencies: { database: 'unreachable', auth: 'ready', jobs: 'unreachable' } }; }

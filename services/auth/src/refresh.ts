@@ -3,7 +3,7 @@ import { opaqueToken, tokenHash } from './tokens.js';
 import type { QueryResultRow } from 'pg';
 export interface SqlResult<T> { rows: T[]; rowCount: number | null }
 export interface SqlConnection { query<T extends QueryResultRow = Record<string, unknown>>(sql: string, values?: unknown[]): Promise<SqlResult<T>> }
-interface Session extends QueryResultRow { id: string; userId: string; tokenFamilyId: string; rotatedAt: Date | null; revokedAt: Date | null; expiresAt: Date; recentAuthAt: Date | null }
+interface Session extends QueryResultRow { id: string; userId: string; tokenFamilyId: string; rotatedAt: Date | null; revokedAt: Date | null; expiresAt: Date; recentAuthAt: Date | null; deviceId: string | null }
 // Caller owns a dedicated connection. Revocation is committed before rejection.
 export async function rotateRefresh(connection: SqlConnection, presented: string): Promise<{ token: string; sessionId: string; userId: string }> {
  if (!/^[A-Za-z0-9_-]{43}$/.test(presented)) throw new Error('INVALID_REFRESH_TOKEN');
@@ -28,7 +28,7 @@ export async function rotateRefresh(connection: SqlConnection, presented: string
   if (!valid.rows.length) throw new Error('INVALID_REFRESH_TOKEN');
   const token = opaqueToken(); const id = randomUUID();
   await connection.query('UPDATE "AuthSession" SET "rotatedAt" = now() WHERE id = $1', [current.id]);
-  await connection.query('INSERT INTO "AuthSession" (id,"userId","refreshTokenHash","tokenFamilyId","expiresAt","recentAuthAt") VALUES ($1,$2,$3,$4,$5,$6)', [id,current.userId,tokenHash(token),current.tokenFamilyId,current.expiresAt,current.recentAuthAt]);
+  await connection.query('INSERT INTO "AuthSession" (id,"userId","refreshTokenHash","tokenFamilyId","expiresAt","recentAuthAt","deviceId") VALUES ($1,$2,$3,$4,$5,$6,$7)', [id,current.userId,tokenHash(token),current.tokenFamilyId,current.expiresAt,current.recentAuthAt,current.deviceId ?? null]);
   await connection.query('COMMIT'); committed = true;
   return {token,sessionId:id,userId:current.userId};
  } catch (error) { if (!committed) await connection.query('ROLLBACK'); throw error; }

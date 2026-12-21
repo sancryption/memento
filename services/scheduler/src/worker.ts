@@ -20,7 +20,7 @@ const handlers=new Map([[dueJobKind,processDueJob]]);
 try {
  while(!stopping) {
   const db=await pool.connect();
-  try {await discoverDue(db);await runOneJob(db,handlers);healthy=true;}
+  try {await discoverDue(db);await runOneJob(db,handlers);await db.query('SELECT memento_maintain_devices()');healthy=true;}
   catch {healthy=false;process.stderr.write('Worker database iteration unavailable\n');}
   finally {db.release();}
   try {await pause(5000,undefined,{signal:abort.signal});}catch { /* shutdown */ }

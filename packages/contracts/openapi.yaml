@@ -158,7 +158,18 @@ paths:
       operationId: listDevices
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          description: Account device summaries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, requestId]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: './sync-dtos.json#/$defs/DeviceSummaryDto'
+                  requestId: { type: string, format: uuid }
         '401':
           $ref: '#/components/responses/Unauthorized'
     post:
@@ -174,6 +185,15 @@ paths:
       responses:
         '200':
           description: Single-use proof-of-possession challenge.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, requestId]
+                properties:
+                  data:
+                    $ref: './sync-dtos.json#/$defs/DeviceChallengeDto'
+                  requestId: { type: string, format: uuid }
         '201':
           $ref: '#/components/responses/OkEnvelope'
         '409':
@@ -242,7 +262,22 @@ paths:
         - $ref: '#/components/parameters/DeviceSignature'
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          description: Pending signed commands for the requested device.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, requestId]
+                properties:
+                  data:
+                    type: object
+                    required: [commands]
+                    properties:
+                      commands:
+                        type: array
+                        items:
+                          $ref: './sync-dtos.json#/$defs/SignedDeviceCommandDto'
+                  requestId: { type: string, format: uuid }
     post:
       operationId: createDeviceCommand
       description: Requires the separately authorized cleanup confirmation workflow. Phase 4 returns COMMAND_CONFIRMATION_UNAVAILABLE.
@@ -536,7 +571,22 @@ paths:
               $ref: './sync-dtos.json#/$defs/DeviceSyncPushRequest'
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          description: The durable acceptance or rejection of each submitted event.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, requestId]
+                properties:
+                  data:
+                    type: object
+                    required: [results]
+                    properties:
+                      results:
+                        type: array
+                        items:
+                          $ref: './sync-dtos.json#/$defs/DeviceSyncPushResult'
+                  requestId: { type: string, format: uuid }
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -557,6 +607,12 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
       responses:
+        '400':
+          description: Invalid or expired checkpoint. Restart at the stream origin when recovery is RESTART_FROM_ORIGIN.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '200':
           description: Account lifecycle events ordered by increasing server sequence.
           content:
@@ -879,6 +935,9 @@ components:
               type: string
             message:
               type: string
+            recovery:
+              type: string
+              const: RESTART_FROM_ORIGIN
         requestId:
           type: string
           format: uuid

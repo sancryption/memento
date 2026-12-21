@@ -173,7 +173,7 @@ export class LifecycleStore {
             WHEN m.protected OR m."keepForever" OR EXISTS(
               SELECT FROM "ProtectedItem" p WHERE p."userId"=m."userId" AND p."mediaItemId"=m.id
             ) THEN 'PROTECTED'
-            WHEN d.status='REVOKED' THEN 'DEVICE_REVOKED'
+            WHEN d.status IN ('REVOKED','LOST','DELETED') THEN 'DEVICE_REVOKED'
             WHEN d.status IS DISTINCT FROM 'ACTIVE' THEN 'WAITING_FOR_DEVICE'
             WHEN location.states IS NULL THEN 'MISSING'
             WHEN 'AVAILABLE'=ANY(location.states) THEN 'PENDING'
@@ -205,11 +205,12 @@ export class LifecycleStore {
   async decide(userId: string, request: DecisionRequest) {
     return this.transaction(false, async (db) => {
       await tenantContext(db, userId);
-      return this.change(db, userId, request);
+      return this.decideInTransaction(db, userId, request);
     });
   }
 
-  private async change(db: JobConnection, userId: string, request: DecisionRequest) {
+  /** Caller owns the transaction and has set tenantContext before authorizing the item. */
+  async decideInTransaction(db: JobConnection, userId: string, request: DecisionRequest) {
     const { itemId, expectedVersion, idempotencyKey, requestId, action, choice } = request;
     const fingerprint = createHash('sha256').update(JSON.stringify([
       action, itemId, expectedVersion, choice?.preset, choice?.decisionTimezone,

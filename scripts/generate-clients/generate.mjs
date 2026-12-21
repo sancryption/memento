@@ -40,7 +40,11 @@ function lifecycleType(property, language) {
 
 function lifecycleDtos(language) {
   return Object.entries(lifecycleDefinitions).map(([name, definition]) => {
-    const fields = Object.entries(definition.properties).map(([key, property]) => {
+    const properties = Object.entries(definition.properties);
+    if (language === 'cs') {
+      properties.sort(([left], [right]) => Number(definition.required.includes(right)) - Number(definition.required.includes(left)));
+    }
+    const fields = properties.map(([key, property]) => {
       const optional = !definition.required.includes(key);
       const nullable = property.type?.includes('null') === true;
       const type = lifecycleType(property, language);

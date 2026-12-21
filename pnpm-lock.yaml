@@ -110,9 +110,15 @@ importers:
       '@memento/auth':
         specifier: workspace:*
         version: link:../auth
+      '@memento/devices':
+        specifier: workspace:*
+        version: link:../devices
       '@memento/scheduler':
         specifier: workspace:*
         version: link:../scheduler
+      '@memento/sync':
+        specifier: workspace:*
+        version: link:../sync
       fastify:
         specifier: 5.3.2
         version: 5.3.2
@@ -162,7 +168,17 @@ importers:
         version: 5.8.3
 
   services/devices:
+    dependencies:
+      pg:
+        specifier: 8.16.0
+        version: 8.16.0
     devDependencies:
+      '@types/node':
+        specifier: 22.15.2
+        version: 22.15.2
+      '@types/pg':
+        specifier: 8.15.1
+        version: 8.15.1
       typescript:
         specifier: 5.8.3
         version: 5.8.3
@@ -199,7 +215,23 @@ importers:
         version: 5.8.3
 
   services/sync:
+    dependencies:
+      '@memento/devices':
+        specifier: workspace:*
+        version: link:../devices
+      '@memento/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
+      pg:
+        specifier: 8.16.0
+        version: 8.16.0
     devDependencies:
+      '@types/node':
+        specifier: 22.15.2
+        version: 22.15.2
+      '@types/pg':
+        specifier: 8.15.1
+        version: 8.15.1
       typescript:
         specifier: 5.8.3
         version: 5.8.3

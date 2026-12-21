@@ -17,7 +17,7 @@ const schedule = keep.extend({
 const key = z.string().regex(/^[\x21-\x7e]{1,128}$/);
 const errors: ReadonlyMap<string, number> = new Map([
   ['INVALID_REQUEST', 400], ['INVALID_DATE', 400], ['NONEXISTENT_LOCAL_TIME', 400],
-  ['AUTH_REQUIRED', 401], ['ORIGIN_DENIED', 403], ['NOT_FOUND', 404],
+  ['AUTH_REQUIRED', 401], ['ORIGIN_DENIED', 403], ['ACCOUNT_SESSION_REQUIRED', 403], ['NOT_FOUND', 404],
   ['IDEMPOTENCY_CONFLICT', 409], ['STALE_VERSION', 409], ['INVALID_TRANSITION', 409],
   ['INVALID_VERSION', 409], ['CLEANUP_CONFIRMED', 409], ['ALREADY_ELIGIBLE', 409],
 ]);
@@ -48,7 +48,12 @@ export function registerLifecycleRoutes(
       return;
     }
     try {
-      return (await auth.authenticate(token)).userId;
+      const session = await auth.authenticate(token);
+      if (session.deviceId) {
+        failure(request, reply, 'ACCOUNT_SESSION_REQUIRED');
+        return;
+      }
+      return session.userId;
     } catch (error) {
       const authFailure = error instanceof Error && ['INVALID_ACCESS_TOKEN', 'SESSION_REVOKED'].includes(error.message);
       failure(request, reply, authFailure ? 'AUTH_REQUIRED' : 'LIFECYCLE_UNAVAILABLE');
