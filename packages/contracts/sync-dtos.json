@@ -1,0 +1,138 @@
+{
+  "$defs": {
+    "DeviceSummaryDto": {
+      "type":"object",
+      "required":["deviceId","name","platform","platformVersion","appVersion","capabilities","status","availability","lastSeenAt","lastSyncSequence","revokedAt"],
+      "properties":{
+        "deviceId":{"type":"string","format":"uuid"},
+        "name":{"type":"string"},
+        "platform":{"type":"string","enum":["WINDOWS","ANDROID","WEB"]},
+        "platformVersion":{"type":"string"},
+        "appVersion":{"type":"string"},
+        "capabilities":{"type":"array","items":{"type":"string"}},
+        "status":{"type":"string","enum":["PENDING","ACTIVE","REVOKED","LOST","DELETED"]},
+        "availability":{"type":"string","enum":["ONLINE","OFFLINE","STALE","REVOKED"]},
+        "lastSeenAt":{"type":["string","null"],"format":"date-time"},
+        "lastSyncSequence":{"type":"string"},
+        "revokedAt":{"type":["string","null"],"format":"date-time"}
+      }
+    },
+    "SignedDeviceCommandDto": {
+      "type":"object",
+      "required":["commandId","deviceId","confirmationId","itemId","expectedVersion","type","expiresAt","keyId","signature","status"],
+      "properties":{
+        "commandId":{"type":"string","format":"uuid"},
+        "deviceId":{"type":"string","format":"uuid"},
+        "confirmationId":{"type":"string","format":"uuid"},
+        "itemId":{"type":"string","format":"uuid"},
+        "expectedVersion":{"type":"integer","minimum":1,"maximum":2147483647},
+        "type":{"type":"string","enum":["TRASH"]},
+        "expiresAt":{"type":"string","format":"date-time"},
+        "keyId":{"type":"string"},
+        "signature":{"type":"string","pattern":"^[A-Za-z0-9_-]{86}$"},
+        "status":{"type":"string","enum":["DELIVERED"]}
+      }
+    },
+    "DeviceCommandAcknowledgement": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["commandId","deviceId","resultEventId","status","clientOccurredAt","expectedVersion"],
+      "properties":{
+        "commandId":{"type":"string","format":"uuid"},
+        "deviceId":{"type":"string","format":"uuid"},
+        "resultEventId":{"type":"string","format":"uuid"},
+        "status":{"type":"string","enum":["SUCCEEDED","FAILED","CANCELLED"]},
+        "clientOccurredAt":{"type":"string","format":"date-time"},
+        "expectedVersion":{"type":"integer","minimum":1,"maximum":2147483647},
+        "receiptId":{"type":"string","format":"uuid"},
+        "failureReason":{"type":"string","enum":["MISSING","PERMISSION_DENIED","LOCKED","IDENTITY_CHANGED","PLATFORM_CANCELLED","PLATFORM_ERROR"]}
+      },
+      "description":"A success report requires a stable native operation receipt ID. A failed or cancelled result requires a reason. The request signature authenticates this body."
+    },
+    "DeviceChallengeDto": {
+      "type": "object",
+      "required": ["challengeId", "userId", "deviceId", "keyId", "publicKey", "expiresAt", "nonce"],
+      "properties": {
+        "challengeId": {"type":"string","format":"uuid"},
+        "userId": {"type":"string","format":"uuid"},
+        "deviceId": {"type":"string","format":"uuid"},
+        "keyId": {"type":"string"},
+        "publicKey": {"type":"string"},
+        "expiresAt": {"type":"string","format":"date-time"},
+        "nonce": {"type":"string"}
+      }
+    },
+    "DeviceLifecycleEvent": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["clientEventId","itemId","baseVersion","action","clientOccurredAt","clientTimezone","idempotencyKey"],
+      "properties":{
+        "clientEventId":{"type":"string","format":"uuid"},
+        "itemId":{"type":"string","format":"uuid"},
+        "baseVersion":{"type":"integer","minimum":1,"maximum":2147483647},
+        "action":{"type":"string","enum":["SCHEDULE","EXTEND","KEEP_FOREVER"]},
+        "clientOccurredAt":{"type":"string","format":"date-time"},
+        "clientTimezone":{"type":"string","minLength":1,"maxLength":128},
+        "idempotencyKey":{"type":"string","minLength":1,"maxLength":128},
+        "decision":{"$ref":"./lifecycle-dtos.json#/$defs/ExpirationDecisionRequest"}
+      },
+      "description":"SCHEDULE and EXTEND require an absolute CUSTOM expiresAt and decisionTimezone. The decision expectedVersion must equal baseVersion. KEEP_FOREVER has no decision body."
+    },
+    "DeviceSyncPushRequest": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["events"],
+      "properties":{
+        "cursor":{"type":"string","maxLength":515},
+        "events":{"type":"array","minItems":1,"maxItems":10,"items":{"$ref":"#/$defs/DeviceLifecycleEvent"}}
+      }
+    },
+    "DeviceSyncPushResult": {
+      "type":"object",
+      "required":["clientEventId","status","sequence","errorCode"],
+      "properties":{
+        "clientEventId":{"type":"string","format":"uuid"},
+        "status":{"type":"string","enum":["ACCEPTED","REJECTED"]},
+        "sequence":{"type":["string","null"]},
+        "errorCode":{"type":["string","null"]}
+      }
+    },
+    "SyncLifecycleMetadata": {
+      "type":"object",
+      "required":["itemId","version","decision","fromState","state","occurredAt","expiresAt","decisionTimezone"],
+      "properties":{
+        "itemId":{"type":"string","format":"uuid"},
+        "version":{"type":"integer"},
+        "decision":{"type":"string"},
+        "fromState":{"type":["string","null"]},
+        "state":{"type":"string"},
+        "occurredAt":{"type":"string","format":"date-time"},
+        "expiresAt":{"type":["string","null"],"format":"date-time"},
+        "decisionTimezone":{"type":["string","null"]},
+        "clientOccurredAt":{"type":["string","null"],"format":"date-time"},
+        "clientTimezone":{"type":["string","null"]}
+      }
+    },
+    "SyncLifecycleEvent": {
+      "type":"object",
+      "required":["eventId","clientEventId","deviceId","sequence","eventType","metadata"],
+      "properties":{
+        "eventId":{"type":"string","format":"uuid"},
+        "clientEventId":{"type":"string","format":"uuid"},
+        "deviceId":{"type":["string","null"],"format":"uuid"},
+        "sequence":{"type":"string"},
+        "eventType":{"type":"string","enum":["LIFECYCLE_TRANSITION"]},
+        "metadata":{"$ref":"#/$defs/SyncLifecycleMetadata"}
+      }
+    },
+    "DeviceSyncPullResult": {
+      "type":"object",
+      "required":["events","nextCursor","hasMore"],
+      "properties":{
+        "events":{"type":"array","items":{"$ref":"#/$defs/SyncLifecycleEvent"}},
+        "nextCursor":{"type":"string"},
+        "hasMore":{"type":"boolean"}
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: a6da79d9f35410d8
+// Contract hash: fdc2a8cd830de412
 namespace Memento.Generated;
 
 public enum Platform
@@ -98,21 +98,301 @@ public enum ConfirmationToken
     MoveToRecoverableTrash,
 }
 
+public enum JobStatus
+{
+    Ready,
+    Leased,
+    Succeeded,
+    RetryWait,
+    Dead,
+    Cancelled,
+}
+
+public enum NotificationChannel
+{
+    InApp,
+    WindowsLocal,
+    AndroidLocal,
+    WebSse,
+    Development,
+}
+
+public enum VaultStorageKind
+{
+    LocalManaged,
+    UserDirectory,
+}
+public sealed record Credentials(
+    string email,
+    string password
+);
+
+public sealed record OneTimeSecret(
+    string token
+);
+
+public sealed record ResetPassword(
+    string token,
+    string newPassword
+);
+
+public sealed record RecentAuthRequest(
+    string password
+);
+
+public sealed record AuthSessionDto(
+    string accessToken,
+    string expiresAt,
+    string userId
+);
+
+public sealed record SessionDto(
+    string id,
+    string createdAt,
+    string expiresAt,
+    string? recentAuthAt
+);
+
+public sealed record AcceptedDto(
+    bool accepted
+);
+
+public sealed record ErrorDto(
+    string code,
+    string message
+);
+
+public sealed record EmailDto(
+    string email
+);
+
+public sealed record SessionListDto(
+    SessionDto[] data
+);
+public sealed record LifecycleItemDto(
+    string itemId,
+    int version,
+    string state,
+    bool isProtected,
+    bool keepForever,
+    string? expiresAt,
+    string decisionTimezone,
+    string? expirationStatus
+);
+
+public sealed record LifecycleItemEnvelope(
+    LifecycleItemDto data,
+    string requestId
+);
+
+public sealed record ExpirationDecisionRequest(
+    int expectedVersion,
+    string preset,
+    string decisionTimezone,
+    int? durationMinutes = null,
+    string? expiresAt = null,
+    string? localDateTime = null
+);
+
+public sealed record KeepForeverRequest(
+    int expectedVersion
+);
+
+public sealed record LifecycleDecisionDto(
+    string itemId,
+    int version,
+    string state,
+    bool keepForever,
+    string? expiresAt,
+    string? decisionTimezone,
+    string? resolvedOffset
+);
+
+public sealed record LifecycleDecisionEnvelope(
+    LifecycleDecisionDto data,
+    string requestId
+);
+
+public sealed record LifecycleReviewItemDto(
+    string itemId,
+    int expectedVersion,
+    string expiresAt,
+    string decisionTimezone,
+    string? byteSize,
+    string availability
+);
+
+public sealed record LifecycleReviewDto(
+    string batchId,
+    string deviceId,
+    string reviewDate,
+    int totalCount,
+    string knownTotalBytes,
+    int unknownSizeCount,
+    LifecycleReviewItemDto[] items,
+    string? nextCursor
+);
+
+public sealed record LifecycleReviewEnvelope(
+    LifecycleReviewDto data,
+    string requestId
+);
+
+public sealed record LifecycleReviewReferenceDto(
+    string batchId,
+    string deviceId,
+    string reviewDate
+);
+
+public sealed record LifecycleReviewListDto(
+    LifecycleReviewReferenceDto[] items,
+    string? nextCursor
+);
+
+public sealed record LifecycleReviewListEnvelope(
+    LifecycleReviewListDto data,
+    string requestId
+);
+
+public sealed record DeviceSummaryDto(
+    string deviceId,
+    string name,
+    string platform,
+    string platformVersion,
+    string appVersion,
+    string[] capabilities,
+    string status,
+    string availability,
+    string? lastSeenAt,
+    string lastSyncSequence,
+    string? revokedAt
+);
+
+public sealed record SignedDeviceCommandDto(
+    string commandId,
+    string deviceId,
+    string confirmationId,
+    string itemId,
+    int expectedVersion,
+    string type,
+    string expiresAt,
+    string keyId,
+    string signature,
+    string status
+);
+
+public sealed record DeviceCommandAcknowledgement(
+    string commandId,
+    string deviceId,
+    string resultEventId,
+    string status,
+    string clientOccurredAt,
+    int expectedVersion,
+    string? receiptId = null,
+    string? failureReason = null
+);
+
+public sealed record DeviceChallengeDto(
+    string challengeId,
+    string userId,
+    string deviceId,
+    string keyId,
+    string publicKey,
+    string expiresAt,
+    string nonce
+);
+
+public sealed record DeviceLifecycleEvent(
+    string clientEventId,
+    string itemId,
+    int baseVersion,
+    string action,
+    string clientOccurredAt,
+    string clientTimezone,
+    string idempotencyKey,
+    ExpirationDecisionRequest? decision = null
+);
+
+public sealed record DeviceSyncPushRequest(
+    DeviceLifecycleEvent[] events,
+    string? cursor = null
+);
+
+public sealed record DeviceSyncPushResult(
+    string clientEventId,
+    string status,
+    string? sequence,
+    string? errorCode
+);
+
+public sealed record SyncLifecycleMetadata(
+    string itemId,
+    int version,
+    string decision,
+    string? fromState,
+    string state,
+    string occurredAt,
+    string? expiresAt,
+    string? decisionTimezone,
+    string? clientOccurredAt = null,
+    string? clientTimezone = null
+);
+
+public sealed record SyncLifecycleEvent(
+    string eventId,
+    string clientEventId,
+    string? deviceId,
+    string sequence,
+    string eventType,
+    SyncLifecycleMetadata metadata
+);
+
+public sealed record DeviceSyncPullResult(
+    SyncLifecycleEvent[] events,
+    string nextCursor,
+    bool hasMore
+);
+public interface IMementoAuthTransport { System.Threading.Tasks.Task<T> Post<T>(string path, object? body, string? accessToken, string idempotencyKey); System.Threading.Tasks.Task<T> Get<T>(string path, string accessToken); }
+public sealed class MementoAuthClient(IMementoAuthTransport transport) {
+    public System.Threading.Tasks.Task<AcceptedDto> registerAccount(Credentials body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<AcceptedDto>("/auth/register", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<AuthSessionDto> createAuthSession(Credentials body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<AuthSessionDto>("/auth/session", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<AuthSessionDto> refreshAuthSession(string? accessToken = null, string? idempotencyKey = null) => transport.Post<AuthSessionDto>("/auth/refresh", null, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<object?> logoutSession(string? accessToken = null, string? idempotencyKey = null) => transport.Post<object?>("/auth/logout", null, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<object?> verifyEmail(OneTimeSecret body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<object?>("/auth/verify-email", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<AcceptedDto> requestPasswordReset(EmailDto body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<AcceptedDto>("/auth/password-reset/request", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<object?> completePasswordReset(ResetPassword body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<object?>("/auth/password-reset/complete", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<object?> establishRecentAuthentication(RecentAuthRequest body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<object?>("/auth/recent", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
+    public System.Threading.Tasks.Task<SessionListDto> listAuthSessions(string accessToken) => transport.Get<SessionListDto>("/auth/sessions", accessToken);
+    public System.Threading.Tasks.Task<object?> revokeAuthSession(string id, string accessToken, string idempotencyKey) => transport.Post<object?>("/auth/sessions/{id}/revoke".Replace("{id}", System.Uri.EscapeDataString(id)), null, accessToken, idempotencyKey);
+}
+
 public static class MementoApiContract
 {
-    public const string ContractHash = "a6da79d9f35410d8";
+    public const string ContractHash = "fdc2a8cd830de412";
+    public const string DeviceSignatureProtocol = "memento-device-signature-v1";
+    public const int DeviceClockSkewMs = 300000;
     public static readonly string[] Operations =
     [
         "getHealth",
         "getReadiness",
+        "registerAccount",
+        "verifyEmail",
         "createAuthSession",
         "logoutSession",
         "refreshAuthSession",
+        "requestPasswordReset",
+        "completePasswordReset",
+        "establishRecentAuthentication",
+        "listAuthSessions",
+        "revokeAuthSession",
         "listDevices",
         "registerDevice",
         "updateDevice",
         "revokeDevice",
+        "rotateDeviceKey",
+        "pullDeviceCommands",
         "createDeviceCommand",
+        "cancelDeviceCommand",
         "acknowledgeDeviceCommand",
         "getSettings",
         "updateSettings",
@@ -126,6 +406,7 @@ public static class MementoApiContract
         "keepMediaForever",
         "listCalendar",
         "getCalendarDate",
+        "listOpenLifecycleReviews",
         "createCleanupBatch",
         "getCleanupBatch",
         "confirmCleanup",
@@ -135,8 +416,10 @@ public static class MementoApiContract
         "pushSyncEvents",
         "pullSyncEvents",
         "createVaultUpload",
+        "writeVaultCiphertext",
         "completeVaultUpload",
         "getVaultDownload",
+        "listNotifications",
         "deleteVaultObject",
         "requestAccountExport",
         "requestAccountDeletion",

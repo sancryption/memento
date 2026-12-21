@@ -7,6 +7,7 @@ on:
       - 'database/**'
       - 'packages/**'
       - 'infra/docker/**'
+      - '.env.example'
       - 'package.json'
       - 'pnpm-workspace.yaml'
       - 'turbo.json'
@@ -39,6 +40,7 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://memento:memento_ci_only@localhost:5432/memento?schema=public
+      TEST_DATABASE_URL: postgresql://memento:memento_ci_only@localhost:5432/memento
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -52,11 +54,60 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Validate Prisma schema
         run: pnpm --filter @memento/database validate
+      - name: Rehearse empty-scaffold migration and tenant denial
+        run: |
+          node --test database/schema-static.test.mjs database/migration.test.mjs
+          node --test database/runtime-roles.test.mjs
+          pnpm --filter @memento/database exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+      - name: Validate local Compose topology
+        run: docker compose -f infra/docker/docker-compose.yml config --quiet
+      - name: Build services in dependency order
+        run: pnpm --filter "./services/*" build
       - name: Typecheck services
         run: pnpm --filter "./services/*" typecheck
-      - name: Build services
-        run: pnpm --filter "./services/*" build
       - name: Unit tests
         run: pnpm --filter "./services/*" test:unit
+      - name: Authentication route integration
+        run: pnpm --filter @memento/api test:integration
+      - name: Lifecycle and device sync integration on a disposable migrated database
+        env:
+          TEST_LIFECYCLE_DATABASE_URL: postgresql://memento:memento_ci_only@localhost:5432/memento_lifecycle_test
+          TZ: Pacific/Honolulu
+        run: |
+          DATABASE_URL="$TEST_LIFECYCLE_DATABASE_URL" pnpm --filter @memento/database exec prisma migrate deploy --schema prisma/schema.prisma
+          pnpm --filter @memento/scheduler exec node --test tests/lifecycle-postgres.test.mjs
+          pnpm --filter @memento/api exec node --test tests/integration/lifecycle.test.mjs
+          pnpm --filter @memento/api exec node --test tests/integration/device-sync.test.mjs
+      - name: Verify generated authentication clients and local security defaults
+        run: |
+          pnpm contracts:validate
+          pnpm clients:check-drift
+          pnpm security:check
+      - name: Typecheck and build web control-plane shell
+        run: |
+          pnpm --filter @memento/web typecheck
+          pnpm --filter @memento/web build
       - name: Validate API Docker image build
         run: docker build -f infra/docker/Dockerfile.api -t memento-api:ci .
+      - name: Validate web and worker Docker image builds
+        run: |
+          docker build -f infra/docker/Dockerfile.web -t memento-web:ci .
+          docker build -f infra/docker/Dockerfile.worker -t memento-worker:ci .
+          docker build -f infra/docker/Dockerfile.migrate -t memento-migrate:ci .
+
+      - name: Start complete local stack and verify readiness
+        env:
+          POSTGRES_PORT: 55432
+        run: |
+          node scripts/security/init-local-key.mjs
+          sudo chown -R 1000:1000 secrets
+          docker compose -f infra/docker/docker-compose.yml up -d postgres
+          docker compose -f infra/docker/docker-compose.yml --profile setup run --rm migrate
+          docker compose -f infra/docker/docker-compose.yml up --build -d --wait
+          curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://localhost:3001/ready
+          docker compose -f infra/docker/docker-compose.yml exec -T worker node -e "fetch('http://localhost:3002/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      - name: Stop local stack
+        if: always()
+        env:
+          POSTGRES_PORT: 55432
+        run: docker compose -f infra/docker/docker-compose.yml down

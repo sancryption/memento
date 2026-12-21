@@ -1,19 +1,10 @@
 {
   "title": "Memento Sync Event Contract",
   "version": "1.0.0",
-  "requiredFields": [
-    "clientEventId",
-    "userId",
-    "deviceId",
-    "aggregateType",
-    "aggregateId",
-    "baseVersion",
-    "eventType",
-    "payloadCiphertext",
-    "occurredAt",
-    "clientTimezone",
-    "idempotencyKey"
-  ],
+  "pushEventSchema": "../sync-dtos.json#/$defs/DeviceLifecycleEvent",
+  "pullEventSchema": "../sync-dtos.json#/$defs/SyncLifecycleEvent",
+  "deviceSignatureProtocol": "./device-signature-v1.json",
+  "dataScope": "Phase 4 transports typed, nonsensitive lifecycle metadata. Derive account and device from authenticated context. A future ciphertext payload requires an approved versioned format.",
   "signatureHeaders": [
     "X-Memento-Device-Id",
     "X-Memento-Key-Id",

@@ -20,3 +20,5 @@ docs
 *.sqlite
 *.pem
 *.key
+secrets/
+.pnpm-store/

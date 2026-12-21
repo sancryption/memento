@@ -1,3 +1,5 @@
+> **Owner-approved architecture: the required target is zero-cost local/self-hosted Docker Compose. AWS and paid-service references below describe legacy scaffold, not requirements. See docs/architecture/zero-cost-infrastructure.md. The contract, schema and infrastructure migration is in progress; protected routes remain fail closed.**
+
 # Memento
 
 Cross-device temporary-media lifecycle management system for **Windows 11**, **Android 13+**, and a **responsive web metadata control plane**.

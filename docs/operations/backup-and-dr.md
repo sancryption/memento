@@ -1,3 +1,5 @@
+> **Legacy scaffold note: AWS backup targets below are not current guarantees. See docs/architecture/zero-cost-infrastructure.md for local PostgreSQL and vault-ciphertext backup requirements.**
+
 # Backup and Disaster Recovery Runbook
 
 Target objectives per Section 20 of the architecture:

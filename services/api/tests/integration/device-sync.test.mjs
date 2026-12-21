@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import test from 'node:test';
+import { Pool } from 'pg';
+import { AuthService } from '@memento/auth';
+import { LocalSecretDelivery } from '@memento/auth/delivery';
+import { issueAccessToken, tokenHash } from '@memento/auth/tokens';
+import { CommandStore, DeviceStore, canonicalCommand, canonicalDeviceRequest, registrationProof } from '@memento/devices';
+import { LifecycleStore } from '@memento/scheduler';
+import { SyncCursor, SyncStore } from '@memento/sync';
+import { buildApp } from '../../dist/app.js';
+import { loadApiEnv } from '../../dist/config/env.js';
+
+const url = process.env.TEST_LIFECYCLE_DATABASE_URL;
+
+test('device identity and reconnect are transactional and tenant scoped', { skip: !url }, async (t) => {
+  const admin = new Pool({ connectionString: url });
+  const authPool = new Pool({ connectionString: url, options: '-c role=memento_auth' });
+  const domain = new Pool({ connectionString: url, options: '-c role=memento_lifecycle' });
+  const server = generateKeyPairSync('ed25519');
+  const auth = new AuthService(authPool, {
+    privateKey: server.privateKey, publicKeys: new Map([['test', server.publicKey]]), kid: 'test',
+    issuer: 'test', audience: 'test', mailbox: new LocalSecretDelivery(tmpdir()),
+  });
+  const lifecycle = new LifecycleStore(domain);
+  const cursorCodec = new SyncCursor(randomBytes(32));
+  const devices = new DeviceStore(domain);
+  const sync = new SyncStore(lifecycle, cursorCodec);
+  const commands = new CommandStore('test', server.publicKey);
+  const makeApp = () => buildApp({ auth, devices, sync, lifecycle, commands, env: loadApiEnv({ NODE_ENV: 'test', LOG_LEVEL: 'fatal' }) });
+  let app = makeApp();
+  t.after(async () => { await app.close(); await Promise.all([admin.end(), authPool.end(), domain.end()]); });
+
+  async function session(userId = randomUUID()) {
+    await admin.query(`INSERT INTO "User" (id,email,"emailVerifiedAt") VALUES ($1,$2,now()) ON CONFLICT (id) DO NOTHING`,
+      [userId, `${userId}@example.invalid`]);
+    const id = randomUUID();
+    const refreshToken = randomBytes(32).toString('base64url');
+    await admin.query(`INSERT INTO "AuthSession" (id,"userId","refreshTokenHash","tokenFamilyId","expiresAt","recentAuthAt")
+      VALUES ($1,$2,$3,$4,now()+interval '1 hour',now())`, [id, userId, tokenHash(refreshToken), randomUUID()]);
+    return { userId, id, refreshToken, token: issueAccessToken(server.privateKey, 'test', userId, id, 'test', 'test') };
+  }
+  function call(principal, method, target, body, key = randomUUID(), headers = {}) {
+    return app.inject({ method, url: target, ...(body === undefined ? {} : { payload: body }),
+      headers: { authorization: `Bearer ${principal.token}`, 'idempotency-key': key,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers } });
+  }
+  const owner = await session();
+  const deviceSession = await session(owner.userId);
+  const foreign = await session();
+  const pair = generateKeyPairSync('ed25519');
+  const keyId = 'native-1';
+  const challengeInput = { step: 'challenge', keyId, publicKey: pair.publicKey.export({ format: 'jwk' }).x };
+  const devicePath = '/v1/devices';
+  const start = await call(deviceSession, 'POST', devicePath, challengeInput);
+  assert.equal(start.statusCode, 200, start.body);
+  const challenge = start.json().data;
+  const completion = { step: 'complete', deviceId: challenge.deviceId, challengeId: challenge.challengeId,
+    signature: sign(null, registrationProof(challenge), pair.privateKey).toString('base64url'),
+    name: 'Phase 4 fixture', platform: 'WINDOWS', platformVersion: '11', appVersion: '1.0.0', capabilities: [] };
+  const registrationKey = randomUUID();
+  await t.test('challenge proof is bound to both session family and key, and registration replays', async () => {
+    const wrongProof = { ...completion, signature: randomBytes(64).toString('base64url') };
+    assert.equal((await call(deviceSession, 'POST', devicePath, wrongProof)).json().error.code, 'INVALID_REGISTRATION_CHALLENGE');
+    assert.equal((await call(foreign, 'POST', devicePath, completion)).statusCode, 401);
+    const registered = await call(deviceSession, 'POST', devicePath, completion, registrationKey);
+    assert.equal(registered.statusCode, 201, registered.body);
+    const replay = await call(deviceSession, 'POST', devicePath, completion, registrationKey);
+    assert.deepEqual(replay.json().data, registered.json().data);
+    const another = await call(owner, 'POST', devicePath, challengeInput);
+    const otherChallenge = another.json().data;
+    const repeatedKey = { ...completion, deviceId: otherChallenge.deviceId, challengeId: otherChallenge.challengeId,
+      signature: sign(null, registrationProof(otherChallenge), pair.privateKey).toString('base64url') };
+    assert.equal((await call(owner, 'POST', devicePath, repeatedKey)).json().error.code, 'KEY_IN_USE');
+    assert.deepEqual((await call(foreign, 'GET', devicePath)).json().data, []);
+    const listed = (await call(owner, 'GET', devicePath)).json().data[0];
+    assert.deepEqual([listed.deviceId, listed.status, listed.availability, listed.capabilities],
+      [challenge.deviceId, 'ACTIVE', 'STALE', []]);
+  });
+
+  const deviceId = challenge.deviceId;
+  const pull = '/v1/sync/pull';
+  const push = '/v1/sync/push';
+  function signed(method, target, body, options = {}) {
+    const raw = body === undefined ? undefined : JSON.stringify(body);
+    const request = { method, target, body: Buffer.from(raw ?? ''), deviceId, keyId: options.keyId ?? keyId,
+      timestamp: String(options.timestamp ?? Date.now()), nonce: options.nonce ?? randomBytes(32).toString('base64url') };
+    return call(options.principal ?? deviceSession, method, target, options.sentBody ?? raw, options.key, {
+      'x-memento-device-id': deviceId, 'x-memento-key-id': request.keyId, 'x-memento-nonce': request.nonce,
+      'x-memento-timestamp': request.timestamp, 'x-memento-signature': options.signature ??
+        sign(null, canonicalDeviceRequest(request), options.privateKey ?? pair.privateKey).toString('base64url'),
+    });
+  }
+
+  const item = randomUUID();
+  await admin.query(`INSERT INTO "MediaItem"(id,"userId","mediaType","displayNameCiphertext","contentIdentity",state)
+    VALUES ($1,$2,'IMAGE','fixture-ciphertext',$3,'AWAITING_DECISION')`, [item, owner.userId, randomUUID()]);
+  await admin.query(`INSERT INTO "MediaLocation"("userId","mediaItemId","deviceId","locatorCiphertext","locatorType","identityToken",availability)
+    VALUES ($1,$2,$3,'fixture-ciphertext','WINDOWS_PATH','fixture-identity','AVAILABLE')`, [owner.userId, item, deviceId]);
+  const event = { clientEventId: randomUUID(), idempotencyKey: randomUUID(), action: 'SCHEDULE', itemId: item,
+    baseVersion: 1, clientTimezone: 'UTC', clientOccurredAt: new Date().toISOString(),
+    decision: { expectedVersion: 1, preset: 'CUSTOM', expiresAt: new Date(Date.now() + 3_600_000).toISOString(), decisionTimezone: 'UTC' } };
+
+  await t.test('signed requests reject wrong keys, signature and body changes, skew, nonce replay and foreign account', async () => {
+    assert.equal((await signed('GET', pull, undefined, { keyId: 'wrong' })).json().error.code, 'DEVICE_KEY_MISMATCH');
+    assert.equal((await signed('GET', pull, undefined, { signature: randomBytes(64).toString('base64url') })).json().error.code, 'INVALID_SIGNATURE');
+    assert.equal((await signed('POST', push, { events: [event] }, { sentBody: ` ${JSON.stringify({ events: [event] })}` })).json().error.code, 'INVALID_SIGNATURE');
+    for (const offset of [-301000, 301000]) {
+      assert.equal((await signed('GET', pull, undefined, { timestamp: Date.now() + offset })).json().error.code, 'INVALID_DEVICE_TIMESTAMP');
+    }
+    assert.equal((await signed('GET', pull, undefined, { principal: foreign })).statusCode, 404);
+    const nonce = randomBytes(32).toString('base64url');
+    assert.equal((await signed('GET', pull, undefined, { nonce })).statusCode, 200);
+    assert.equal((await signed('GET', pull, undefined, { nonce })).json().error.code, 'DEVICE_NONCE_REPLAY');
+    assert.equal((await call(owner, 'GET', devicePath)).json().data[0].availability, 'ONLINE');
+  });
+
+  await t.test('offline retries and concurrent version conflicts converge after API restart', async () => {
+    const original = (await signed('GET', pull)).json().data.nextCursor;
+    const pushKey = randomUUID();
+    const stale = { ...event, clientEventId: randomUUID(), idempotencyKey: randomUUID() };
+    const committed = await signed('POST', push, { events: [event, stale] }, { key: pushKey });
+    assert.equal(committed.statusCode, 200, committed.body);
+    const expected = committed.json().data;
+    assert.equal(expected.results[0].status, 'ACCEPTED');
+    assert.equal(expected.results[1].errorCode, 'STALE_VERSION');
+    await app.close();
+    app = makeApp();
+    const retry = await signed('POST', push, { events: [event, stale] }, { key: pushKey });
+    assert.deepEqual(retry.json().data, expected);
+    const duplicates = await Promise.all(Array.from({ length: 3 }, () => signed('POST', push, { events: [event] })));
+    for (const duplicate of duplicates) assert.deepEqual(duplicate.json().data.results[0], expected.results[0]);
+    const conflict = await signed('POST', push, { events: [{ ...event, clientTimezone: 'America/New_York' }] });
+    assert.equal(conflict.json().data.results[0].errorCode, 'DUPLICATE_EVENT_CONFLICT');
+    const page = await signed('GET', `${pull}?cursor=${original}&limit=1`);
+    assert.equal(page.statusCode, 200, page.body);
+    assert.equal(page.json().data.events[0].clientEventId, event.clientEventId);
+    assert.equal(page.json().data.events[0].metadata.version, 2);
+    assert.equal((await signed('GET', `${pull}?cursor=${page.json().data.nextCursor}`)).json().data.events.length, 0);
+    for (const cursor of ['invalid', cursorCodec.issue(owner.userId, deviceId, '0', 0),
+      cursorCodec.issue(foreign.userId, deviceId, '0', Date.now())]) {
+      const invalid = (await signed('GET', `${pull}?cursor=${cursor}`)).json();
+      assert.equal(invalid.error.code, 'SYNC_CURSOR_INVALID');
+      assert.equal(invalid.error.recovery, 'RESTART_FROM_ORIGIN');
+    }
+  });
+
+  await t.test('competing offline decisions at one version commit once and tenant RLS blocks foreign events', async () => {
+    const competingItem = randomUUID();
+    await admin.query(`INSERT INTO "MediaItem"(id,"userId","mediaType","displayNameCiphertext","contentIdentity",state)
+      VALUES ($1,$2,'IMAGE','fixture-ciphertext',$3,'AWAITING_DECISION')`, [competingItem, owner.userId, randomUUID()]);
+    await admin.query(`INSERT INTO "MediaLocation"("userId","mediaItemId","deviceId","locatorCiphertext","locatorType","identityToken")
+      VALUES ($1,$2,$3,'fixture-ciphertext','WINDOWS_PATH',$4)`, [owner.userId, competingItem, deviceId, randomUUID()]);
+    const outcomes = await Promise.all(Array.from({ length: 2 }, () =>
+      signed('POST', push, { events: [{ ...event, itemId: competingItem, clientEventId: randomUUID(), idempotencyKey: randomUUID() }] })));
+    assert.deepEqual(outcomes.map((response) => response.json().data.results[0].status).sort(), ['ACCEPTED', 'REJECTED']);
+    assert.equal(outcomes.find((response) => response.json().data.results[0].status === 'REJECTED').json().data.results[0].errorCode,
+      'STALE_VERSION');
+    await devices.transaction(foreign.userId, async (db) => {
+      for (const table of ['Device', 'SyncEvent', 'DeviceNonce', 'DeviceRegistrationChallenge', 'DeviceRequestReceipt']) {
+        assert.equal((await db.query(`SELECT "userId" FROM "${table}" WHERE "userId"=$1`, [owner.userId])).rowCount, 0, table);
+      }
+      await db.query('SAVEPOINT denied');
+      await assert.rejects(db.query(`INSERT INTO "DeviceRequestReceipt" ("userId",scope,"idempotencyKey","requestHash",result,"expiresAt")
+        VALUES ($1,'foreign','foreign','foreign','{}',clock_timestamp())`, [owner.userId]), { code: '42501' });
+      await db.query('ROLLBACK TO SAVEPOINT denied');
+    });
+  });
+
+  await t.test('command delivery, expiry, cancellation and concurrent acknowledgement preserve pending and terminal results', async () => {
+    const path = `/v1/devices/${deviceId}/commands`;
+    assert.equal((await call(owner, 'POST', path, {})).json().error.code, 'COMMAND_CONFIRMATION_UNAVAILABLE');
+    async function fixture(offset = 60_000, status = 'CREATED') {
+      const intent = { commandId: randomUUID(), deviceId, confirmationId: randomUUID(), itemId: item,
+        expectedVersion: 2, type: 'TRASH', expiresAt: new Date(Date.now() + offset).toISOString(), keyId: 'test' };
+      await admin.query(`INSERT INTO "DeviceCommand" (id,"userId","deviceId",type,"payloadCiphertext",signature,status,
+        "expiresAt","idempotencyKey",envelope) VALUES ($1,$2,$3,$4,'',$5,$6,$7,$1::uuid::text,$8)`,
+      [intent.commandId, owner.userId, deviceId, intent.type, sign(null, canonicalCommand(intent), server.privateKey).toString('base64url'),
+        status, intent.expiresAt, JSON.stringify(intent)]);
+      return intent;
+    }
+    const cancellable = await fixture();
+    const cancelPath = `${path}/${cancellable.commandId}/cancel`;
+    assert.equal((await call(foreign, 'POST', cancelPath, {})).statusCode, 404);
+    assert.equal((await call(owner, 'POST', cancelPath, {})).json().data.status, 'CANCELLED');
+    const expired = await fixture(-1000, 'DELIVERED');
+    const active = await fixture();
+    const result = { commandId: active.commandId, deviceId, resultEventId: randomUUID(), clientOccurredAt: new Date().toISOString(),
+      expectedVersion: 2, status: 'SUCCEEDED', receiptId: randomUUID() };
+    const ack = `${path}/${active.commandId}/ack`;
+    assert.equal((await signed('POST', ack, result)).json().error.code, 'STALE_COMMAND');
+    assert.equal((await signed('POST', `${path}/${expired.commandId}/ack`, { ...result, commandId: expired.commandId })).json().error.code, 'STALE_COMMAND');
+    const delivery = await signed('GET', path);
+    assert.equal(delivery.statusCode, 200, delivery.body);
+    assert.deepEqual(delivery.json().data.commands.map((value) => [value.commandId, value.status]), [[active.commandId, 'DELIVERED']]);
+    assert.deepEqual((await signed('GET', path)).json().data, delivery.json().data);
+    const worker = await admin.connect();
+    try {
+      await worker.query('SET ROLE memento_worker');
+      await worker.query('SELECT memento_maintain_devices()');
+      await worker.query('RESET ROLE');
+    } finally { worker.release(); }
+    const expiredRow = await admin.query('SELECT status FROM "DeviceCommand" WHERE id=$1', [expired.commandId]);
+    assert.equal(expiredRow.rows[0].status, 'EXPIRED');
+    assert.equal((await call(owner, 'POST', `${path}/${active.commandId}/cancel`, {})).json().error.code, 'COMMAND_NOT_CANCELLABLE');
+    assert.equal((await signed('POST', ack, result, { signature: randomBytes(64).toString('base64url') })).json().error.code, 'INVALID_SIGNATURE');
+    assert.equal((await signed('POST', ack, { ...result, expectedVersion: 1 })).json().error.code, 'STALE_COMMAND');
+    const responses = await Promise.all(Array.from({ length: 4 }, () => signed('POST', ack, result)));
+    for (const response of responses) {
+      assert.equal(response.statusCode, 200, response.body);
+      assert.deepEqual(response.json().data, result);
+    }
+    assert.equal((await signed('POST', ack, { ...result, receiptId: randomUUID() })).json().error.code, 'RESULT_EVENT_CONFLICT');
+    const audited = await admin.query(`SELECT count(*)::int AS count FROM "AuditEvent" WHERE "userId"=$1 AND "resourceId"=$2
+      AND action='COMMAND_SUCCEEDED'`, [owner.userId, active.commandId]);
+    assert.equal(audited.rows[0].count, 1);
+    assert.deepEqual((await signed('GET', path)).json().data.commands, []);
+  });
+
+  let replacement;
+  await t.test('rotation requires current and replacement proofs, accepts the overlap, then rejects the previous key', async () => {
+    replacement = generateKeyPairSync('ed25519');
+    const path = `/v1/devices/${deviceId}/keys/rotate`;
+    const startRotation = await signed('POST', path, { step: 'challenge', keyId: 'native-2',
+      publicKey: replacement.publicKey.export({ format: 'jwk' }).x });
+    assert.equal(startRotation.statusCode, 200, startRotation.body);
+    const rotationChallenge = startRotation.json().data;
+    const payload = { step: 'complete', challengeId: rotationChallenge.challengeId,
+      signature: sign(null, registrationProof(rotationChallenge), replacement.privateKey).toString('base64url') };
+    const rotated = await signed('POST', path, payload);
+    assert.equal(rotated.statusCode, 200, rotated.body);
+    assert.equal((await signed('GET', pull)).statusCode, 200);
+    assert.equal((await signed('GET', pull, undefined, { keyId: 'native-2', privateKey: replacement.privateKey })).statusCode, 200);
+    await admin.query(`UPDATE "DevicePreviousKey" SET "expiresAt"=clock_timestamp()-interval '1 second'
+      WHERE "userId"=$1 AND "deviceId"=$2`, [owner.userId, deviceId]);
+    assert.equal((await signed('GET', pull)).json().error.code, 'DEVICE_KEY_MISMATCH');
+  });
+
+  await t.test('lost-device revocation invalidates session family and blocks further sync', async () => {
+    const revokePath = `/v1/devices/${deviceId}/revoke`;
+    assert.equal((await call(foreign, 'POST', revokePath, { reason: 'LOST' })).statusCode, 404);
+    const [lost, rotationResult] = await Promise.all([
+      call(owner, 'POST', revokePath, { reason: 'LOST' }),
+      auth.refresh(deviceSession.refreshToken).then((tokens) => tokens.accessToken, (error) => {
+        assert.equal(error.message, 'INVALID_REFRESH_TOKEN');
+        return null;
+      }),
+    ]);
+    assert.equal(lost.statusCode, 200, lost.body);
+    assert.equal(lost.json().data.status, 'LOST');
+    assert.equal((await call(owner, 'GET', devicePath)).json().data[0].availability, 'REVOKED');
+    assert.equal((await signed('GET', pull)).json().error.code, 'SESSION_REVOKED');
+    if (rotationResult) await assert.rejects(auth.authenticate(rotationResult), { message: 'SESSION_REVOKED' });
+    const replacementSignature = { principal: owner, keyId: 'native-2', privateKey: replacement.privateKey };
+    assert.equal((await signed('GET', pull, undefined, replacementSignature)).json().error.code, 'DEVICE_REVOKED');
+    assert.equal((await signed('GET', `/v1/devices/${deviceId}/commands`, undefined, replacementSignature)).json().error.code, 'DEVICE_REVOKED');
+  });
+});

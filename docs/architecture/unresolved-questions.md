@@ -1,5 +1,7 @@
 # Unresolved Architecture Questions & Owner Approvals
 
+The owner's zero-cost/local-first constraint supersedes AWS as a required architecture. See [the proposed replacement](zero-cost-infrastructure.md). The existing Phase 2 approvals below are preserved. The owner approved the revised architecture; implementation is proceeding in contract/schema/infrastructure order.
+
 The following items were identified while translating the **Memento Production Technical Architecture** PDF (20 December 2026) into the Phase 1 repository foundation. None of these were silently invented; they require confirmation prior to Phase 2+ implementation.
 
 ## 1. Specification PDF Clipping / Truncation
@@ -22,9 +24,58 @@ The following items were identified while translating the **Memento Production T
 ## 3. Decisions Requiring Project-Owner Approval
 
 - **Software license & copyright owner:** No license file has been added.
-- **AWS Account IDs, primary region, DR region, and root domain:** Placeholders (`memento.example.com`, `us-east-1`, `us-west-2`) are used only in `*.example` files and OpenAPI metadata.
+- **Self-hosted endpoint and TLS topology:** Choose supported loopback/LAN and optional remote-access patterns, origin/cookie policy, and operator guidance. AWS account IDs and regions are no longer required; existing example values are legacy scaffold only.
 - **GitHub teams for `.github/CODEOWNERS`:** Placeholder team handles (`@memento-team-*`) must be replaced before enforcing branch protection.
-- **Cognito / FCM / SES sandbox accounts:** Documented separately from local Docker Compose.
+- **External email and push delivery:** Optional future adapters only. Define local verification/reset message access and explicit limitations for isolated installations. Cognito, FCM and SES accounts are not required.
 - **Security vulnerability contact email** in `SECURITY.md`.
 - **Final branding & design tokens** in `packages/design-tokens/tokens.json`.
 - **MSIX Publisher Identity** in `apps/windows/Memento.Installer/Package.appxmanifest`.
+
+## Owner approvals — Phase 2
+
+Approved decisions:
+
+- OperationStatus clipped value: `EXPIRED`.
+- CommandStatus clipped value: `CANCELLED`.
+- CleanupBatchStatus clipped value: `DISMISSED`.
+- UUID-valued Prisma fields must consistently use `@db.Uuid`.
+- `TrashItem` must include a direct `userId` column for tenant isolation and PostgreSQL RLS.
+- `EXPIRING_SOON` is derived and must not be persisted as a canonical lifecycle state.
+- Vault ownership uses `MediaObject.mediaItemId` as the single canonical relationship.
+- Audit events, lifecycle events, cleanup operations, and security history must not be cascade-deleted.
+- Cascade deletion may be used only for disposable dependent records where it cannot remove required audit or recovery history.
+- All remaining infrastructure, branding, licensing, contact, and publisher values remain blocked until supplied by the project owner.
+
+Status: Approved for Phase 2 schema planning, subject to the remaining owner-specific values being represented as explicit configuration placeholders. The owner subsequently approved the zero-cost architecture and explicitly authorized foundational authentication, schema, worker and infrastructure implementation.
+
+## Approved architecture and remaining implementation work
+
+- Approved: the [zero-cost infrastructure architecture](zero-cost-infrastructure.md) and phase plan. Contract/schema/infrastructure migration is authorized.
+- Approved: local development adapter and private console/UI output deliver verification and reset secrets; external email is optional.
+- Specify supported remote-access/TLS guidance, if remote sync beyond a user-controlled LAN is an acceptance requirement. The local product works without WAN connectivity.
+- Authentication decisions are approved in authentication-decisions.md; source integration is implemented and runtime security verification remains pending.
+- Define local vault directory ownership, quota, backup/recovery and safe ciphertext deletion semantics. Preserve client-side encryption and separate local/vault scopes.
+- Confirm whether historical Terraform and AWS files should remain archived indefinitely. This proposal does not delete them.
+
+## Phase 3 — owner-approved lifecycle decisions
+
+The owner approved these rules after reviewing the initial domain handoff.
+
+- `1_HOUR`, `3_HOURS`, `7_DAYS`, and `30_DAYS` are elapsed durations from the decision instant. `TONIGHT` and `TOMORROW` use 23:59:59 in the selected IANA timezone on the current or following local date. `CUSTOM` accepts an elapsed duration from one minute through 365 days, or a future resolved instant at most 365 elapsed days ahead. Reject nonexistent local time. For an overlap resolve to the earlier instant and return its offset. Persist the UTC instant and the chosen zone.
+- Active rescheduling before eligibility supersedes the old schedule, increments the item version, and appends an event. Confirmed executable work cannot be rescheduled. Keep Forever clears the schedule and protects the item. From `EXPIRED` it returns the item to protected `ACTIVE`. An explicit new future schedule reverses the Keep Forever decision without reviving the old schedule. Independent protections continue to apply.
+- Group reviews by account, device, and expiration date in the decision timezone. Cross-device summaries cannot authorize a combined operation. Retain delayed or offline device items as pending and require a verified device result for completion.
+- Lifecycle events are immutable and retained with account/item audit history. Include them in account export and remove or anonymize them only under the approved account deletion policy. Keep mutation request fingerprints and results for 30 days. Identical requests replay the original result during the window. Reject the same key with a different request fingerprint. Retain destructive-operation receipts with audit history.
+- `EXPIRING_SOON` is a derived API/UI warning for an unprotected, active item whose expiration is more than zero and at most 24 elapsed UTC hours away. At `expiresAt <= now`, unconfirmed, unprotected items are eligible for cleanup. Reading the projection creates no review, operation, command, or notification. Committed UTC instants remain fixed across timezone-rule updates. Later notification work may consume this projection.
+
+## Phase 3 — remaining specification gaps
+
+The 60-page production PDF was recovered outside the checkout. Sections 10–12 (pages 27–35) authorize accepting a future absolute expiration, persisting its IANA decision timezone and UTC instant (also sections 8 and 13), and evaluating an unprotected active item at `expiresAt <= now`. Review creation requires a unique open membership and remains separate from confirmation. The overdue query and visibility of delayed devices are acceptance requirements in EXP-004 and EXP-011 (page 50). Those requirements do not specify the policies below. See the [Phase 3 domain handoff](phase-3-domain-handoff.md).
+
+| Decision needed | Work that depends on it |
+| --- | --- |
+| Define when a previously presented review freezes for later cleanup confirmation. | Executable confirmation and receipt flows remain outside Phase 3. Versioned, unconfirmed review membership can be invalidated on an item decision. |
+| Define account deletion/export orchestration and any future client-ciphertext event format. | Account deletion/export and future encrypted payloads. |
+
+## Phase 4 owner decisions
+
+The owner approved `memento-device-signature-v1` and typed, nonsensitive lifecycle metadata without a client-ciphertext event format. Production executable command creation remains gated on a confirmed, versioned cleanup flow. See the [Phase 4 handoff](phase-4-device-sync-handoff.md) for protocol, offline behavior and rollout.

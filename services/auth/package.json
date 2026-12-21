@@ -13,6 +13,17 @@
     "test:unit": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "@types/node": "22.15.2",
+    "@types/pg": "8.15.1"
+  },
+  "dependencies": {
+    "argon2": "0.41.1",
+    "pg": "8.16.0"
+  },
+  "exports": {
+    ".": "./dist/service.js",
+    "./tokens": "./dist/tokens.js",
+    "./delivery": "./dist/delivery.js"
   }
 }

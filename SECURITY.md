@@ -1,3 +1,5 @@
+> **Legacy scaffold note: AWS secret management below is not required. See docs/architecture/zero-cost-infrastructure.md for the proposed self-hosted security design.**
+
 # Security Policy
 
 ## Reporting a Vulnerability

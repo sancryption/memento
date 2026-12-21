@@ -4,7 +4,7 @@ export default function Page() {
   return (
     <ShellNotice
       title="Expiration Calendar"
-      description="Virtual expiration date groups — never physical folders (Phase 9)."
+      description="Virtual expiration date groups â€” never physical folders (Phase 9)."
     />
   );
 }

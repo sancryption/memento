@@ -1,0 +1,133 @@
+{
+  "$defs": {
+    "LifecycleItemDto": {
+      "type": "object",
+      "required": ["itemId", "version", "state", "isProtected", "keepForever", "expiresAt", "decisionTimezone", "expirationStatus"],
+      "properties": {
+        "itemId": { "type": "string", "format": "uuid" },
+        "version": { "type": "integer" },
+        "state": { "type": "string", "description": "Persisted lifecycle state." },
+        "isProtected": { "type": "boolean" },
+        "keepForever": { "type": "boolean" },
+        "expiresAt": { "type": ["string", "null"], "format": "date-time" },
+        "decisionTimezone": { "type": "string" },
+        "expirationStatus": {
+          "type": ["string", "null"],
+          "enum": ["EXPIRING_SOON", "ELIGIBLE_FOR_CLEANUP", null],
+          "description": "Read-only projection as of the server clock. This field authorizes no file operation."
+        }
+      }
+    },
+    "LifecycleItemEnvelope": {
+      "type": "object",
+      "required": ["data", "requestId"],
+      "properties": {
+        "data": { "$ref": "#/$defs/LifecycleItemDto" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "ExpirationDecisionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedVersion", "preset", "decisionTimezone"],
+      "properties": {
+        "expectedVersion": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "preset": { "type": "string", "enum": ["1_HOUR", "3_HOURS", "TONIGHT", "TOMORROW", "7_DAYS", "30_DAYS", "CUSTOM"] },
+        "decisionTimezone": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "durationMinutes": { "type": "integer", "minimum": 1, "maximum": 525600 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "localDateTime": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?$" }
+      },
+      "description": "CUSTOM supplies exactly one durationMinutes, expiresAt with explicit offset, or localDateTime without offset. Other presets supply none of those fields."
+    },
+    "KeepForeverRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedVersion"],
+      "properties": {
+        "expectedVersion": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+      }
+    },
+    "LifecycleDecisionDto": {
+      "type": "object",
+      "required": ["itemId", "version", "state", "keepForever", "expiresAt", "decisionTimezone", "resolvedOffset"],
+      "properties": {
+        "itemId": { "type": "string", "format": "uuid" },
+        "version": { "type": "integer" },
+        "state": { "type": "string" },
+        "keepForever": { "type": "boolean" },
+        "expiresAt": { "type": ["string", "null"], "format": "date-time" },
+        "decisionTimezone": { "type": ["string", "null"] },
+        "resolvedOffset": { "type": ["string", "null"] }
+      }
+    },
+    "LifecycleDecisionEnvelope": {
+      "type": "object",
+      "required": ["data", "requestId"],
+      "properties": {
+        "data": { "$ref": "#/$defs/LifecycleDecisionDto" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "LifecycleReviewItemDto": {
+      "type": "object",
+      "required": ["itemId", "expectedVersion", "expiresAt", "decisionTimezone", "byteSize", "availability"],
+      "properties": {
+        "itemId": { "type": "string", "format": "uuid" },
+        "expectedVersion": { "type": "integer" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "decisionTimezone": { "type": "string" },
+        "byteSize": { "type": ["string", "null"], "pattern": "^[0-9]+$" },
+        "availability": { "type": "string", "enum": ["PENDING", "DEVICE_OFFLINE", "WAITING_FOR_DEVICE", "PERMISSION_REQUIRED", "MISSING", "PROTECTED", "DEVICE_REVOKED"] }
+      }
+    },
+    "LifecycleReviewDto": {
+      "type": "object",
+      "description": "Versioned review metadata. Pending or offline items remain visible. This response provides no local-operation authorization.",
+      "required": ["batchId", "deviceId", "reviewDate", "totalCount", "knownTotalBytes", "unknownSizeCount", "items", "nextCursor"],
+      "properties": {
+        "batchId": { "type": "string", "format": "uuid" },
+        "deviceId": { "type": "string", "format": "uuid" },
+        "reviewDate": { "type": "string", "format": "date" },
+        "totalCount": { "type": "integer" },
+        "knownTotalBytes": { "type": "string", "pattern": "^[0-9]+$" },
+        "unknownSizeCount": { "type": "integer" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/LifecycleReviewItemDto" } },
+        "nextCursor": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "LifecycleReviewEnvelope": {
+      "type": "object",
+      "required": ["data", "requestId"],
+      "properties": {
+        "data": { "$ref": "#/$defs/LifecycleReviewDto" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "LifecycleReviewReferenceDto": {
+      "type": "object",
+      "required": ["batchId", "deviceId", "reviewDate"],
+      "properties": {
+        "batchId": { "type": "string", "format": "uuid" },
+        "deviceId": { "type": "string", "format": "uuid" },
+        "reviewDate": { "type": "string", "format": "date" }
+      }
+    },
+    "LifecycleReviewListDto": {
+      "type": "object",
+      "required": ["items", "nextCursor"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/LifecycleReviewReferenceDto" } },
+        "nextCursor": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "LifecycleReviewListEnvelope": {
+      "type": "object",
+      "required": ["data", "requestId"],
+      "properties": {
+        "data": { "$ref": "#/$defs/LifecycleReviewListDto" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
+    }
+  }
+}

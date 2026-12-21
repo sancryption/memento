@@ -9,10 +9,16 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src tests",
-    "test": "node --test tests/*.test.mjs",
-    "test:unit": "node --test tests/*.test.mjs"
+    "test": "pnpm run build && node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:unit": "pnpm run test"
   },
   "devDependencies": {
+    "@types/node": "22.15.2",
+    "@types/pg": "8.15.1",
     "typescript": "5.8.3"
+  },
+  "dependencies": {
+    "@js-temporal/polyfill": "0.5.1",
+    "pg": "8.16.0"
   }
 }

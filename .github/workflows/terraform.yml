@@ -1,30 +1,15 @@
-name: Terraform CI
+name: Legacy Terraform archive
 
+# Historical AWS Terraform files are retained for reference only.
+# The zero-cost local/self-hosted architecture has no Terraform CI gate.
 on:
-  pull_request:
-    paths:
-      - 'infra/terraform/**'
-      - '.github/workflows/terraform.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  validate:
+  archive-notice:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        environment: [dev, staging, prod]
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: '1.9.8'
-      - name: Terraform format check
-        run: terraform fmt -check -recursive infra/terraform
-      - name: Terraform init (backend disabled)
-        run: terraform -chdir=infra/terraform/environments/${{ matrix.environment }} init -backend=false
-      - name: Terraform validate
-        run: terraform -chdir=infra/terraform/environments/${{ matrix.environment }} validate
-      # No automatic terraform apply in Phase 1. Production apply requires explicit
-      # approval gates and AWS OIDC role assumption configured by the project owner.
+      - run: echo "Terraform is archived and is not part of the Memento local deployment."

@@ -1,4 +1,11 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import type { AuthService } from '@memento/auth';
+import type { LifecycleStore } from '@memento/scheduler';
+import { registerAuthRoutes } from './auth-routes.js';
+import { registerLifecycleRoutes } from './lifecycle-routes.js';
+import { registerDeviceRoutes } from './device-routes.js';
+import type { CommandStore, DeviceStore } from '@memento/devices';
+import type { SyncStore } from '@memento/sync';
 import { randomUUID } from 'node:crypto';
 import type { ApiEnv } from './config/env.js';
 
@@ -6,33 +13,31 @@ export interface ReadinessCheckResult {
   readonly status: 'ready' | 'not_ready';
   readonly dependencies: {
     readonly database: 'configured' | 'unconfigured' | 'unreachable';
-    readonly queue: 'configured' | 'unconfigured' | 'unreachable';
-    readonly auth: 'configured' | 'unconfigured';
+    readonly jobs: 'not_implemented' | 'ready' | 'unreachable';
+    readonly auth: 'not_implemented' | 'ready';
   };
 }
 
 export interface BuildAppOptions {
   readonly env: ApiEnv;
+  readonly auth?: AuthService;
+  readonly lifecycle?: LifecycleStore;
+  readonly devices?: DeviceStore;
+  readonly sync?: SyncStore;
+  readonly commands?: CommandStore;
   readonly checkReadiness?: () => Promise<ReadinessCheckResult>;
 }
 
 const defaultReadinessCheck = (env: ApiEnv) => async (): Promise<ReadinessCheckResult> => {
   const databaseConfigured = Boolean(env.DATABASE_URL && env.DATABASE_URL.trim().length > 0);
-  const queueConfigured = Boolean(
-    env.SQS_EXPIRATION_QUEUE_URL && env.SQS_EXPIRATION_QUEUE_URL.trim().length > 0,
-  );
-  const authConfigured = Boolean(
-    env.COGNITO_USER_POOL_ID && env.COGNITO_APP_CLIENT_ID,
-  );
-
-  const ready = databaseConfigured && queueConfigured;
+  // A configured URL is not proof of a reachable database or implemented worker/auth.
 
   return {
-    status: ready ? 'ready' : 'not_ready',
+    status: 'not_ready',
     dependencies: {
       database: databaseConfigured ? 'configured' : 'unconfigured',
-      queue: queueConfigured ? 'configured' : 'unconfigured',
-      auth: authConfigured ? 'configured' : 'unconfigured',
+      jobs: 'not_implemented',
+      auth: 'not_implemented',
     },
   };
 };
@@ -42,9 +47,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const checkReadiness = options.checkReadiness ?? defaultReadinessCheck(env);
 
   const app = Fastify({
+    bodyLimit: 8192,
+    disableRequestLogging: true,
     genReqId: (req) => {
       const incoming = req.headers['x-request-id'];
-      if (typeof incoming === 'string' && incoming.trim().length > 0) {
+      if (typeof incoming === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incoming)) {
         return incoming.trim();
       }
       return randomUUID();
@@ -54,6 +61,11 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       redact: {
         paths: [
           'req.headers.authorization',
+          'req.headers.cookie',
+          'res.headers.set-cookie',
+          'body.password',
+          'body.newPassword',
+          'body.token',
           'req.headers["x-memento-signature"]',
           'body.displayName',
           'body.locatorCiphertext',
@@ -70,7 +82,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
 
   app.setErrorHandler((error, request, reply) => {
-    request.log.error({ err: error, requestId: request.id }, 'Unhandled API error');
+    request.log.error({ requestId: request.id }, 'Unhandled API error');
     reply.status(500).send({
       error: {
         code: 'INTERNAL_ERROR',
@@ -108,13 +120,18 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     });
   });
 
-  // Protected /v1 routes fail closed during Phase 1 while Cognito JWT verification
-  // is implemented in Phase 2 (BE-002).
+  if (options.auth) registerAuthRoutes(app, options.auth, process.env.AUTH_ALLOWED_ORIGIN ?? 'http://localhost:3000', process.env.AUTH_ALLOW_LOOPBACK_HTTP !== 'true');
+  if (options.auth && options.lifecycle) {
+    registerLifecycleRoutes(app, options.auth, options.lifecycle, process.env.AUTH_ALLOWED_ORIGIN ?? 'http://localhost:3000');
+  }
+  if (options.auth && options.devices) {
+    registerDeviceRoutes(app, options.auth, options.devices, process.env.AUTH_ALLOWED_ORIGIN ?? 'http://localhost:3000', options.sync, options.commands);
+  }
   app.all('/v1/*', async (request, reply) => {
     return reply.status(501).send({
       error: {
         code: 'NOT_IMPLEMENTED',
-        message: 'Authentication and /v1 endpoints are not yet enabled in Phase 1.',
+        message: 'This endpoint is unavailable.',
       },
       requestId: request.id,
     });

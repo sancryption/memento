@@ -9,6 +9,8 @@ on:
       - 'packages/test-fixtures/**'
       - 'scripts/**'
       - '.env.example'
+      - '.gitleaksignore'
+      - 'infra/docker/**'
       - '.github/workflows/contracts.yml'
   push:
     branches: [main]
@@ -25,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
@@ -32,9 +36,18 @@ jobs:
         run: node scripts/validate-contracts/validate.mjs
       - name: Check generated client drift
         run: node scripts/generate-clients/generate.mjs --check
+      - name: Verify cross-platform client generation
+        run: node --test scripts/generate-clients/generate.test.mjs
       - name: Verify safe default feature flags and fail-closed guards
         run: node scripts/security/check-defaults.mjs
+      - name: Validate local Compose topology
+        run: docker compose -f infra/docker/docker-compose.yml config --quiet
       - name: Secret scanning (gitleaks)
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.24.3
+      # The action reads only the first page of PR commits. Include every ref
+      # so later commits in long PRs cannot fall outside the scan range.
+      - name: Scan complete Git history for secrets
+        run: gitleaks git --redact --log-opts="--all" .

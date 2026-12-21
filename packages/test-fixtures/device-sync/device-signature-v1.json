@@ -1,0 +1,37 @@
+{
+  "request": {
+    "method": "post",
+    "target": "/v1/devices/a%2Fb?z=%C3%A9&a=one%20two",
+    "deviceId": "10000000-0000-4000-8000-000000000001",
+    "keyId": "vector-key-1",
+    "timestamp": "1800000000123",
+    "nonce": "ERERERERERERERERERERERERERERERERERERERERERE"
+  },
+  "body": "{ \"label\": \"café\", \"enabled\": true }\n",
+  "bodySha256": "f42bc0e82e5f532eaad47ba559018305d9bb88e00ba3bd4c9429ad7a2cf8f9bc",
+  "canonical": "memento-device-signature-v1\nPOST\n/v1/devices/a%2Fb\na=one%20two&z=%C3%A9\n10000000-0000-4000-8000-000000000001\nvector-key-1\n1800000000123\nERERERERERERERERERERERERERERERERERERERERERE\nf42bc0e82e5f532eaad47ba559018305d9bb88e00ba3bd4c9429ad7a2cf8f9bc",
+  "publicKey": "_o-Nu8_GyuLyM3Chb2EctsCHokUM_51tpPY4CN2qFto",
+  "signature": "hV-Cpa63128L_b3jmeIi9Z3qFV6KVVPfxhpSCGz3SqRpndIx0e-CiZwJMO4wQmO-bMKa0vDVNOjC3JbPM6iNBg",
+  "cursorCases": [
+    {
+      "name": "replay for same device",
+      "outcome": "VALID"
+    },
+    {
+      "name": "another device",
+      "outcome": "SYNC_CURSOR_INVALID"
+    },
+    {
+      "name": "another account",
+      "outcome": "SYNC_CURSOR_INVALID"
+    },
+    {
+      "name": "expired",
+      "outcome": "SYNC_CURSOR_INVALID"
+    },
+    {
+      "name": "tampered",
+      "outcome": "SYNC_CURSOR_INVALID"
+    }
+  ]
+}

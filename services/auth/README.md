@@ -1,6 +1,5 @@
 # @memento/auth
 
-Amazon Cognito integration, user bootstrap, verified-email checks, recent-auth enforcement, export, and account deletion workflow.
+The foundational authentication implementation lives in `service.ts`, with Argon2id password hashing, Ed25519 access tokens, rotating refresh families, local verification/reset delivery, recent-auth checks and an encrypted idempotency ledger. The API imports this service through package exports. `index.ts` retains the old explicitly unavailable interface for compatibility; it is not a fallback identity provider.
 
-- **Target phase:** Phase 2 (BE-002)
-- **Phase 1 status:** Module boundary created; all operations fail closed.
+Runtime PostgreSQL access uses only the authentication role, with no superuser or RLS bypass. Local setup and private mailbox instructions are in `docs/operations/local-authentication.md`. Runtime verification remains required before claiming availability.

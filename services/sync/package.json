@@ -9,10 +9,17 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src tests",
-    "test": "node --test tests/*.test.mjs",
-    "test:unit": "node --test tests/*.test.mjs"
+    "test": "pnpm build && node --test tests/*.test.mjs",
+    "test:unit": "pnpm build && node --test tests/*.test.mjs"
   },
   "devDependencies": {
+    "@types/node": "22.15.2",
+    "@types/pg": "8.15.1",
     "typescript": "5.8.3"
+  },
+  "dependencies": {
+    "@memento/devices": "workspace:*",
+    "@memento/scheduler": "workspace:*",
+    "pg": "8.16.0"
   }
 }
