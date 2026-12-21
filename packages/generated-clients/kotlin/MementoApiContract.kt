@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: d99e8ba0f552f116
+// Contract hash: 13ef1fd496ef2719
 package com.memento.generated
 
 enum class Platform {
@@ -183,6 +183,47 @@ data class LifecycleDecisionEnvelope(
     val data: LifecycleDecisionDto,
     val requestId: String
 )
+
+data class LifecycleReviewItemDto(
+    val itemId: String,
+    val expectedVersion: Int,
+    val expiresAt: String,
+    val decisionTimezone: String,
+    val byteSize: String?,
+    val availability: String
+)
+
+data class LifecycleReviewDto(
+    val batchId: String,
+    val deviceId: String,
+    val reviewDate: String,
+    val totalCount: Int,
+    val knownTotalBytes: String,
+    val unknownSizeCount: Int,
+    val items: List<LifecycleReviewItemDto>,
+    val nextCursor: String?
+)
+
+data class LifecycleReviewEnvelope(
+    val data: LifecycleReviewDto,
+    val requestId: String
+)
+
+data class LifecycleReviewReferenceDto(
+    val batchId: String,
+    val deviceId: String,
+    val reviewDate: String
+)
+
+data class LifecycleReviewListDto(
+    val items: List<LifecycleReviewReferenceDto>,
+    val nextCursor: String?
+)
+
+data class LifecycleReviewListEnvelope(
+    val data: LifecycleReviewListDto,
+    val requestId: String
+)
 interface MementoAuthTransport { suspend fun <T> post(path: String, body: Any?, accessToken: String?, idempotencyKey: String, responseType: Class<T>): T; suspend fun <T> get(path: String, accessToken: String, responseType: Class<T>): T }
 class MementoAuthClient(private val transport: MementoAuthTransport) {
     suspend fun registerAccount(body: Credentials, accessToken: String? = null, idempotencyKey: String = java.util.UUID.randomUUID().toString()): AcceptedDto = transport.post("/auth/register", body, accessToken, idempotencyKey, AcceptedDto::class.java)
@@ -198,7 +239,7 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "d99e8ba0f552f116"
+    const val CONTRACT_HASH = "13ef1fd496ef2719"
     val OPERATIONS: List<String> = listOf(
         "getHealth",
         "getReadiness",
@@ -230,6 +271,7 @@ object MementoApiContract {
         "keepMediaForever",
         "listCalendar",
         "getCalendarDate",
+        "listOpenLifecycleReviews",
         "createCleanupBatch",
         "getCleanupBatch",
         "confirmCleanup",

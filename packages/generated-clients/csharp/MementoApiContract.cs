@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: d99e8ba0f552f116
+// Contract hash: 13ef1fd496ef2719
 namespace Memento.Generated;
 
 public enum Platform
@@ -196,6 +196,47 @@ public sealed record LifecycleDecisionEnvelope(
     LifecycleDecisionDto data,
     string requestId
 );
+
+public sealed record LifecycleReviewItemDto(
+    string itemId,
+    int expectedVersion,
+    string expiresAt,
+    string decisionTimezone,
+    string? byteSize,
+    string availability
+);
+
+public sealed record LifecycleReviewDto(
+    string batchId,
+    string deviceId,
+    string reviewDate,
+    int totalCount,
+    string knownTotalBytes,
+    int unknownSizeCount,
+    LifecycleReviewItemDto[] items,
+    string? nextCursor
+);
+
+public sealed record LifecycleReviewEnvelope(
+    LifecycleReviewDto data,
+    string requestId
+);
+
+public sealed record LifecycleReviewReferenceDto(
+    string batchId,
+    string deviceId,
+    string reviewDate
+);
+
+public sealed record LifecycleReviewListDto(
+    LifecycleReviewReferenceDto[] items,
+    string? nextCursor
+);
+
+public sealed record LifecycleReviewListEnvelope(
+    LifecycleReviewListDto data,
+    string requestId
+);
 public interface IMementoAuthTransport { System.Threading.Tasks.Task<T> Post<T>(string path, object? body, string? accessToken, string idempotencyKey); System.Threading.Tasks.Task<T> Get<T>(string path, string accessToken); }
 public sealed class MementoAuthClient(IMementoAuthTransport transport) {
     public System.Threading.Tasks.Task<AcceptedDto> registerAccount(Credentials body, string? accessToken = null, string? idempotencyKey = null) => transport.Post<AcceptedDto>("/auth/register", body, accessToken, idempotencyKey ?? System.Guid.NewGuid().ToString());
@@ -212,7 +253,7 @@ public sealed class MementoAuthClient(IMementoAuthTransport transport) {
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "d99e8ba0f552f116";
+    public const string ContractHash = "13ef1fd496ef2719";
     public static readonly string[] Operations =
     [
         "getHealth",
@@ -245,6 +286,7 @@ public static class MementoApiContract
         "keepMediaForever",
         "listCalendar",
         "getCalendarDate",
+        "listOpenLifecycleReviews",
         "createCleanupBatch",
         "getCleanupBatch",
         "confirmCleanup",

@@ -42,6 +42,66 @@
         "data": { "$ref": "#/$defs/LifecycleDecisionDto" },
         "requestId": { "type": "string", "format": "uuid" }
       }
+    },
+    "LifecycleReviewItemDto": {
+      "type": "object",
+      "required": ["itemId", "expectedVersion", "expiresAt", "decisionTimezone", "byteSize", "availability"],
+      "properties": {
+        "itemId": { "type": "string", "format": "uuid" },
+        "expectedVersion": { "type": "integer" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "decisionTimezone": { "type": "string" },
+        "byteSize": { "type": ["string", "null"], "pattern": "^[0-9]+$" },
+        "availability": { "type": "string", "enum": ["PENDING", "DEVICE_OFFLINE", "WAITING_FOR_DEVICE", "PERMISSION_REQUIRED", "MISSING", "PROTECTED", "DEVICE_REVOKED"] }
+      }
+    },
+    "LifecycleReviewDto": {
+      "type": "object",
+      "description": "Versioned review metadata. Pending or offline items remain visible. This response provides no local-operation authorization.",
+      "required": ["batchId", "deviceId", "reviewDate", "totalCount", "knownTotalBytes", "unknownSizeCount", "items", "nextCursor"],
+      "properties": {
+        "batchId": { "type": "string", "format": "uuid" },
+        "deviceId": { "type": "string", "format": "uuid" },
+        "reviewDate": { "type": "string", "format": "date" },
+        "totalCount": { "type": "integer" },
+        "knownTotalBytes": { "type": "string", "pattern": "^[0-9]+$" },
+        "unknownSizeCount": { "type": "integer" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/LifecycleReviewItemDto" } },
+        "nextCursor": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "LifecycleReviewEnvelope": {
+      "type": "object",
+      "required": ["data", "requestId"],
+      "properties": {
+        "data": { "$ref": "#/$defs/LifecycleReviewDto" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "LifecycleReviewReferenceDto": {
+      "type": "object",
+      "required": ["batchId", "deviceId", "reviewDate"],
+      "properties": {
+        "batchId": { "type": "string", "format": "uuid" },
+        "deviceId": { "type": "string", "format": "uuid" },
+        "reviewDate": { "type": "string", "format": "date" }
+      }
+    },
+    "LifecycleReviewListDto": {
+      "type": "object",
+      "required": ["items", "nextCursor"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/LifecycleReviewReferenceDto" } },
+        "nextCursor": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "LifecycleReviewListEnvelope": {
+      "type": "object",
+      "required": ["data", "requestId"],
+      "properties": {
+        "data": { "$ref": "#/$defs/LifecycleReviewListDto" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
     }
   }
 }

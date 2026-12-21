@@ -23,6 +23,10 @@ const primitiveTypes = {
 
 function lifecycleType(property, language) {
   const type = Array.isArray(property.type) ? property.type[0] : property.type;
+  if (type === 'array') {
+    const item = lifecycleType(property.items, language);
+    return language === 'kt' ? `List<${item}>` : `${item}[]`;
+  }
   if (property.$ref) return property.$ref.split('/').at(-1);
   if (language === 'ts' && property.enum) return property.enum.map((v) => JSON.stringify(v)).join(' | ');
   return primitiveTypes[language][type];

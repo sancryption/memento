@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: d99e8ba0f552f116
+// Contract hash: 13ef1fd496ef2719
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -100,6 +100,47 @@ export interface LifecycleDecisionEnvelope {
   readonly data: LifecycleDecisionDto;
   readonly requestId: string;
 }
+
+export interface LifecycleReviewItemDto {
+  readonly itemId: string;
+  readonly expectedVersion: number;
+  readonly expiresAt: string;
+  readonly decisionTimezone: string;
+  readonly byteSize: string | null;
+  readonly availability: "PENDING" | "DEVICE_OFFLINE" | "WAITING_FOR_DEVICE" | "PERMISSION_REQUIRED" | "MISSING" | "PROTECTED" | "DEVICE_REVOKED";
+}
+
+export interface LifecycleReviewDto {
+  readonly batchId: string;
+  readonly deviceId: string;
+  readonly reviewDate: string;
+  readonly totalCount: number;
+  readonly knownTotalBytes: string;
+  readonly unknownSizeCount: number;
+  readonly items: LifecycleReviewItemDto[];
+  readonly nextCursor: string | null;
+}
+
+export interface LifecycleReviewEnvelope {
+  readonly data: LifecycleReviewDto;
+  readonly requestId: string;
+}
+
+export interface LifecycleReviewReferenceDto {
+  readonly batchId: string;
+  readonly deviceId: string;
+  readonly reviewDate: string;
+}
+
+export interface LifecycleReviewListDto {
+  readonly items: LifecycleReviewReferenceDto[];
+  readonly nextCursor: string | null;
+}
+
+export interface LifecycleReviewListEnvelope {
+  readonly data: LifecycleReviewListDto;
+  readonly requestId: string;
+}
 export class MementoAuthClient {
   constructor(private readonly baseUrl: string, private readonly fetcher: typeof fetch = fetch) {}
   private async request<T>(path: string, body: unknown, accessToken?: string, idempotencyKey?: string, method = 'POST'): Promise<T> {
@@ -150,6 +191,7 @@ export const MEMENTO_API_OPERATIONS = [
   'keepMediaForever',
   'listCalendar',
   'getCalendarDate',
+  'listOpenLifecycleReviews',
   'createCleanupBatch',
   'getCleanupBatch',
   'confirmCleanup',

@@ -346,6 +346,19 @@ paths:
         '200':
           $ref: '#/components/responses/OkEnvelope'
   /cleanup-batches:
+    get:
+      operationId: listOpenLifecycleReviews
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Open device-scoped reviews including overdue items
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/LifecycleReviewListEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       operationId: createCleanupBatch
       parameters:
@@ -360,9 +373,14 @@ paths:
       operationId: getCleanupBatch
       parameters:
         - $ref: '#/components/parameters/BatchId'
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          $ref: '#/components/responses/OkEnvelope'
+          description: Open device-scoped lifecycle review and current pending membership
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/LifecycleReviewEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
   /cleanup-batches/{id}/confirm:
