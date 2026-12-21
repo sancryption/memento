@@ -1,6 +1,8 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { AuthService } from '@memento/auth';
+import type { LifecycleStore } from '@memento/scheduler';
 import { registerAuthRoutes } from './auth-routes.js';
+import { registerLifecycleRoutes } from './lifecycle-routes.js';
 import { randomUUID } from 'node:crypto';
 import type { ApiEnv } from './config/env.js';
 
@@ -16,6 +18,7 @@ export interface ReadinessCheckResult {
 export interface BuildAppOptions {
   readonly env: ApiEnv;
   readonly auth?: AuthService;
+  readonly lifecycle?: LifecycleStore;
   readonly checkReadiness?: () => Promise<ReadinessCheckResult>;
 }
 
@@ -112,12 +115,14 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   });
 
   if (options.auth) registerAuthRoutes(app, options.auth, process.env.AUTH_ALLOWED_ORIGIN ?? 'http://localhost:3000', process.env.AUTH_ALLOW_LOOPBACK_HTTP !== 'true');
-  // Product routes remain unavailable during the foundation gate.
+  if (options.auth && options.lifecycle) {
+    registerLifecycleRoutes(app, options.auth, options.lifecycle, process.env.AUTH_ALLOWED_ORIGIN ?? 'http://localhost:3000');
+  }
   app.all('/v1/*', async (request, reply) => {
     return reply.status(501).send({
       error: {
         code: 'NOT_IMPLEMENTED',
-        message: 'Authentication and /v1 endpoints are not yet enabled in Phase 1.',
+        message: 'This endpoint is unavailable.',
       },
       requestId: request.id,
     });

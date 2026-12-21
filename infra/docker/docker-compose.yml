@@ -31,6 +31,7 @@ services:
       PGDATABASE: ${POSTGRES_DB:-memento}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-local_auth_only}
       WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD:-local_worker_only}
+      LIFECYCLE_DB_PASSWORD: ${LIFECYCLE_DB_PASSWORD:-local_lifecycle_only}
     depends_on:
       postgres:
         condition: service_healthy
@@ -49,6 +50,7 @@ services:
       AUTH_AUDIENCE: memento-local
       AUTH_EMAIL_DELIVERY: local-file
       AUTH_DATABASE_URL: postgresql://memento_auth_login:${AUTH_DB_PASSWORD:-local_auth_only}@postgres:5432/${POSTGRES_DB:-memento}
+      LIFECYCLE_DATABASE_URL: postgresql://memento_lifecycle_login:${LIFECYCLE_DB_PASSWORD:-local_lifecycle_only}@postgres:5432/${POSTGRES_DB:-memento}
       AUTH_SIGNING_KEY_FILE: /run/memento/auth.key
       AUTH_KEY_ID: local-1
       AUTH_LOCAL_MAILBOX_DIR: /run/memento/mailbox
@@ -66,13 +68,13 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3001/health || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 6
     networks: [memento_internal]
 
-  # Database-only foundation worker; product handlers are not enabled.
+  # Database-only worker. Expiration creates device-scoped review work.
   worker:
     build:
       context: ../..

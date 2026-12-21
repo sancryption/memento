@@ -55,7 +55,10 @@ jobs:
       - name: Validate Prisma schema
         run: pnpm --filter @memento/database validate
       - name: Rehearse empty-scaffold migration and tenant denial
-        run: node --test database/schema-static.test.mjs database/migration.test.mjs
+        run: |
+          node --test database/schema-static.test.mjs database/migration.test.mjs
+          node --test database/runtime-roles.test.mjs
+          pnpm --filter @memento/database exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - name: Validate local Compose topology
         run: docker compose -f infra/docker/docker-compose.yml config --quiet
       - name: Build services in dependency order
@@ -66,6 +69,13 @@ jobs:
         run: pnpm --filter "./services/*" test:unit
       - name: Authentication route integration
         run: pnpm --filter @memento/api test:integration
+      - name: Lifecycle integration on a disposable migrated database
+        env:
+          TEST_LIFECYCLE_DATABASE_URL: postgresql://memento:memento_ci_only@localhost:5432/memento_lifecycle_test
+        run: |
+          DATABASE_URL="$TEST_LIFECYCLE_DATABASE_URL" pnpm --filter @memento/database exec prisma migrate deploy --schema prisma/schema.prisma
+          pnpm --filter @memento/scheduler exec node --test tests/lifecycle-postgres.test.mjs
+          pnpm --filter @memento/api exec node --test tests/integration/lifecycle.test.mjs
       - name: Verify generated authentication clients and local security defaults
         run: |
           pnpm contracts:validate

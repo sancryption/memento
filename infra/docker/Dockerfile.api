@@ -4,11 +4,13 @@ WORKDIR /app
 RUN apk add --no-cache python3 make g++ && corepack enable
 COPY package.json pnpm-workspace.yaml tsconfig.base.json ./
 COPY services/auth/package.json ./services/auth/
+COPY services/scheduler/package.json ./services/scheduler/
 COPY services/api/package.json ./services/api/
 RUN pnpm install --filter @memento/api... --no-frozen-lockfile
 COPY services/auth ./services/auth
+COPY services/scheduler ./services/scheduler
 COPY services/api ./services/api
-RUN pnpm --filter @memento/auth build && pnpm --filter @memento/api build
+RUN pnpm --filter @memento/auth build && pnpm --filter @memento/scheduler build && pnpm --filter @memento/api build
 ENV NODE_ENV=production
 USER node
 EXPOSE 3001

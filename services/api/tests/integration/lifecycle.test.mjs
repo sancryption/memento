@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import test from 'node:test';
+import { Pool } from 'pg';
+import { AuthService } from '@memento/auth';
+import { LocalSecretDelivery } from '@memento/auth/delivery';
+import { issueAccessToken } from '@memento/auth/tokens';
+import { LifecycleStore } from '@memento/scheduler';
+import { buildApp } from '../../dist/app.js';
+import { loadApiEnv } from '../../dist/config/env.js';
+
+const url = process.env.TEST_LIFECYCLE_DATABASE_URL;
+
+test('authenticated lifecycle routes enforce origin, tenant ownership, versions, and fail-closed cleanup', { skip: !url }, async () => {
+  const admin = new Pool({ connectionString: url });
+  const authPool = new Pool({ connectionString: url, options: '-c role=memento_auth' });
+  const lifecyclePool = new Pool({ connectionString: url, options: '-c role=memento_lifecycle' });
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const auth = new AuthService(authPool, {
+    privateKey, publicKeys: new Map([['test-key', publicKey]]), kid: 'test-key',
+    issuer: 'local', audience: 'test', mailbox: new LocalSecretDelivery(tmpdir()),
+  });
+  const app = buildApp({
+    env: loadApiEnv({ NODE_ENV: 'test', LOG_LEVEL: 'fatal' }),
+    auth, lifecycle: new LifecycleStore(lifecyclePool),
+  });
+  const itemId = randomUUID();
+  const idempotencyKey = randomUUID();
+  const request = { expectedVersion: 1, preset: '1_HOUR', decisionTimezone: 'America/New_York' };
+  async function createPrincipal() {
+    const userId = randomUUID();
+    const sessionId = randomUUID();
+    await admin.query('INSERT INTO "User" (id,email,"emailVerifiedAt") VALUES ($1,$2,now())',
+      [userId, `${userId}@example.invalid`]);
+    await admin.query(`
+      INSERT INTO "AuthSession" (id,"userId","refreshTokenHash","tokenFamilyId","expiresAt")
+      VALUES ($1,$2,$3,$4,now()+interval '1 hour')
+    `, [sessionId, userId, randomUUID(), randomUUID()]);
+    return { userId, sessionId, token: issueAccessToken(privateKey, 'test-key', userId, sessionId, 'local', 'test') };
+  }
+  try {
+    const owner = await createPrincipal();
+    const foreign = await createPrincipal();
+    await admin.query(`
+      INSERT INTO "MediaItem" (id,"userId","displayNameCiphertext","mediaType","contentIdentity",state)
+      VALUES ($1,$2,'fixture-ciphertext','IMAGE',$3,'AWAITING_DECISION')
+    `, [itemId, owner.userId, randomUUID()]);
+    const patch = (token, headers = {}, payload = request) => app.inject({
+      method: 'PATCH', url: `/v1/media/${itemId}/expiration`,
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
+      payload,
+    });
+    assert.equal((await patch(undefined)).statusCode, 401);
+    assert.equal((await patch(owner.token, { origin: 'http://invalid.example' })).statusCode, 403);
+    assert.equal((await patch(owner.token)).statusCode, 400);
+    assert.equal((await patch(foreign.token, { 'idempotency-key': idempotencyKey })).statusCode, 404);
+    const result = await patch(owner.token, { 'idempotency-key': idempotencyKey });
+    assert.equal(result.statusCode, 200, result.body);
+    assert.equal(result.json().data.version, 2);
+    assert.equal(result.json().data.state, 'ACTIVE');
+    assert.deepEqual((await patch(owner.token, { 'idempotency-key': idempotencyKey })).json().data, result.json().data);
+    assert.equal((await patch(owner.token, { 'idempotency-key': randomUUID() })).json().error.code, 'STALE_VERSION');
+    assert.equal((await patch(owner.token, { 'idempotency-key': idempotencyKey },
+      { ...request, preset: '3_HOURS' })).json().error.code, 'IDEMPOTENCY_CONFLICT');
+    const reviews = await app.inject({
+      method: 'GET', url: '/v1/cleanup-batches', headers: { authorization: `Bearer ${owner.token}` },
+    });
+    assert.equal(reviews.statusCode, 200);
+    assert.deepEqual(reviews.json().data, { items: [], nextCursor: null });
+    assert.equal((await app.inject({
+      method: 'POST', url: `/v1/cleanup-batches/${randomUUID()}/confirm`,
+      headers: { authorization: `Bearer ${owner.token}` }, payload: {},
+    })).statusCode, 501);
+    await admin.query('UPDATE "AuthSession" SET "revokedAt"=now() WHERE id=$1', [owner.sessionId]);
+    assert.equal((await patch(owner.token, { 'idempotency-key': idempotencyKey })).statusCode, 401);
+  } finally {
+    await app.close();
+    await Promise.all([admin.end(), authPool.end(), lifecyclePool.end()]);
+  }
+});
