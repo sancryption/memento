@@ -31,7 +31,8 @@
         "^build"
       ],
       "env": [
-        "TEST_DATABASE_URL"
+        "TEST_DATABASE_URL",
+        "TEST_LIFECYCLE_DATABASE_URL"
       ]
     },
     "test:unit": {
@@ -39,7 +40,8 @@
         "^build"
       ],
       "env": [
-        "TEST_DATABASE_URL"
+        "TEST_DATABASE_URL",
+        "TEST_LIFECYCLE_DATABASE_URL"
       ]
     },
     "test:integration": {
@@ -48,7 +50,8 @@
         "^build"
       ],
       "env": [
-        "TEST_DATABASE_URL"
+        "TEST_DATABASE_URL",
+        "TEST_LIFECYCLE_DATABASE_URL"
       ]
     },
     "contracts:validate": {
