@@ -115,6 +115,8 @@ enum VaultStorageKind {
 }
 
 model User {
+ deviceRegistrationChallenges DeviceRegistrationChallenge[]
+ deviceRequestReceipts DeviceRequestReceipt[]
 timezone String @default("UTC")
 locale String @default("en-US")
 deletedAt DateTime? @db.Timestamptz(6)
@@ -187,9 +189,12 @@ model AuthSession {
   revokedAt        DateTime? @db.Timestamptz(6)
   recentAuthAt     DateTime? @db.Timestamptz(6)
   user             User      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  deviceId         String?   @db.Uuid
+  device           Device?   @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([userId, revokedAt, expiresAt])
   @@index([userId, tokenFamilyId])
+  @@index([userId, deviceId])
 
  @@unique([userId, id])
 
@@ -283,6 +288,8 @@ objectVersion Int @default(1)
 }
 
 model Device {
+ sessions AuthSession[]
+ previousKeys DevicePreviousKey[]
 name String
 platformVersion String
 appVersion String
@@ -607,8 +614,11 @@ model SyncEvent {
  sequence BigInt?
  eventType String
  payloadCiphertext String
+ metadata Json?
+ requestHash String? @db.VarChar(64)
  @@unique([userId, deviceId, clientEventId, direction])
  @@index([userId, sequence])
+ @@unique([userId, sequence])
 
  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
@@ -632,7 +642,12 @@ model DeviceCommand {
  deliveredAt DateTime? @db.Timestamptz(6)
  acknowledgedAt DateTime? @db.Timestamptz(6)
  resultEventId String? @db.Uuid
+ envelope Json?
+ acknowledgement Json?
+ acknowledgementEventId String? @db.Uuid
  @@unique([userId, idempotencyKey])
+ @@unique([userId, acknowledgementEventId])
+ @@index([userId, deviceId, status, expiresAt])
 
  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
@@ -701,8 +716,11 @@ model DeviceNonce {
  createdAt DateTime @default(now()) @db.Timestamptz(6)
  deviceId String @db.Uuid
  nonce String
+ keyId String @default("") @db.VarChar(128)
  expiresAt DateTime @db.Timestamptz(6)
- @@unique([userId, deviceId, nonce])
+ @@unique([userId, deviceId, keyId, nonce])
+ @@index([userId, expiresAt])
+ @@index([expiresAt])
 
  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
@@ -710,6 +728,48 @@ model DeviceNonce {
 
  deviceIdRef Device @relation("DeviceNoncedeviceId", fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
 
+}
+
+model DeviceRegistrationChallenge {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ userId String @db.Uuid
+ deviceId String @db.Uuid
+ tokenFamilyId String @db.Uuid
+ keyId String @db.VarChar(128)
+ publicKey String
+ nonce String
+ expiresAt DateTime @db.Timestamptz(6)
+ consumedAt DateTime? @db.Timestamptz(6)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+ @@unique([userId, id])
+ @@index([userId, expiresAt])
+ @@index([expiresAt])
+}
+
+model DeviceRequestReceipt {
+ userId String @db.Uuid
+ scope String
+ idempotencyKey String
+ requestHash String @db.VarChar(64)
+ result Json
+ expiresAt DateTime @db.Timestamptz(6)
+ user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+ @@id([userId, scope, idempotencyKey])
+ @@index([userId, expiresAt])
+ @@index([expiresAt])
+}
+
+model DevicePreviousKey {
+ userId String @db.Uuid
+ deviceId String @db.Uuid
+ keyId String @db.VarChar(128)
+ publicKey String?
+ fingerprint String @db.VarChar(64)
+ expiresAt DateTime @db.Timestamptz(6)
+ revokedAt DateTime? @db.Timestamptz(6)
+ device Device @relation(fields: [userId, deviceId], references: [userId, id], onDelete: Restrict, onUpdate: NoAction)
+ @@id([userId, deviceId, keyId])
+ @@index([userId, fingerprint])
 }
 // System-owned pre-authentication request ledger. It has no tenant payload:
 // fingerprint uses keyed hashing and cached results are encrypted. No tenant role
