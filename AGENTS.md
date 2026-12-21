@@ -18,7 +18,7 @@ Memento is a full production product built incrementally, not an MVP or demo. Pr
 - `services/*`: Fastify/TypeScript with existing API, auth, sync, devices, notifications, scheduler, media, and audit boundaries.
 - `database/prisma`: PostgreSQL 17 and Prisma. Infrastructure: local/self-hosted Docker Compose, PostgreSQL-backed jobs and scheduling, local filesystem storage, and an optional encrypted local vault.
 
-The complete product must build and run without a paid service or external cloud account. Do not make AWS, Cognito, SQS, FCM, SES, S3, paid monitoring, or Terraform a required path. Cloud adapters are optional future work requiring owner approval. No Redis, Kubernetes, Firebase as primary backend, Supabase, Electron, Flutter, or React Native.
+The complete product must build and run without a paid service or external cloud account. Do not make AWS, Cognito, SQS, FCM, SES, S3, paid monitoring, or Terraform a required path. Docker Compose and local services are the required development environment. No cloud account or paid service may be created without explicit owner approval. Existing AWS/Terraform material is archived legacy only; cloud adapters are optional future work requiring owner approval. No Redis, Kubernetes, Firebase as primary backend, Supabase, Electron, Flutter, or React Native.
 
 ## Responsibility split
 

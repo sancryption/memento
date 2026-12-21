@@ -4,4 +4,4 @@
 - Every tenant-owned table MUST carry `user_id` and be protected by application authorization plus PostgreSQL row-level security (RLS) in production.
 - All timestamps are UTC (`timestamptz`); `decision_timezone` stores the IANA zone for calendar semantics.
 - **Expand/contract migrations are mandatory** for zero-downtime production changes.
-- Phase 1 intentionally holds only the validated base schema skeleton. The complete production schema, RLS policies, relationships, and initial migration belong to **Phase 2 (DB-001 / DB-004)**.
+- Phase 2 schema, forced RLS, versioned migration, cross-tenant/service denial and SQL/Prisma drift passed the foundation gate on 21 December 2026; see `docs/architecture/foundation-evidence.md`. Phase 3 is owner-authorized, with its present task limited to planning. Future schema changes require reviewed additive migrations and fresh runtime checks; never rewrite the applied foundation migration or infer verification from scaffolding.
