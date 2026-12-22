@@ -9,7 +9,7 @@ The 20 December 2026 production architecture defines product behavior. The owner
 | 3 | Lifecycle engine, database-backed due work and durable jobs, cleanup review generation; native scheduling remains independent | Signed off. The 30-test PostgreSQL regression suite passed with zero skips. |
 | 4 | Ed25519 device registration, signed commands, replay protection, idempotency, cursor sync, offline inbox/outbox | Backend and protocol verified. Production command creation remains behind the approved confirmation gate. |
 | 5 | Windows detection, stable identity, protected paths, local persistence and scheduler | Implementation verified. Release sign-off is open for the [Windows release matrix](phase-5-windows-release-readiness.md). |
-| 6 | Windows calendar, explicit cleanup review, Recycle Bin trash and restore, receipts | In progress (technical staging/journal hardening verified on isolated NTFS; live cleanup remains disabled; UI, permanent delete, and release checks open) |
+| 6 | Windows calendar, explicit cleanup review, Recycle Bin trash and restore, receipts | Technical implementation complete with documented verification conditions (live cleanup remains disabled; UI, live activation, and OS-setting/environmental checks open) |
 | 7 | Android MediaStore/SAF observation, Room and WorkManager, permission and delay states | Planned |
 | 8 | Android review, system approval, recoverable trash and restore, receipts | Planned |
 | 9 | Web metadata dashboard, authentication, review, device and audit journeys | Planned |
