@@ -174,6 +174,32 @@ public sealed class PhaseFourClient : IDisposable
         return result;
     }
 
+    public async Task<CleanupConfirmationDto> ConfirmCleanupAsync(DeviceCredential device, string accessToken,
+        Guid batchId, ConfirmCleanupRequest confirmation, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        var selected = confirmation.selectedItems.ToDictionary(item => item.itemId, item => item.expectedVersion,
+            StringComparer.Ordinal);
+        if (selected.Count is < 1 or > 50 || selected.Values.Any(version => version is < 1 or >= int.MaxValue) ||
+            confirmation.confirmationText != "MOVE_TO_RECOVERABLE_TRASH" || string.IsNullOrWhiteSpace(idempotencyKey))
+            throw new ArgumentException("INVALID_CLEANUP_CONFIRMATION");
+        var response = await SendAsync<Envelope<CleanupConfirmationDto>>(HttpMethod.Post,
+            $"/v1/cleanup-batches/{batchId:D}/confirm", confirmation, accessToken, idempotencyKey, device, cancellationToken);
+        if (response.Data is not { } result || result.batchId != batchId.ToString("D") ||
+            !Guid.TryParseExact(result.confirmationId, "D", out _) || result.operations is null ||
+            result.operations.Length != selected.Count)
+            throw new IOException("INVALID_CLEANUP_CONFIRMATION");
+        foreach (var operation in result.operations)
+        {
+            if (operation is null || !selected.Remove(operation.itemId, out var version) ||
+                operation.expectedVersion != version + 1 || operation.deviceId != device.DeviceId ||
+                operation.status != "CREATED" || !Guid.TryParseExact(operation.commandId, "D", out _) ||
+                !Guid.TryParseExact(operation.operationId, "D", out _) ||
+                !DateTimeOffset.TryParse(operation.expiresAt, CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                throw new IOException("INVALID_CLEANUP_CONFIRMATION");
+        }
+        return result;
+    }
+
     private static Ed25519PrivateKeyParameters DeviceKey(DeviceCredential device)
     {
         var seed = Base64Url.DecodeFromChars(device.KeySeed);
@@ -261,6 +287,9 @@ public sealed class PhaseFourClient : IDisposable
             "SESSION_REVOKED" or "INVALID_REFRESH_TOKEN" or "REFRESH_REUSE_DETECTED" => "REAUTHENTICATION_REQUIRED",
             "INVALID_ACCESS_TOKEN" => "INVALID_ACCESS_TOKEN",
             "RECENT_AUTH_REQUIRED" => "RECENT_AUTH_REQUIRED",
+            "STALE_VERSION" => "STALE_VERSION",
+            "IDEMPOTENCY_CONFLICT" => "IDEMPOTENCY_CONFLICT",
+            "CLEANUP_UNAVAILABLE" or "CLEANUP_UNSUPPORTED" or "COMMAND_CONFIRMATION_UNAVAILABLE" => "CLEANUP_UNAVAILABLE",
             "INVALID_REGISTRATION_CHALLENGE" or "CHALLENGE_EXPIRED" => "ENROLLMENT_EXPIRED",
             "INVALID_CREDENTIALS" or "EMAIL_UNVERIFIED" => "SIGN_IN_FAILED",
             _ when response.StatusCode == HttpStatusCode.TooManyRequests => "RATE_LIMITED",

@@ -185,6 +185,49 @@ public sealed class WindowsDetectionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CleanupPreflightChecksThePersistedRevisionAndTheCurrentWindowsFile()
+    {
+        var rootId = await SelectAsync(Root);
+        var path = Path.Combine(Root, "cleanup.jpg");
+        File.WriteAllText(path, "observed");
+        await SweepAsync(rootId);
+        clock.Advance(Window);
+        await SweepAsync(rootId);
+
+        var item = (await ItemsAsync()).Single();
+        var preflight = new WindowsCleanupPreflight(store, windows);
+        Task<string?> CheckAsync() => preflight.CheckAsync(item.Id, item.Version, Token);
+        Assert.Null(await CheckAsync());
+        Assert.Equal("STALE_VERSION", await preflight.CheckAsync(item.Id, item.Version + 1, Token));
+        Assert.Equal("PROTECTED", await new WindowsCleanupPreflight(store, new WindowsObservation(Root))
+            .CheckAsync(item.Id, item.Version, Token));
+        await using (var locked = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Equal("LOCKED", await CheckAsync());
+
+        var file = new FileInfo(path);
+        var security = file.GetAccessControl();
+        var original = security.GetSecurityDescriptorBinaryForm();
+        using var identity = WindowsIdentity.GetCurrent();
+        security.AddAccessRule(new FileSystemAccessRule(identity.User!, FileSystemRights.Delete, AccessControlType.Deny));
+        file.SetAccessControl(security);
+        try { Assert.Equal("PERMISSION_DENIED", await CheckAsync()); }
+        finally
+        {
+            var restored = new FileSecurity();
+            restored.SetSecurityDescriptorBinaryForm(original, AccessControlSections.Access);
+            file.SetAccessControl(restored);
+        }
+
+        File.AppendAllText(path, "changed");
+        Assert.Equal("UNSTABLE", await CheckAsync());
+        File.Move(path, Path.Combine(fixture, "original.jpg"));
+        Assert.Equal("MISSING", await CheckAsync());
+        File.WriteAllText(path, "replacement");
+        Assert.Equal("IDENTITY_CHANGED", await CheckAsync());
+        Assert.Equal("replacement", File.ReadAllText(path));
+    }
+
+    [Fact]
     public async Task UnavailableRootRecoversWithoutAdoptingAReplacementDirectory()
     {
         var id = await SelectAsync(Root);

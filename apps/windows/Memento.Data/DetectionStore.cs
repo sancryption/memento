@@ -27,6 +27,7 @@ public sealed class DetectionStore(string databasePath, ILocalSecretProtection p
 
     public string RevealPath(byte[] ciphertext) => protection.Unprotect(ciphertext);
     public string RevealIdentity(LocalWatchRoot root) => protection.Unprotect(root.Identity);
+    public string RevealIdentity(LocalMedia item) => protection.Unprotect(item.Identity);
 
     public async Task<Guid> AddRootAsync(string canonicalPath, string identity, bool recursive,
         Func<string, string, bool> contains, CancellationToken cancellationToken)

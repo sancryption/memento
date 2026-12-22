@@ -10,6 +10,7 @@ public sealed partial class WindowsObservation
 {
     private const uint ReadData = 0x80000000;
     private const uint ReadAttributes = 0x80;
+    private const uint DeleteAccess = 0x00010000;
     private const uint DirectoryFlags = 0x02200000;
     private const uint DirectoryAttribute = 0x10;
     private const uint ReparseAttribute = 0x400;
@@ -97,9 +98,24 @@ public sealed partial class WindowsObservation
 
     public FileObservation Probe(string root, string rootIdentity, string path,
         CancellationToken cancellationToken = default) =>
-        WindowsIoDeadline.Invoke(() => ProbeCore(root, rootIdentity, path), cancellationToken);
+        WindowsIoDeadline.Invoke(() => ProbeCore(root, rootIdentity, path, ReadData | ReadAttributes, share: 1), cancellationToken);
 
-    private FileObservation ProbeCore(string root, string rootIdentity, string path)
+    // A preflight validates what is currently visible. Any adapter must acquire and validate
+    // the target again at the execution boundary before treating a command as executable.
+    public void ValidateCleanupTarget(string root, string rootIdentity, string path, FileObservation expected,
+        CancellationToken cancellationToken = default) =>
+        WindowsIoDeadline.Invoke(() =>
+        {
+            ValidateRootCore(root, rootIdentity);
+            var current = ProbeCore(root, rootIdentity, path, ReadData | ReadAttributes | DeleteAccess, share: 0);
+            if (!string.Equals(expected.Identity, current.Identity, StringComparison.Ordinal))
+                throw new ObservationException(ObservationFailure.IdentityChanged);
+            if (expected.Size != current.Size || expected.ModifiedAt != current.ModifiedAt || expected.CreatedAt != current.CreatedAt)
+                throw new ObservationException(ObservationFailure.Unstable);
+            return true;
+        }, cancellationToken);
+
+    private FileObservation ProbeCore(string root, string rootIdentity, string path, uint access, uint share)
     {
         path = Canonicalize(path);
         if (!Contains(root, path) || IsProtected(path) ||
@@ -107,8 +123,7 @@ public sealed partial class WindowsObservation
             throw new ObservationException(ObservationFailure.UnsafePath);
 
         using var parents = OpenDirectory(root, Path.GetDirectoryName(path)!, rootIdentity);
-        using var file = OpenRelative(parents.Current, Path.GetFileName(path), path,
-            ReadData | ReadAttributes, share: 1, directory: false);
+        using var file = OpenRelative(parents.Current, Path.GetFileName(path), path, access, share, directory: false);
         if (!GetFileInformationByHandle(file, out var metadata))
             throw Error(Marshal.GetLastPInvokeError());
         if (metadata.Links != 1)

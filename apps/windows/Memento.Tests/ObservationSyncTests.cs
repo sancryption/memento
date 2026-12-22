@@ -110,6 +110,47 @@ public sealed class ObservationSyncTests
     }
 
     [Fact]
+    public async Task NativeCleanupConfirmationSendsBothRevisionsAndAcceptsOnlyPendingScopedIntent()
+    {
+        var origin = new Uri("https://example.invalid");
+        var deviceId = Guid.NewGuid().ToString();
+        var device = new DeviceCredential(origin.AbsoluteUri, origin.AbsoluteUri, Guid.NewGuid().ToString(),
+            "test-key", PhaseFourSigning.Encode(RandomNumberGenerator.GetBytes(32)), "fixture-refresh",
+            Guid.NewGuid().ToString(), DeviceId: deviceId);
+        var batchId = Guid.NewGuid();
+        var itemId = Guid.NewGuid().ToString();
+        var operationId = Guid.NewGuid().ToString();
+        var confirmationId = Guid.NewGuid().ToString();
+        var key = Guid.NewGuid().ToString();
+        var confirmation = new ConfirmCleanupRequest([new CleanupSelectionDto(itemId, 3, 5)], "MOVE_TO_RECOVERABLE_TRASH");
+        var responseDevice = deviceId;
+        using var handler = new ResponseHandler(async (request, token) =>
+        {
+            Assert.Equal($"/v1/cleanup-batches/{batchId}/confirm", request.RequestUri!.AbsolutePath);
+            Assert.Equal(key, request.Headers.GetValues("Idempotency-Key").Single());
+            Assert.Equal(deviceId, request.Headers.GetValues("X-Memento-Device-Id").Single());
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(token));
+            var item = body.RootElement.GetProperty("selectedItems")[0];
+            Assert.Equal(3, item.GetProperty("expectedVersion").GetInt32());
+            Assert.Equal(5, item.GetProperty("expectedObservationVersion").GetInt32());
+            var operation = new CleanupOperationAcceptedDto(operationId, operationId, itemId, responseDevice,
+                "CREATED", DateTimeOffset.UtcNow.AddMinutes(15).ToString("O"), 4);
+            return new HttpResponseMessage(HttpStatusCode.Accepted)
+            {
+                Content = JsonContent(JsonSerializer.Serialize(new
+                {
+                    data = new CleanupConfirmationDto(confirmationId, batchId.ToString(), [operation])
+                }))
+            };
+        });
+        using var client = new PhaseFourClient(origin, origin, handler);
+        var result = await client.ConfirmCleanupAsync(device, "fixture", batchId, confirmation, key, default);
+        Assert.Equal("CREATED", Assert.Single(result.operations).status);
+        responseDevice = Guid.NewGuid().ToString();
+        await Assert.ThrowsAsync<IOException>(() => client.ConfirmCleanupAsync(device, "fixture", batchId, confirmation, key, default));
+    }
+
+    [Fact]
     public async Task InboxCheckpointAndConflictedOutboxSurviveRestart()
     {
         var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, $"phase5-sync-{Guid.NewGuid():N}"));

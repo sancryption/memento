@@ -7,7 +7,8 @@ public enum LocationAvailability
 
 public enum ObservationFailure
 {
-    Missing, PermissionDenied, Unavailable, Locked, UnsafePath, IdentityUnavailable, TimedOut
+    Missing, PermissionDenied, Unavailable, Locked, UnsafePath, IdentityUnavailable, TimedOut,
+    IdentityChanged, Unstable
 }
 
 public sealed record FileObservation(string Identity, long Size, DateTimeOffset CreatedAt, DateTimeOffset ModifiedAt);
