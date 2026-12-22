@@ -26,6 +26,7 @@
         "confirmationId":{"type":"string","format":"uuid"},
         "itemId":{"type":"string","format":"uuid"},
         "expectedVersion":{"type":"integer","minimum":1,"maximum":2147483647},
+        "expectedObservationVersion":{"type":"integer","minimum":1,"maximum":2147483647,"description":"Required on Windows cleanup commands and covered by the Windows cleanup command signature. Legacy transport envelopes omit this field."},
         "type":{"type":"string","enum":["TRASH"]},
         "expiresAt":{"type":"string","format":"date-time"},
         "keyId":{"type":"string"},
@@ -43,9 +44,10 @@
         "resultEventId":{"type":"string","format":"uuid"},
         "status":{"type":"string","enum":["SUCCEEDED","FAILED","CANCELLED"]},
         "clientOccurredAt":{"type":"string","format":"date-time"},
+        "executionStartedAt":{"type":"string","format":"date-time","description":"Required for a Windows success receipt. The device must persist the start instant before invoking Windows and enforce the signed command deadline."},
         "expectedVersion":{"type":"integer","minimum":1,"maximum":2147483647},
         "receiptId":{"type":"string","format":"uuid"},
-        "failureReason":{"type":"string","enum":["MISSING","PERMISSION_DENIED","LOCKED","IDENTITY_CHANGED","PLATFORM_CANCELLED","PLATFORM_ERROR"]}
+        "failureReason":{"type":"string","enum":["MISSING","PERMISSION_DENIED","LOCKED","IDENTITY_CHANGED","PLATFORM_CANCELLED","PLATFORM_ERROR","STALE_VERSION","PROTECTED","UNSTABLE","UNSUPPORTED","RESULT_UNCERTAIN"]}
       },
       "description":"A success report requires a stable native operation receipt ID. A failed or cancelled result requires a reason. The request signature authenticates this body."
     },

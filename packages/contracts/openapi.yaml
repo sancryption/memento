@@ -510,9 +510,15 @@ paths:
   /cleanup-batches/{id}/confirm:
     post:
       operationId: confirmCleanup
+      description: This Windows flow requires a signed request from the device that owns the selected items and a valid device-bound session.
       parameters:
         - $ref: '#/components/parameters/BatchId'
         - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SigningDeviceId'
+        - $ref: '#/components/parameters/DeviceKeyId'
+        - $ref: '#/components/parameters/DeviceTimestamp'
+        - $ref: '#/components/parameters/DeviceNonce'
+        - $ref: '#/components/parameters/DeviceSignature'
       requestBody:
         required: true
         content:

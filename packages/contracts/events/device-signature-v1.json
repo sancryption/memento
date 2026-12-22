@@ -6,6 +6,7 @@
   "requestFields": ["protocol", "method", "path", "query", "deviceId", "keyId", "timestamp", "nonce", "bodySha256"],
   "registrationFields": ["memento-device-registration-v1", "userId", "deviceId", "keyId", "publicKey", "expiresAt", "nonce"],
   "commandFields": ["memento-device-command-v1", "commandId", "deviceId", "confirmationId", "itemId", "expectedVersion", "type", "expiresAt", "keyId"],
+  "windowsCleanupCommandFields": ["memento-windows-cleanup-command-v1", "commandId", "deviceId", "confirmationId", "itemId", "expectedVersion", "expectedObservationVersion", "type", "expiresAt", "keyId"],
   "publicKey": { "encoding": "base64url-unpadded", "bytes": 32 },
   "signature": { "encoding": "base64url-unpadded", "bytes": 64 },
   "nonce": { "encoding": "base64url-unpadded", "bytes": 32 },
