@@ -22,6 +22,8 @@ Existing local observations queue during network loss. A remote rejection leaves
 
 ## Verification
 
+Track current release status, the forced restart finding, and the owner or hardware acceptance blockers in [Phase 5 Windows release readiness](phase-5-windows-release-readiness.md). The verification below records the initial implementation run.
+
 ```powershell
 pnpm install --frozen-lockfile
 pnpm contracts:validate
@@ -62,4 +64,4 @@ node --test --test-concurrency=1 database/*.test.mjs \
 
 Use the local item ID, protected locator and Windows identity from the detection database. Treat `LocalMedia.Version` as the local observation revision and the API's lifecycle version as the server decision revision. Both can change independently. The scanner status and sync receipt provide observation evidence only. Phase 6 must enforce its own item-scoped authorization, revalidation, explicit confirmation and platform operation receipt.
 
-Before release, exercise sign-in startup, reboot, forced process termination, sleep/wake, actual remount and sustained watcher overflow on supported Windows installations. Repeat the checked-handle and permission tests on the supported Windows filesystem matrix. Record the packaged/MSIX run once the publisher identity is approved.
+Use the [release readiness matrix](phase-5-windows-release-readiness.md#release-matrix) to close the remaining Windows checks before signing off Phase 5.
