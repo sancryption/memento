@@ -14,6 +14,7 @@ public sealed class MementoLocalDbContext(DbContextOptions<MementoLocalDbContext
     public DbSet<LocalSyncCheckpoint> SyncCheckpoints => Set<LocalSyncCheckpoint>();
     public DbSet<LocalSyncBinding> SyncBindings => Set<LocalSyncBinding>();
     public DbSet<LocalSyncEvent> Inbox => Set<LocalSyncEvent>();
+    public DbSet<LocalCleanupOperation> CleanupOperations => Set<LocalCleanupOperation>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -30,7 +31,21 @@ public sealed class MementoLocalDbContext(DbContextOptions<MementoLocalDbContext
         model.Entity<LocalSyncCheckpoint>().HasKey(row => row.Scope);
         model.Entity<LocalSyncEvent>().HasKey(row => new { row.Scope, row.Id });
         model.Entity<LocalSyncEvent>().HasIndex(row => new { row.Scope, row.Sequence }).IsUnique();
+        model.Entity<LocalCleanupOperation>().HasKey(row => new { row.Scope, row.Id });
+        model.Entity<LocalCleanupOperation>().HasIndex(row => new { row.Scope, row.Acknowledged, row.StartedAt });
     }
+}
+
+public sealed class LocalCleanupOperation
+{
+    public string Scope { get; set; } = "";
+    public Guid Id { get; set; }
+    public string CommandHash { get; set; } = "";
+    public string Command { get; set; } = "";
+    public string StartedAt { get; set; } = "";
+    public byte[]? Evidence { get; set; }
+    public string? Result { get; set; }
+    public bool Acknowledged { get; set; }
 }
 
 public sealed class LocalWatchRoot

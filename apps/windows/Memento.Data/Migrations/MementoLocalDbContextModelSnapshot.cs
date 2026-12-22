@@ -17,6 +17,21 @@ namespace Memento.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
+            modelBuilder.Entity("Memento.Data.LocalCleanupOperation", b =>
+                {
+                    b.Property<string>("Scope").HasColumnType("TEXT");
+                    b.Property<Guid>("Id").HasColumnType("TEXT");
+                    b.Property<bool>("Acknowledged").HasColumnType("INTEGER");
+                    b.Property<string>("Command").IsRequired().HasColumnType("TEXT");
+                    b.Property<string>("CommandHash").IsRequired().HasColumnType("TEXT");
+                    b.Property<byte[]>("Evidence").HasColumnType("BLOB");
+                    b.Property<string>("Result").HasColumnType("TEXT");
+                    b.Property<string>("StartedAt").IsRequired().HasColumnType("TEXT");
+                    b.HasKey("Scope", "Id");
+                    b.HasIndex("Scope", "Acknowledged", "StartedAt");
+                    b.ToTable("CleanupOperations");
+                });
+
             modelBuilder.Entity("Memento.Data.LocalMedia", b =>
                 {
                     b.Property<Guid>("Id")

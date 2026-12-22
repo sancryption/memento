@@ -6,6 +6,7 @@ using System.Text.Json;
 using Memento.Core.Abstractions;
 using Memento.Data;
 using Memento.Generated;
+using Memento.Platform.Windows;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,6 +16,7 @@ public sealed class ObservationSync(DetectionStore store)
 {
     private static readonly TimeSpan Idle = TimeSpan.FromSeconds(5);
     private AuthSessionDto? session;
+    private string? recoveredCleanupScope;
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -57,6 +59,12 @@ public sealed class ObservationSync(DetectionStore store)
         Guid? attemptedObservation = null;
         try
         {
+            var cleanup = new WindowsCleanupJournal(store, new WindowsLocalProtection());
+            if (recoveredCleanupScope != sessionScope)
+            {
+                await cleanup.RecoverInterruptedAsync(sessionScope, DateTimeOffset.UtcNow, cancellationToken);
+                recoveredCleanupScope = sessionScope;
+            }
             using var client = new PhaseFourClient(new Uri(device.Server), new Uri(device.Origin));
             if (session is null || session.userId != device.AccountId ||
                 !DateTimeOffset.TryParse(session.expiresAt, CultureInfo.InvariantCulture, DateTimeStyles.None, out var expires) ||
@@ -70,6 +78,16 @@ public sealed class ObservationSync(DetectionStore store)
                 return Idle;
             }
 
+            try
+            {
+                await cleanup.SendPendingAsync(sessionScope,
+                    (result, token) => client.SendCleanupResultAsync(device, session.accessToken, result, token), cancellationToken);
+            }
+            catch (DeviceResponseException exception) when (exception.Status >= 500 || exception.Status is 400 or 404 or 409)
+            {
+                // Preserve the result for reconnect and keep observation synchronization independent.
+                DetectionLog.Instance.Fault("CLEANUP_ACK_UNAVAILABLE");
+            }
             var page = await client.PullAsync(device, session.accessToken, checkpoint.Cursor, cancellationToken);
             await storage.ApplyPullAsync(sessionScope, page, cancellationToken);
             var sent = 0;

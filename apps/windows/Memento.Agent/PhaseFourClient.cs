@@ -200,6 +200,18 @@ public sealed class PhaseFourClient : IDisposable
         return result;
     }
 
+    internal async Task<DeviceCommandAcknowledgement> SendCleanupResultAsync(DeviceCredential device, string accessToken,
+        DeviceCommandAcknowledgement result, CancellationToken cancellationToken)
+    {
+        if (result.deviceId != device.DeviceId || !Guid.TryParseExact(result.commandId, "D", out var command) ||
+            !Guid.TryParseExact(result.deviceId, "D", out var deviceId) || !Guid.TryParseExact(result.resultEventId, "D", out _))
+            throw new IOException("INVALID_LOCAL_CLEANUP_RESULT");
+        var response = await SendAsync<Envelope<DeviceCommandAcknowledgement>>(HttpMethod.Post,
+            $"/v1/devices/{deviceId:D}/commands/{command:D}/ack", result, accessToken,
+            result.resultEventId, device, cancellationToken);
+        return response.Data ?? throw new IOException("INVALID_CLEANUP_ACKNOWLEDGEMENT");
+    }
+
     private static Ed25519PrivateKeyParameters DeviceKey(DeviceCredential device)
     {
         var seed = Base64Url.DecodeFromChars(device.KeySeed);
