@@ -79,3 +79,9 @@ The 60-page production PDF was recovered outside the checkout. Sections 10–12 
 ## Phase 4 owner decisions
 
 The owner approved `memento-device-signature-v1` and typed, nonsensitive lifecycle metadata without a client-ciphertext event format. Production executable command creation remains gated on a confirmed, versioned cleanup flow. See the [Phase 4 handoff](phase-4-device-sync-handoff.md) for protocol, offline behavior and rollout.
+
+## Phase 5 Windows observation decisions
+
+- Approved on 22 December 2026. Extend the existing signed device sync endpoints with typed media observations. Local item IDs are opaque random identifiers. Upload media category, byte count, timestamps and availability. Names, locators, operating-system file IDs, thumbnails, bytes and ciphertext stay off the wire.
+- Approved on 22 December 2026. Use a focused Windows image and video extension allowlist. The list and local assumptions are recorded in the [Phase 5 handoff](phase-5-windows-detection-handoff.md).
+- Decide how an owner can explicitly associate unsent observations with a replacement device after revocation. Reauthentication for the same active device preserves its outbox. Revoked-device observations remain local pending that decision.

@@ -8,7 +8,7 @@ The 20 December 2026 production architecture defines product behavior. The owner
 | 2 | Prisma schema, tenant RLS, migrations; self-hosted Argon2id auth, verified email and reset through local adapters, signed access tokens, rotating refresh tokens, recent auth | Foundation gate verified, 21 December 2026 |
 | 3 | Lifecycle engine, database-backed due work and durable jobs, cleanup review generation; native scheduling remains independent | Signed off. The 30-test PostgreSQL regression suite passed with zero skips. |
 | 4 | Ed25519 device registration, signed commands, replay protection, idempotency, cursor sync, offline inbox/outbox | Backend and protocol verified. Production command creation remains behind the approved confirmation gate. |
-| 5 | Windows detection, stable identity, protected paths, local persistence and scheduler | Planned |
+| 5 | Windows detection, stable identity, protected paths, local persistence and scheduler | Detection and signed metadata sync implemented. Windows and PostgreSQL regression tests passed. Release matrix verification remains open. |
 | 6 | Windows calendar, explicit cleanup review, Recycle Bin trash and restore, receipts | Planned |
 | 7 | Android MediaStore/SAF observation, Room and WorkManager, permission and delay states | Planned |
 | 8 | Android review, system approval, recoverable trash and restore, receipts | Planned |
@@ -20,5 +20,7 @@ The 20 December 2026 production architecture defines product behavior. The owner
 ## Next implementation step
 
 The Phase 4 backend and protocol are ready for the later platform integration phases. See the [Phase 4 handoff](phase-4-device-sync-handoff.md) for endpoints, synchronization behavior, command gating and verification.
+
+See the [Phase 5 handoff](phase-5-windows-detection-handoff.md) for Windows setup, metadata rollout, the detection interfaces and the remaining release checks.
 
 Antigravity can use the Phase 3 handoff when the applicable UI phase begins. See [foundation evidence](foundation-evidence.md) for the earlier foundation verification.
