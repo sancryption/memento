@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 608f587f11d8e144
+// Contract hash: 11a90002d32ba93e
 package com.memento.generated
 
 enum class Platform {
@@ -185,6 +185,48 @@ data class KeepForeverRequest(
     val expectedVersion: Int
 )
 
+data class CleanupSelectionDto(
+    val itemId: String,
+    val expectedVersion: Int,
+    val expectedObservationVersion: Int
+)
+
+data class ConfirmCleanupRequest(
+    val selectedItems: List<CleanupSelectionDto>,
+    val confirmationText: String
+)
+
+data class CleanupOperationAcceptedDto(
+    val operationId: String,
+    val commandId: String,
+    val itemId: String,
+    val deviceId: String,
+    val status: String,
+    val expiresAt: String,
+    val expectedVersion: Int
+)
+
+data class CleanupConfirmationDto(
+    val confirmationId: String,
+    val batchId: String,
+    val operations: List<CleanupOperationAcceptedDto>
+)
+
+data class CleanupConfirmationEnvelope(
+    val data: CleanupConfirmationDto,
+    val requestId: String
+)
+
+data class RestoreCleanupOperationRequest(
+    val deviceId: String,
+    val expectedVersion: Int
+)
+
+data class PermanentlyDeleteCleanupOperationRequest(
+    val expectedVersion: Int,
+    val confirmationText: String
+)
+
 data class LifecycleDecisionDto(
     val itemId: String,
     val version: Int,
@@ -203,6 +245,7 @@ data class LifecycleDecisionEnvelope(
 data class LifecycleReviewItemDto(
     val itemId: String,
     val expectedVersion: Int,
+    val expectedObservationVersion: Int? = null,
     val expiresAt: String,
     val decisionTimezone: String,
     val byteSize: String?,
@@ -385,7 +428,7 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "608f587f11d8e144"
+    const val CONTRACT_HASH = "11a90002d32ba93e"
     const val DEVICE_SIGNATURE_PROTOCOL = "memento-device-signature-v1"
     const val DEVICE_CLOCK_SKEW_MS = 300000
     val OPERATIONS: List<String> = listOf(

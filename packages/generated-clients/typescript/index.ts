@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 608f587f11d8e144
+// Contract hash: 11a90002d32ba93e
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -102,6 +102,48 @@ export interface KeepForeverRequest {
   readonly expectedVersion: number;
 }
 
+export interface CleanupSelectionDto {
+  readonly itemId: string;
+  readonly expectedVersion: number;
+  readonly expectedObservationVersion: number;
+}
+
+export interface ConfirmCleanupRequest {
+  readonly selectedItems: CleanupSelectionDto[];
+  readonly confirmationText: "MOVE_TO_RECOVERABLE_TRASH";
+}
+
+export interface CleanupOperationAcceptedDto {
+  readonly operationId: string;
+  readonly commandId: string;
+  readonly itemId: string;
+  readonly deviceId: string;
+  readonly status: "CREATED";
+  readonly expiresAt: string;
+  readonly expectedVersion: number;
+}
+
+export interface CleanupConfirmationDto {
+  readonly confirmationId: string;
+  readonly batchId: string;
+  readonly operations: CleanupOperationAcceptedDto[];
+}
+
+export interface CleanupConfirmationEnvelope {
+  readonly data: CleanupConfirmationDto;
+  readonly requestId: string;
+}
+
+export interface RestoreCleanupOperationRequest {
+  readonly deviceId: string;
+  readonly expectedVersion: number;
+}
+
+export interface PermanentlyDeleteCleanupOperationRequest {
+  readonly expectedVersion: number;
+  readonly confirmationText: "PERMANENTLY_DELETE";
+}
+
 export interface LifecycleDecisionDto {
   readonly itemId: string;
   readonly version: number;
@@ -120,6 +162,7 @@ export interface LifecycleDecisionEnvelope {
 export interface LifecycleReviewItemDto {
   readonly itemId: string;
   readonly expectedVersion: number;
+  readonly expectedObservationVersion?: number;
   readonly expiresAt: string;
   readonly decisionTimezone: string;
   readonly byteSize: string | null;

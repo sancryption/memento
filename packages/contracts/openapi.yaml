@@ -518,10 +518,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ConfirmCleanupRequest'
+              $ref: './lifecycle-dtos.json#/$defs/ConfirmCleanupRequest'
       responses:
         '202':
-          $ref: '#/components/responses/CommandAccepted'
+          description: Item-scoped confirmation committed. Each operation awaits a verified native result.
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/CleanupConfirmationEnvelope'
         '409':
           $ref: '#/components/responses/Conflict'
   /cleanup-items/{id}/skip:
@@ -541,18 +545,37 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './lifecycle-dtos.json#/$defs/RestoreCleanupOperationRequest'
       responses:
         '202':
           $ref: '#/components/responses/CommandAccepted'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /operations/{id}/permanent-delete:
     post:
       operationId: permanentlyDeleteOperation
+      description: Requires recent authentication and separate explicit confirmation for the item associated with a successful trash operation.
       parameters:
         - $ref: '#/components/parameters/ResourceId'
         - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './lifecycle-dtos.json#/$defs/PermanentlyDeleteCleanupOperationRequest'
       responses:
         '202':
           $ref: '#/components/responses/CommandAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /sync/push:
     post:
       operationId: pushSyncEvents
@@ -900,30 +923,6 @@ components:
           type: string
           format: uuid
       description: Web refresh credential is delivered by cookie, never in this body.
-    ConfirmCleanupRequest:
-      type: object
-      required:
-        - selectedItems
-        - confirmationText
-      properties:
-        selectedItems:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            required:
-              - itemId
-              - expectedVersion
-            properties:
-              itemId:
-                type: string
-                format: uuid
-              expectedVersion:
-                type: integer
-                minimum: 1
-        confirmationText:
-          type: string
-          const: MOVE_TO_RECOVERABLE_TRASH
     ApiError:
       type: object
       required:

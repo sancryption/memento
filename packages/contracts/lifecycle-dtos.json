@@ -48,6 +48,76 @@
         "expectedVersion": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
       }
     },
+    "CleanupSelectionDto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "expectedVersion", "expectedObservationVersion"],
+      "properties": {
+        "itemId": { "type": "string", "format": "uuid" },
+        "expectedVersion": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "expectedObservationVersion": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+      }
+    },
+    "ConfirmCleanupRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selectedItems", "confirmationText"],
+      "description": "Each item ID may appear once. Submit only the explicitly selected items and both versions shown in the review. Confirmation commits and freezes only the selected items. Unselected items remain reviewable.",
+      "properties": {
+        "selectedItems": { "type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": { "$ref": "#/$defs/CleanupSelectionDto" } },
+        "confirmationText": { "type": "string", "enum": ["MOVE_TO_RECOVERABLE_TRASH"] }
+      }
+    },
+    "CleanupOperationAcceptedDto": {
+      "type": "object",
+      "required": ["operationId", "commandId", "itemId", "deviceId", "status", "expiresAt", "expectedVersion"],
+      "properties": {
+        "operationId": { "type": "string", "format": "uuid" },
+        "commandId": { "type": "string", "format": "uuid" },
+        "itemId": { "type": "string", "format": "uuid" },
+        "deviceId": { "type": "string", "format": "uuid" },
+        "status": { "type": "string", "enum": ["CREATED"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "expectedVersion": { "type": "integer", "minimum": 1 }
+      },
+      "description": "Durable operation intent awaiting a native result."
+    },
+    "CleanupConfirmationDto": {
+      "type": "object",
+      "required": ["confirmationId", "batchId", "operations"],
+      "properties": {
+        "confirmationId": { "type": "string", "format": "uuid" },
+        "batchId": { "type": "string", "format": "uuid" },
+        "operations": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/CleanupOperationAcceptedDto" } }
+      }
+    },
+    "CleanupConfirmationEnvelope": {
+      "type": "object",
+      "required": ["data", "requestId"],
+      "properties": {
+        "data": { "$ref": "#/$defs/CleanupConfirmationDto" },
+        "requestId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "RestoreCleanupOperationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deviceId", "expectedVersion"],
+      "properties": {
+        "deviceId": { "type": "string", "format": "uuid" },
+        "expectedVersion": { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+      }
+    },
+    "PermanentlyDeleteCleanupOperationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedVersion", "confirmationText"],
+      "description": "Separate explicit confirmation for permanent deletion. Requires recent authentication and a prior successful recoverable trash operation.",
+      "properties": {
+        "expectedVersion": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "confirmationText": { "type": "string", "enum": ["PERMANENTLY_DELETE"] }
+      }
+    },
     "LifecycleDecisionDto": {
       "type": "object",
       "required": ["itemId", "version", "state", "keepForever", "expiresAt", "decisionTimezone", "resolvedOffset"],
@@ -75,6 +145,7 @@
       "properties": {
         "itemId": { "type": "string", "format": "uuid" },
         "expectedVersion": { "type": "integer" },
+        "expectedObservationVersion": { "type": "integer", "minimum": 1, "description": "Windows observation revision. Omitted when the location cannot provide versioned Windows observation evidence." },
         "expiresAt": { "type": "string", "format": "date-time" },
         "decisionTimezone": { "type": "string" },
         "byteSize": { "type": ["string", "null"], "pattern": "^[0-9]+$" },

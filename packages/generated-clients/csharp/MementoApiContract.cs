@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 608f587f11d8e144
+// Contract hash: 11a90002d32ba93e
 namespace Memento.Generated;
 
 public enum Platform
@@ -198,6 +198,48 @@ public sealed record KeepForeverRequest(
     int expectedVersion
 );
 
+public sealed record CleanupSelectionDto(
+    string itemId,
+    int expectedVersion,
+    int expectedObservationVersion
+);
+
+public sealed record ConfirmCleanupRequest(
+    CleanupSelectionDto[] selectedItems,
+    string confirmationText
+);
+
+public sealed record CleanupOperationAcceptedDto(
+    string operationId,
+    string commandId,
+    string itemId,
+    string deviceId,
+    string status,
+    string expiresAt,
+    int expectedVersion
+);
+
+public sealed record CleanupConfirmationDto(
+    string confirmationId,
+    string batchId,
+    CleanupOperationAcceptedDto[] operations
+);
+
+public sealed record CleanupConfirmationEnvelope(
+    CleanupConfirmationDto data,
+    string requestId
+);
+
+public sealed record RestoreCleanupOperationRequest(
+    string deviceId,
+    int expectedVersion
+);
+
+public sealed record PermanentlyDeleteCleanupOperationRequest(
+    int expectedVersion,
+    string confirmationText
+);
+
 public sealed record LifecycleDecisionDto(
     string itemId,
     int version,
@@ -219,7 +261,8 @@ public sealed record LifecycleReviewItemDto(
     string expiresAt,
     string decisionTimezone,
     string? byteSize,
-    string availability
+    string availability,
+    int? expectedObservationVersion = null
 );
 
 public sealed record LifecycleReviewDto(
@@ -399,7 +442,7 @@ public sealed class MementoAuthClient(IMementoAuthTransport transport) {
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "608f587f11d8e144";
+    public const string ContractHash = "11a90002d32ba93e";
     public const string DeviceSignatureProtocol = "memento-device-signature-v1";
     public const int DeviceClockSkewMs = 300000;
     public static readonly string[] Operations =
