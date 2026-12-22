@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 3ee9b7aea7de1222
+// Contract hash: b7af9677ccbfd136
 
 export interface LifecycleItemDto {
   readonly itemId: string;
@@ -150,7 +150,9 @@ export interface SignedDeviceCommandDto {
   readonly itemId: string;
   readonly expectedVersion: number;
   readonly expectedObservationVersion?: number;
-  readonly type: "TRASH";
+  readonly sourceOperationId?: string;
+  readonly recentAuthAt?: string;
+  readonly type: "TRASH" | "RESTORE" | "PERMANENT_DELETE";
   readonly expiresAt: string;
   readonly keyId: string;
   readonly signature: string;
@@ -166,7 +168,8 @@ export interface DeviceCommandAcknowledgement {
   readonly executionStartedAt?: string;
   readonly expectedVersion: number;
   readonly receiptId?: string;
-  readonly failureReason?: "MISSING" | "PERMISSION_DENIED" | "LOCKED" | "IDENTITY_CHANGED" | "PLATFORM_CANCELLED" | "PLATFORM_ERROR" | "STALE_VERSION" | "PROTECTED" | "UNSTABLE" | "UNSUPPORTED" | "RESULT_UNCERTAIN";
+  readonly restoreAvailable?: boolean;
+  readonly failureReason?: "MISSING" | "PERMISSION_DENIED" | "LOCKED" | "IDENTITY_CHANGED" | "PLATFORM_CANCELLED" | "PLATFORM_ERROR" | "STALE_VERSION" | "PROTECTED" | "UNSTABLE" | "UNSUPPORTED" | "DESTINATION_OCCUPIED" | "RESULT_UNCERTAIN";
 }
 
 export interface DeviceChallengeDto {

@@ -7,6 +7,8 @@
   "registrationFields": ["memento-device-registration-v1", "userId", "deviceId", "keyId", "publicKey", "expiresAt", "nonce"],
   "commandFields": ["memento-device-command-v1", "commandId", "deviceId", "confirmationId", "itemId", "expectedVersion", "type", "expiresAt", "keyId"],
   "windowsCleanupCommandFields": ["memento-windows-cleanup-command-v1", "commandId", "deviceId", "confirmationId", "itemId", "expectedVersion", "expectedObservationVersion", "type", "expiresAt", "keyId"],
+  "windowsRestoreCommandFields": ["memento-windows-restore-command-v1", "commandId", "deviceId", "confirmationId", "itemId", "sourceOperationId", "expectedVersion", "type", "expiresAt", "keyId"],
+  "windowsPermanentDeleteCommandFields": ["memento-windows-permanent-delete-command-v1", "commandId", "deviceId", "confirmationId", "itemId", "sourceOperationId", "expectedVersion", "recentAuthAt", "type", "expiresAt", "keyId"],
   "publicKey": { "encoding": "base64url-unpadded", "bytes": 32 },
   "signature": { "encoding": "base64url-unpadded", "bytes": 64 },
   "nonce": { "encoding": "base64url-unpadded", "bytes": 32 },

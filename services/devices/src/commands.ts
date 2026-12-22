@@ -2,7 +2,10 @@ import { type KeyObject, sign, verify } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { decodeBase64Url, deviceProtocol, DeviceProtocolError, sha256 } from './protocol.js';
 import { once } from './store.js';
-import { applyWindowsTrashResult, confirmWindowsCleanup } from './cleanup-confirmation.js';
+import {
+  applyWindowsPermanentDeleteResult, applyWindowsRestoreResult, applyWindowsTrashResult,
+  confirmWindowsCleanup, requestWindowsPermanentDelete, requestWindowsRestore,
+} from './cleanup-confirmation.js';
 import type {
   ConfirmCleanupRequest, DeviceCommandAcknowledgement, SignedDeviceCommandDto,
 } from '../../../packages/generated-clients/typescript/device-sync.mjs';
@@ -20,6 +23,18 @@ interface CommandRow {
 }
 
 export function canonicalCommand(intent: CommandIntent): Buffer {
+  if (intent.type === 'RESTORE') {
+    if (!intent.sourceOperationId) throw new DeviceProtocolError('INVALID_COMMAND_ENVELOPE', 503);
+    return Buffer.from([deviceProtocol.windowsRestoreCommandFields[0], intent.commandId, intent.deviceId,
+      intent.confirmationId, intent.itemId, intent.sourceOperationId, intent.expectedVersion,
+      intent.type, intent.expiresAt, intent.keyId].join(deviceProtocol.separator), 'utf8');
+  }
+  if (intent.type === 'PERMANENT_DELETE') {
+    if (!intent.sourceOperationId || !intent.recentAuthAt) throw new DeviceProtocolError('INVALID_COMMAND_ENVELOPE', 503);
+    return Buffer.from([deviceProtocol.windowsPermanentDeleteCommandFields[0], intent.commandId, intent.deviceId,
+      intent.confirmationId, intent.itemId, intent.sourceOperationId, intent.expectedVersion,
+      intent.recentAuthAt, intent.type, intent.expiresAt, intent.keyId].join(deviceProtocol.separator), 'utf8');
+  }
   if (intent.expectedObservationVersion !== undefined) {
     return Buffer.from([deviceProtocol.windowsCleanupCommandFields[0], intent.commandId, intent.deviceId,
       intent.confirmationId, intent.itemId, intent.expectedVersion, intent.expectedObservationVersion,
@@ -33,24 +48,45 @@ export function canonicalCommand(intent: CommandIntent): Buffer {
 export class CommandStore {
   constructor(private readonly keyId: string, private readonly key: KeyObject) {}
 
+  private async insertSignedCommand(db: PoolClient, userId: string, deviceId: string, intent: CommandIntent) {
+    const signature = sign(null, canonicalCommand(intent), this.key).toString('base64url');
+    await db.query(`INSERT INTO "DeviceCommand"
+      (id,"userId","deviceId",type,"payloadCiphertext",signature,"idempotencyKey","expiresAt",envelope)
+      VALUES ($1,$2,$3,$4,'',$5,$1::uuid::text,$6,$7)`,
+    [intent.commandId, userId, deviceId, intent.type, signature, intent.expiresAt, JSON.stringify(intent)]);
+  }
+
   confirm(db: PoolClient, userId: string, deviceId: string, batchId: string, key: string,
     requestId: string, input: ConfirmCleanupRequest) {
     if (this.key.type !== 'private' || this.key.asymmetricKeyType !== 'ed25519') {
       throw new DeviceProtocolError('COMMAND_SIGNING_UNAVAILABLE', 503);
     }
-    return confirmWindowsCleanup(db, userId, batchId, key, requestId, input, async (input) => {
-      const intent = { ...input, keyId: this.keyId };
-      const signature = sign(null, canonicalCommand(intent), this.key).toString('base64url');
-      await db.query(`INSERT INTO "DeviceCommand"
-        (id,"userId","deviceId",type,"payloadCiphertext",signature,"idempotencyKey","expiresAt",envelope)
-        VALUES ($1,$2,$3,'TRASH','',$4,$1::uuid::text,$5,$6)`,
-      [intent.commandId, userId, deviceId, signature, intent.expiresAt, JSON.stringify(intent)]);
-    }, deviceId);
+    return confirmWindowsCleanup(db, userId, batchId, key, requestId, input,
+      (input) => this.insertSignedCommand(db, userId, deviceId, { ...input, keyId: this.keyId }), deviceId);
+  }
+
+  requestRestore(db: PoolClient, userId: string, sourceOperationId: string, key: string,
+    requestId: string, input: { readonly deviceId: string; readonly expectedVersion: number }) {
+    if (this.key.type !== 'private' || this.key.asymmetricKeyType !== 'ed25519') {
+      throw new DeviceProtocolError('COMMAND_SIGNING_UNAVAILABLE', 503);
+    }
+    return requestWindowsRestore(db, userId, sourceOperationId, key, requestId, input,
+      (input) => this.insertSignedCommand(db, userId, input.deviceId, { ...input, keyId: this.keyId }));
+  }
+
+  requestPermanentDelete(db: PoolClient, userId: string, sourceOperationId: string, recentAuthAt: Date,
+    key: string, requestId: string, input: { readonly expectedVersion: number; readonly confirmationText: string }) {
+    if (this.key.type !== 'private' || this.key.asymmetricKeyType !== 'ed25519') {
+      throw new DeviceProtocolError('COMMAND_SIGNING_UNAVAILABLE', 503);
+    }
+    return requestWindowsPermanentDelete(db, userId, sourceOperationId, recentAuthAt, key, requestId, input,
+      (input) => this.insertSignedCommand(db, userId, input.deviceId, { ...input, keyId: this.keyId }));
   }
 
   private valid(row: CommandRow): boolean {
     const value = row.envelope;
-    if (!value || value.keyId !== this.keyId || value.commandId !== row.id || value.type !== 'TRASH' ||
+    if (!value || value.keyId !== this.keyId || value.commandId !== row.id ||
+        !['TRASH', 'RESTORE', 'PERMANENT_DELETE'].includes(value.type) ||
         value.expiresAt !== row.expiresAt.toISOString() || this.key.asymmetricKeyType !== 'ed25519') return false;
     try {
       return verify(null, canonicalCommand(value), this.key, decodeBase64Url(row.signature, deviceProtocol.signature.bytes));
@@ -83,9 +119,15 @@ export class CommandStore {
           [userId, row.id]);
         await this.audit(db, userId, deviceId, row.id, 'COMMAND_DELIVERED', requestId);
       }
-      const { commandId, confirmationId, itemId, type, expectedVersion, expiresAt, keyId, expectedObservationVersion } = row.envelope;
-      commands.push({ commandId, deviceId, confirmationId, itemId, type, expectedVersion, expiresAt, keyId, expectedObservationVersion,
-        signature: row.signature, status: 'DELIVERED' });
+      const { commandId, confirmationId, itemId, type, expectedVersion, expiresAt, keyId,
+        expectedObservationVersion, sourceOperationId, recentAuthAt } = row.envelope;
+      commands.push({
+        commandId, deviceId, confirmationId, itemId, type, expectedVersion, expiresAt, keyId,
+        ...(expectedObservationVersion === undefined ? {} : { expectedObservationVersion }),
+        ...(sourceOperationId === undefined ? {} : { sourceOperationId }),
+        ...(recentAuthAt === undefined ? {} : { recentAuthAt }),
+        signature: row.signature, status: 'DELIVERED',
+      });
     }
     return { commands };
   }
@@ -118,7 +160,9 @@ export class CommandStore {
         if (row.acknowledgement.fingerprint !== fingerprint) throw new DeviceProtocolError('RESULT_EVENT_CONFLICT', 409);
         return row.acknowledgement.result;
       }
-      const windows = row.envelope?.expectedObservationVersion !== undefined;
+      const windowsTrash = row.envelope?.type === 'TRASH' && row.envelope?.expectedObservationVersion !== undefined;
+      const windowsFollowUp = row.envelope?.type === 'RESTORE' || row.envelope?.type === 'PERMANENT_DELETE';
+      const windows = windowsTrash || windowsFollowUp;
       const delivered = windows ? row.deliveredAt !== null && ['DELIVERED', 'EXPIRED'].includes(row.status)
         : row.status === 'DELIVERED' && row.unexpired;
       if (!delivered || row.envelope?.deviceId !== deviceId || !this.valid(row) ||
@@ -145,7 +189,13 @@ export class CommandStore {
         AND status=$7 AND ($8::boolean OR "expiresAt">clock_timestamp())`,
       [userId, deviceId, commandId, input.status, input.resultEventId, JSON.stringify({ fingerprint, result }), row.status, windows]);
       if (!updated.rowCount) throw new DeviceProtocolError('STALE_COMMAND', 409);
-      if (windows) await applyWindowsTrashResult(db, userId, row.envelope.itemId, input);
+      if (windowsTrash) {
+        await applyWindowsTrashResult(db, userId, row.envelope.itemId, input);
+      } else if (row.envelope.type === 'RESTORE' && row.envelope.sourceOperationId) {
+        await applyWindowsRestoreResult(db, userId, row.envelope.itemId, row.envelope.sourceOperationId, input);
+      } else if (row.envelope.type === 'PERMANENT_DELETE' && row.envelope.sourceOperationId) {
+        await applyWindowsPermanentDeleteResult(db, userId, row.envelope.itemId, row.envelope.sourceOperationId, input);
+      }
       await this.audit(db, userId, deviceId, commandId, `COMMAND_${input.status}`, requestId);
       return result;
     });

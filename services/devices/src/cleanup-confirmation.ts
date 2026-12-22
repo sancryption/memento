@@ -17,6 +17,29 @@ export interface WindowsTrashIntent {
   readonly type: 'TRASH';
 }
 
+export interface WindowsRestoreIntent {
+  readonly commandId: string;
+  readonly confirmationId: string;
+  readonly deviceId: string;
+  readonly itemId: string;
+  readonly sourceOperationId: string;
+  readonly expectedVersion: number;
+  readonly expiresAt: string;
+  readonly type: 'RESTORE';
+}
+
+export interface WindowsPermanentDeleteIntent {
+  readonly commandId: string;
+  readonly confirmationId: string;
+  readonly deviceId: string;
+  readonly itemId: string;
+  readonly sourceOperationId: string;
+  readonly expectedVersion: number;
+  readonly recentAuthAt: string;
+  readonly expiresAt: string;
+  readonly type: 'PERMANENT_DELETE';
+}
+
 interface SelectionRow extends CleanupSelectionDto {
   readonly currentVersion: number;
   readonly state: string;
@@ -134,7 +157,7 @@ export async function applyWindowsTrashResult(db: PoolClient, userId: string, it
   };
   if (status === 'SUCCEEDED') {
     await db.query(`INSERT INTO "TrashItem" ("userId","deviceId","operationId","trashedAt","restoreAvailable")
-      VALUES ($1,$2,$3,$4,false)`, [userId, deviceId, commandId, clientOccurredAt]);
+      VALUES ($1,$2,$3,$4,$5)`, [userId, deviceId, commandId, clientOccurredAt, result.restoreAvailable === true]);
     await advance('TRASH_PENDING', 'TRASH_EXECUTED');
     await advance('TRASHED', 'TRASH_SUCCEEDED');
   } else {
@@ -144,4 +167,182 @@ export async function applyWindowsTrashResult(db: PoolClient, userId: string, it
     WHERE b."userId"=$1 AND b.id=$2 AND b."totalCount"=0 AND b.status IN ('OPEN','CONFIRMED')
       AND NOT EXISTS (SELECT FROM "CleanupOperation" o WHERE o."userId"=b."userId" AND o."batchId"=b.id
         AND o.status IN ('CREATED','QUEUED','RUNNING'))`, [userId, operation.batchId]);
+}
+
+interface TrashSourceRow {
+  readonly mediaItemId: string;
+  readonly deviceId: string;
+  readonly batchId: string | null;
+  readonly trashStatus: string;
+  readonly restoreAvailable: boolean;
+  readonly state: string;
+  readonly version: number;
+  readonly deviceStatus: string;
+  readonly platform: string;
+  readonly capable: boolean;
+  readonly expires: Date;
+}
+
+export function requestWindowsRestore(
+  db: PoolClient, userId: string, sourceOperationId: string, key: string, requestId: string,
+  input: { readonly deviceId: string; readonly expectedVersion: number },
+  sign: (intent: WindowsRestoreIntent) => Promise<void>,
+) {
+  return once(db, userId, `cleanup-restore:${sourceOperationId}`, key, input, async () => {
+    const source = (await db.query<TrashSourceRow>(`
+      SELECT o."mediaItemId",o."deviceId",o."batchId",o.status AS "trashStatus",
+        t."restoreAvailable",m.state,m.version,d.status AS "deviceStatus",d.platform,
+        d.capabilities ? 'WINDOWS_CLEANUP_V1' AS capable,
+        date_trunc('milliseconds',clock_timestamp())+interval '15 minutes' AS expires
+      FROM "CleanupOperation" o
+      JOIN "TrashItem" t ON t."userId"=o."userId" AND t."operationId"=o.id
+      JOIN "MediaItem" m ON m."userId"=o."userId" AND m.id=o."mediaItemId"
+      JOIN "Device" d ON d."userId"=o."userId" AND d.id=o."deviceId"
+      WHERE o."userId"=$1 AND o.id=$2 AND o."deviceId"=$3 AND o.type='TRASH' AND m."deletedAt" IS NULL`,
+    [userId, sourceOperationId, input.deviceId])).rows[0];
+    if (!source || source.trashStatus !== 'SUCCEEDED') reject('NOT_FOUND', 404);
+    if (source.deviceStatus !== 'ACTIVE') reject('DEVICE_REVOKED', 403);
+    if (source.platform !== 'WINDOWS' || !source.capable) reject('CLEANUP_UNSUPPORTED');
+    if (source.state !== 'TRASHED' || source.version !== input.expectedVersion || source.version >= 2147483646) {
+      reject('STALE_VERSION');
+    }
+    if (!source.restoreAvailable) reject('RESTORE_UNAVAILABLE');
+    const pending = await db.query(`SELECT 1 FROM "CleanupOperation"
+      WHERE "userId"=$1 AND "mediaItemId"=$2 AND type IN ('RESTORE','PERMANENT_DELETE')
+        AND status IN ('CREATED','QUEUED','RUNNING') LIMIT 1`, [userId, source.mediaItemId]);
+    if (pending.rowCount) reject('OPERATION_IN_PROGRESS');
+
+    const commandId = randomUUID();
+    const confirmationId = randomUUID();
+    const expiresAt = source.expires.toISOString();
+    await db.query(`INSERT INTO "CleanupOperation"
+      (id,"userId","mediaItemId","deviceId","batchId",type,"idempotencyKey","expectedVersion")
+      VALUES ($1,$2,$3,$4,$5,'RESTORE',$1::uuid::text,$6)`,
+    [commandId, userId, source.mediaItemId, source.deviceId, source.batchId, source.version]);
+    await sign({
+      commandId, confirmationId, deviceId: source.deviceId, itemId: source.mediaItemId,
+      sourceOperationId, expectedVersion: source.version, type: 'RESTORE', expiresAt,
+    });
+    await db.query(`INSERT INTO "AuditEvent"
+      ("userId","deviceId","actorId","actorType","resourceType","resourceId",action,outcome,"requestId")
+      VALUES ($1,$2,$3,'USER','CLEANUP_OPERATION',$4,'RESTORE_REQUESTED','COMMITTED',$5)`,
+    [userId, source.deviceId, userId, commandId, requestId]);
+    return {
+      operationId: commandId, commandId, confirmationId, itemId: source.mediaItemId,
+      deviceId: source.deviceId, sourceOperationId, expectedVersion: source.version,
+      status: 'CREATED' as const, expiresAt,
+    };
+  });
+}
+
+export function requestWindowsPermanentDelete(
+  db: PoolClient, userId: string, sourceOperationId: string, recentAuthAt: Date, key: string, requestId: string,
+  input: { readonly expectedVersion: number; readonly confirmationText: string },
+  sign: (intent: WindowsPermanentDeleteIntent) => Promise<void>,
+) {
+  if (input.confirmationText !== 'PERMANENTLY_DELETE') reject('INVALID_CONFIRMATION', 400);
+  const recentAuthIso = recentAuthAt.toISOString();
+  return once(db, userId, `cleanup-permanent-delete:${sourceOperationId}`, key, input, async () => {
+    const source = (await db.query<TrashSourceRow>(`
+      SELECT o."mediaItemId",o."deviceId",o."batchId",o.status AS "trashStatus",
+        t."restoreAvailable",m.state,m.version,d.status AS "deviceStatus",d.platform,
+        d.capabilities ? 'WINDOWS_CLEANUP_V1' AS capable,
+        date_trunc('milliseconds',clock_timestamp())+interval '15 minutes' AS expires
+      FROM "CleanupOperation" o
+      JOIN "TrashItem" t ON t."userId"=o."userId" AND t."operationId"=o.id
+      JOIN "MediaItem" m ON m."userId"=o."userId" AND m.id=o."mediaItemId"
+      JOIN "Device" d ON d."userId"=o."userId" AND d.id=o."deviceId"
+      WHERE o."userId"=$1 AND o.id=$2 AND o.type='TRASH' AND m."deletedAt" IS NULL`,
+    [userId, sourceOperationId])).rows[0];
+    if (!source || source.trashStatus !== 'SUCCEEDED') reject('NOT_FOUND', 404);
+    if (source.deviceStatus !== 'ACTIVE') reject('DEVICE_REVOKED', 403);
+    if (source.platform !== 'WINDOWS' || !source.capable) reject('CLEANUP_UNSUPPORTED');
+    if (source.state !== 'TRASHED' || source.version !== input.expectedVersion || source.version >= 2147483646) {
+      reject('STALE_VERSION');
+    }
+    const pending = await db.query(`SELECT 1 FROM "CleanupOperation"
+      WHERE "userId"=$1 AND "mediaItemId"=$2 AND type IN ('RESTORE','PERMANENT_DELETE')
+        AND status IN ('CREATED','QUEUED','RUNNING') LIMIT 1`, [userId, source.mediaItemId]);
+    if (pending.rowCount) reject('OPERATION_IN_PROGRESS');
+
+    const commandId = randomUUID();
+    const confirmationId = randomUUID();
+    const expiresAt = source.expires.toISOString();
+    await db.query(`INSERT INTO "CleanupOperation"
+      (id,"userId","mediaItemId","deviceId","batchId",type,"idempotencyKey","expectedVersion")
+      VALUES ($1,$2,$3,$4,$5,'PERMANENT_DELETE',$1::uuid::text,$6)`,
+    [commandId, userId, source.mediaItemId, source.deviceId, source.batchId, source.version]);
+    await sign({
+      commandId, confirmationId, deviceId: source.deviceId, itemId: source.mediaItemId,
+      sourceOperationId, expectedVersion: source.version, recentAuthAt: recentAuthIso,
+      type: 'PERMANENT_DELETE', expiresAt,
+    });
+    await db.query(`INSERT INTO "AuditEvent"
+      ("userId","deviceId","actorId","actorType","resourceType","resourceId",action,outcome,"requestId")
+      VALUES ($1,$2,$3,'USER','CLEANUP_OPERATION',$4,'PERMANENT_DELETE_REQUESTED','COMMITTED',$5)`,
+    [userId, source.deviceId, userId, commandId, requestId]);
+    return {
+      operationId: commandId, commandId, confirmationId, itemId: source.mediaItemId,
+      deviceId: source.deviceId, sourceOperationId, expectedVersion: source.version,
+      recentAuthAt: recentAuthIso, status: 'CREATED' as const, expiresAt,
+    };
+  });
+}
+
+export async function applyWindowsRestoreResult(
+  db: PoolClient, userId: string, itemId: string, sourceOperationId: string,
+  result: DeviceCommandAcknowledgement,
+): Promise<void> {
+  const { commandId, deviceId, expectedVersion, status, failureReason } = result;
+  const updated = await db.query(`UPDATE "CleanupOperation" SET status=$6,"failureCode"=$7,"completedAt"=clock_timestamp()
+    WHERE "userId"=$1 AND id=$2 AND "mediaItemId"=$3 AND "deviceId"=$4 AND "expectedVersion"=$5
+      AND type='RESTORE' AND status='CREATED'`,
+  [userId, commandId, itemId, deviceId, expectedVersion, status, failureReason ?? null]);
+  if (!updated.rowCount) reject('STALE_COMMAND');
+
+  if (status === 'SUCCEEDED') {
+    await db.query(`UPDATE "TrashItem" SET "restoreAvailable"=false WHERE "userId"=$1 AND "operationId"=$2`,
+      [userId, sourceOperationId]);
+    const changed = await db.query(`UPDATE "MediaItem" SET state='RESTORED',version=version+1
+      WHERE "userId"=$1 AND id=$2 AND version=$3 AND state='TRASHED'`, [userId, itemId, expectedVersion]);
+    if (!changed.rowCount) reject('STALE_VERSION');
+    await db.query(`INSERT INTO "LifecycleEvent"
+      ("userId","mediaItemId","deviceId","eventType","fromState","toState","itemVersion","actorType",sequence,"occurredAt")
+      SELECT $1,$2,$3,'TRASH_RESTORED','TRASHED','RESTORED',$4,'DEVICE',coalesce(max(sequence),0)+1,clock_timestamp()
+      FROM "LifecycleEvent" WHERE "userId"=$1`, [userId, itemId, deviceId, expectedVersion + 1]);
+  } else {
+    await db.query(`INSERT INTO "LifecycleEvent"
+      ("userId","mediaItemId","deviceId","eventType","fromState","toState","itemVersion","actorType",sequence,"occurredAt")
+      SELECT $1,$2,$3,'RESTORE_FAILED','TRASHED','TRASHED',$4,'DEVICE',coalesce(max(sequence),0)+1,clock_timestamp()
+      FROM "LifecycleEvent" WHERE "userId"=$1`, [userId, itemId, deviceId, expectedVersion]);
+  }
+}
+
+export async function applyWindowsPermanentDeleteResult(
+  db: PoolClient, userId: string, itemId: string, sourceOperationId: string,
+  result: DeviceCommandAcknowledgement,
+): Promise<void> {
+  const { commandId, deviceId, expectedVersion, status, failureReason } = result;
+  const updated = await db.query(`UPDATE "CleanupOperation" SET status=$6,"failureCode"=$7,"completedAt"=clock_timestamp()
+    WHERE "userId"=$1 AND id=$2 AND "mediaItemId"=$3 AND "deviceId"=$4 AND "expectedVersion"=$5
+      AND type='PERMANENT_DELETE' AND status='CREATED'`,
+  [userId, commandId, itemId, deviceId, expectedVersion, status, failureReason ?? null]);
+  if (!updated.rowCount) reject('STALE_COMMAND');
+
+  if (status === 'SUCCEEDED') {
+    await db.query(`UPDATE "TrashItem" SET "restoreAvailable"=false WHERE "userId"=$1 AND "operationId"=$2`,
+      [userId, sourceOperationId]);
+    const changed = await db.query(`UPDATE "MediaItem" SET state='PERMANENTLY_DELETED',version=version+1
+      WHERE "userId"=$1 AND id=$2 AND version=$3 AND state='TRASHED'`, [userId, itemId, expectedVersion]);
+    if (!changed.rowCount) reject('STALE_VERSION');
+    await db.query(`INSERT INTO "LifecycleEvent"
+      ("userId","mediaItemId","deviceId","eventType","fromState","toState","itemVersion","actorType",sequence,"occurredAt")
+      SELECT $1,$2,$3,'PERMANENTLY_DELETED','TRASHED','PERMANENTLY_DELETED',$4,'DEVICE',coalesce(max(sequence),0)+1,clock_timestamp()
+      FROM "LifecycleEvent" WHERE "userId"=$1`, [userId, itemId, deviceId, expectedVersion + 1]);
+  } else {
+    await db.query(`INSERT INTO "LifecycleEvent"
+      ("userId","mediaItemId","deviceId","eventType","fromState","toState","itemVersion","actorType",sequence,"occurredAt")
+      SELECT $1,$2,$3,'PERMANENT_DELETE_FAILED','TRASHED','TRASHED',$4,'DEVICE',coalesce(max(sequence),0)+1,clock_timestamp()
+      FROM "LifecycleEvent" WHERE "userId"=$1`, [userId, itemId, deviceId, expectedVersion]);
+  }
 }

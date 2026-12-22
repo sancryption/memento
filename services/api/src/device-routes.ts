@@ -57,13 +57,19 @@ const acknowledgement = z.object({
   commandId: uuid, deviceId: uuid, resultEventId: uuid, status: z.enum(['SUCCEEDED', 'FAILED', 'CANCELLED']),
   expectedVersion: eventVersion, clientOccurredAt: z.string().datetime({ offset: true }).max(40), receiptId: uuid.optional(),
   executionStartedAt: z.string().datetime({ offset: true }).max(40).optional(),
+  restoreAvailable: z.boolean().optional(),
   failureReason: z.enum(['MISSING', 'PERMISSION_DENIED', 'LOCKED', 'IDENTITY_CHANGED', 'PLATFORM_CANCELLED',
-    'PLATFORM_ERROR', 'STALE_VERSION', 'PROTECTED', 'UNSTABLE', 'UNSUPPORTED', 'RESULT_UNCERTAIN']).optional(),
+    'PLATFORM_ERROR', 'STALE_VERSION', 'PROTECTED', 'UNSTABLE', 'UNSUPPORTED', 'DESTINATION_OCCUPIED', 'RESULT_UNCERTAIN']).optional(),
 }).strict().refine((value) => value.status === 'SUCCEEDED' ? Boolean(value.receiptId && !value.failureReason) :
-  Boolean(value.failureReason && !value.receiptId)).transform(({ receiptId, failureReason, executionStartedAt, ...result }) => ({
+  Boolean(value.failureReason && !value.receiptId && value.restoreAvailable === undefined)).transform(({ receiptId, failureReason, executionStartedAt, restoreAvailable, ...result }) => ({
     ...result, ...(receiptId ? { receiptId } : {}), ...(failureReason ? { failureReason } : {}),
     ...(executionStartedAt ? { executionStartedAt } : {}),
+    ...(restoreAvailable === undefined ? {} : { restoreAvailable }),
   }));
+const restoreOperation = z.object({ deviceId: uuid, expectedVersion: eventVersion }).strict();
+const permanentDeleteOperation = z.object({
+  expectedVersion: eventVersion, confirmationText: z.literal('PERMANENTLY_DELETE'),
+}).strict();
 
 function deviceError(request: FastifyRequest, reply: FastifyReply, error: unknown) {
   const failure = error instanceof DeviceProtocolError ? error
@@ -182,6 +188,31 @@ export function registerDeviceRoutes(app: FastifyInstance, auth: AuthService, st
       if (!commands) throw new DeviceProtocolError('COMMAND_CONFIRMATION_UNAVAILABLE', 501);
       const data = await store.signed(principal, authorization, (db) =>
         commands.confirm(db, principal.userId, authorization.deviceId, id, key, request.id, input));
+      return reply.code(202).send({ data, requestId: request.id });
+    });
+    preflight('/v1/operations/:id/restore', 'POST, OPTIONS');
+    preflight('/v1/operations/:id/permanent-delete', 'POST, OPTIONS');
+    router.post('/v1/operations/:id/restore', async (request, reply) => {
+      const principal = await account(request);
+      const { id } = resource.parse(request.params);
+      const input = restoreOperation.parse(request.body);
+      const key = idempotency.parse(request.headers['idempotency-key']);
+      if (!commands) throw new DeviceProtocolError('COMMAND_CONFIRMATION_UNAVAILABLE', 501);
+      const data = await store.transaction(principal.userId, (db) =>
+        commands.requestRestore(db, principal.userId, id, key, request.id, input));
+      return reply.code(202).send({ data, requestId: request.id });
+    });
+    router.post('/v1/operations/:id/permanent-delete', async (request, reply) => {
+      const principal = await account(request);
+      auth.requireRecent(principal);
+      if (!principal.recentAuthAt) throw new DeviceProtocolError('RECENT_AUTH_REQUIRED', 401);
+      const { id } = resource.parse(request.params);
+      const input = permanentDeleteOperation.parse(request.body);
+      const key = idempotency.parse(request.headers['idempotency-key']);
+      if (!commands) throw new DeviceProtocolError('COMMAND_CONFIRMATION_UNAVAILABLE', 501);
+      const recentAuthAt = principal.recentAuthAt;
+      const data = await store.transaction(principal.userId, (db) =>
+        commands.requestPermanentDelete(db, principal.userId, id, recentAuthAt, key, request.id, input));
       return reply.code(202).send({ data, requestId: request.id });
     });
     if (commands) {

@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 3ee9b7aea7de1222
+// Contract hash: b7af9677ccbfd136
 package com.memento.generated
 
 enum class Platform {
@@ -305,6 +305,8 @@ data class SignedDeviceCommandDto(
     val itemId: String,
     val expectedVersion: Int,
     val expectedObservationVersion: Int? = null,
+    val sourceOperationId: String? = null,
+    val recentAuthAt: String? = null,
     val type: String,
     val expiresAt: String,
     val keyId: String,
@@ -321,6 +323,7 @@ data class DeviceCommandAcknowledgement(
     val executionStartedAt: String? = null,
     val expectedVersion: Int,
     val receiptId: String? = null,
+    val restoreAvailable: Boolean? = null,
     val failureReason: String? = null
 )
 
@@ -430,7 +433,7 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "3ee9b7aea7de1222"
+    const val CONTRACT_HASH = "b7af9677ccbfd136"
     const val DEVICE_SIGNATURE_PROTOCOL = "memento-device-signature-v1"
     const val DEVICE_CLOCK_SKEW_MS = 300000
     val OPERATIONS: List<String> = listOf(
