@@ -73,7 +73,6 @@ The 60-page production PDF was recovered outside the checkout. Sections 10–12 
 
 | Decision needed | Work that depends on it |
 | --- | --- |
-| Define when a previously presented review freezes for later cleanup confirmation. | Executable confirmation and receipt flows remain outside Phase 3. Versioned, unconfirmed review membership can be invalidated on an item decision. |
 | Define account deletion/export orchestration and any future client-ciphertext event format. | Account deletion/export and future encrypted payloads. |
 
 ## Phase 4 owner decisions
@@ -85,3 +84,11 @@ The owner approved `memento-device-signature-v1` and typed, nonsensitive lifecyc
 - Approved on 22 December 2026. Extend the existing signed device sync endpoints with typed media observations. Local item IDs are opaque random identifiers. Upload media category, byte count, timestamps and availability. Names, locators, operating-system file IDs, thumbnails, bytes and ciphertext stay off the wire.
 - Approved on 22 December 2026. Use a focused Windows image and video extension allowlist. The list and local assumptions are recorded in the [Phase 5 handoff](phase-5-windows-detection-handoff.md).
 - Decide how an owner can explicitly associate unsent observations with a replacement device after revocation. Reauthentication for the same active device preserves its outbox. Revoked-device observations remain local pending that decision.
+
+## Phase 6 Windows cleanup decisions
+
+- The owner approved freezing only selected items at confirmation commit. Unselected items remain reviewable. Confirmation and extension compete at the expected lifecycle version.
+
+| Open item | Implementation impact |
+| --- | --- |
+| Verify an identity-safe Shell operation on the supported Windows filesystem when the source changes during the Shell call or recoverable trash is unavailable. | The Windows adapter must remain fail-closed until it can establish recoverable execution against the validated file. The confirmation API and preflight do not establish those guarantees. |
