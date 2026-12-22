@@ -92,7 +92,8 @@ for (const transition of lifecycleDoc.transitions ?? []) {
   }
 }
 
-for (const schema of [syncEventDoc.pushEventSchema, syncEventDoc.pullEventSchema]) {
+for (const schema of [syncEventDoc.pushEventSchema, syncEventDoc.pullEventSchema,
+  syncEventDoc.observationPushSchema, syncEventDoc.observationPullSchema]) {
   if (typeof schema !== 'string' || !syncDtos[schema.split('/').at(-1)]) fail('sync-event.json must reference a typed event.');
 }
 if (deviceSignature.requestFields.join('\n') !== 'protocol\nmethod\npath\nquery\ndeviceId\nkeyId\ntimestamp\nnonce\nbodySha256') {

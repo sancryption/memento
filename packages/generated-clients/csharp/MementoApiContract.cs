@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: fdc2a8cd830de412
+// Contract hash: 608f587f11d8e144
 namespace Memento.Generated;
 
 public enum Platform
@@ -314,8 +314,38 @@ public sealed record DeviceLifecycleEvent(
 );
 
 public sealed record DeviceSyncPushRequest(
-    DeviceLifecycleEvent[] events,
-    string? cursor = null
+    string? cursor = null,
+    DeviceLifecycleEvent[]? events = null,
+    DeviceObservationEvent[]? observations = null
+);
+
+public sealed record MediaObservation(
+    string mediaType,
+    string byteSize,
+    string createdAt,
+    string modifiedAt,
+    string availability
+);
+
+public sealed record DeviceObservationEvent(
+    string clientEventId,
+    string itemId,
+    int baseVersion,
+    string clientOccurredAt,
+    string idempotencyKey,
+    MediaObservation observation
+);
+
+public sealed record SyncObservationEvent(
+    string eventId,
+    string clientEventId,
+    string deviceId,
+    string sequence,
+    string eventType,
+    string itemId,
+    int version,
+    string occurredAt,
+    MediaObservation observation
 );
 
 public sealed record DeviceSyncPushResult(
@@ -350,7 +380,8 @@ public sealed record SyncLifecycleEvent(
 public sealed record DeviceSyncPullResult(
     SyncLifecycleEvent[] events,
     string nextCursor,
-    bool hasMore
+    bool hasMore,
+    SyncObservationEvent[]? observations = null
 );
 public interface IMementoAuthTransport { System.Threading.Tasks.Task<T> Post<T>(string path, object? body, string? accessToken, string idempotencyKey); System.Threading.Tasks.Task<T> Get<T>(string path, string accessToken); }
 public sealed class MementoAuthClient(IMementoAuthTransport transport) {
@@ -368,7 +399,7 @@ public sealed class MementoAuthClient(IMementoAuthTransport transport) {
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "fdc2a8cd830de412";
+    public const string ContractHash = "608f587f11d8e144";
     public const string DeviceSignatureProtocol = "memento-device-signature-v1";
     public const int DeviceClockSkewMs = 300000;
     public static readonly string[] Operations =

@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: fdc2a8cd830de412
+// Contract hash: 608f587f11d8e144
 
 export interface LifecycleItemDto {
   readonly itemId: string;
@@ -147,7 +147,37 @@ export interface DeviceLifecycleEvent {
 
 export interface DeviceSyncPushRequest {
   readonly cursor?: string;
-  readonly events: DeviceLifecycleEvent[];
+  readonly events?: DeviceLifecycleEvent[];
+  readonly observations?: DeviceObservationEvent[];
+}
+
+export interface MediaObservation {
+  readonly mediaType: "IMAGE" | "VIDEO";
+  readonly byteSize: string;
+  readonly createdAt: string;
+  readonly modifiedAt: string;
+  readonly availability: "AVAILABLE" | "MISSING" | "PERMISSION_REQUIRED" | "UNAVAILABLE" | "EXCLUDED" | "PENDING";
+}
+
+export interface DeviceObservationEvent {
+  readonly clientEventId: string;
+  readonly itemId: string;
+  readonly baseVersion: number;
+  readonly clientOccurredAt: string;
+  readonly idempotencyKey: string;
+  readonly observation: MediaObservation;
+}
+
+export interface SyncObservationEvent {
+  readonly eventId: string;
+  readonly clientEventId: string;
+  readonly deviceId: string;
+  readonly sequence: string;
+  readonly eventType: string;
+  readonly itemId: string;
+  readonly version: number;
+  readonly occurredAt: string;
+  readonly observation: MediaObservation;
 }
 
 export interface DeviceSyncPushResult {
@@ -183,4 +213,5 @@ export interface DeviceSyncPullResult {
   readonly events: SyncLifecycleEvent[];
   readonly nextCursor: string;
   readonly hasMore: boolean;
+  readonly observations?: SyncObservationEvent[];
 }

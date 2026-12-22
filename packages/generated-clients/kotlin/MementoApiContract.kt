@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: fdc2a8cd830de412
+// Contract hash: 608f587f11d8e144
 package com.memento.generated
 
 enum class Platform {
@@ -302,7 +302,37 @@ data class DeviceLifecycleEvent(
 
 data class DeviceSyncPushRequest(
     val cursor: String? = null,
-    val events: List<DeviceLifecycleEvent>
+    val events: List<DeviceLifecycleEvent>? = null,
+    val observations: List<DeviceObservationEvent>? = null
+)
+
+data class MediaObservation(
+    val mediaType: String,
+    val byteSize: String,
+    val createdAt: String,
+    val modifiedAt: String,
+    val availability: String
+)
+
+data class DeviceObservationEvent(
+    val clientEventId: String,
+    val itemId: String,
+    val baseVersion: Int,
+    val clientOccurredAt: String,
+    val idempotencyKey: String,
+    val observation: MediaObservation
+)
+
+data class SyncObservationEvent(
+    val eventId: String,
+    val clientEventId: String,
+    val deviceId: String,
+    val sequence: String,
+    val eventType: String,
+    val itemId: String,
+    val version: Int,
+    val occurredAt: String,
+    val observation: MediaObservation
 )
 
 data class DeviceSyncPushResult(
@@ -337,7 +367,8 @@ data class SyncLifecycleEvent(
 data class DeviceSyncPullResult(
     val events: List<SyncLifecycleEvent>,
     val nextCursor: String,
-    val hasMore: Boolean
+    val hasMore: Boolean,
+    val observations: List<SyncObservationEvent>? = null
 )
 interface MementoAuthTransport { suspend fun <T> post(path: String, body: Any?, accessToken: String?, idempotencyKey: String, responseType: Class<T>): T; suspend fun <T> get(path: String, accessToken: String, responseType: Class<T>): T }
 class MementoAuthClient(private val transport: MementoAuthTransport) {
@@ -354,7 +385,7 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "fdc2a8cd830de412"
+    const val CONTRACT_HASH = "608f587f11d8e144"
     const val DEVICE_SIGNATURE_PROTOCOL = "memento-device-signature-v1"
     const val DEVICE_CLOCK_SKEW_MS = 300000
     val OPERATIONS: List<String> = listOf(

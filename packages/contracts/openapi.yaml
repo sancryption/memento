@@ -556,6 +556,7 @@ paths:
   /sync/push:
     post:
       operationId: pushSyncEvents
+      description: Submit one batch of lifecycle decisions or one batch of typed Windows media observations through the same signed transport.
       parameters:
         - $ref: '#/components/parameters/SigningDeviceId'
         - $ref: '#/components/parameters/DeviceKeyId'
@@ -606,6 +607,10 @@ paths:
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+        - name: includeObservations
+          in: query
+          description: Include typed media observations in the shared sequence and page limit. Restart from the origin when switching feed modes.
+          schema: { type: boolean, default: false }
       responses:
         '400':
           description: Invalid or expired checkpoint. Restart at the stream origin when recovery is RESTART_FROM_ORIGIN.
@@ -614,7 +619,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiError'
         '200':
-          description: Account lifecycle events ordered by increasing server sequence.
+          description: Account lifecycle events and optional media observations. Merge the two result arrays by increasing server sequence.
           content:
             application/json:
               schema:
