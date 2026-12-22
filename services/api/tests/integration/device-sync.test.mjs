@@ -168,6 +168,54 @@ test('device identity and reconnect are transactional and tenant scoped', { skip
     });
   });
 
+  await t.test('Windows observations create local-only metadata and retry with independent location versions', async () => {
+    const itemId = randomUUID();
+    const observedAt = new Date().toISOString();
+    const initial = { clientEventId: randomUUID(), idempotencyKey: randomUUID(), itemId, baseVersion: 0,
+      clientOccurredAt: observedAt,
+      observation: { mediaType: 'IMAGE', byteSize: '1234', createdAt: observedAt, modifiedAt: observedAt, availability: 'AVAILABLE' } };
+    const request = { observations: [initial] };
+    const feed = `${pull}?includeObservations=true`;
+    const origin = (await signed('GET', feed)).json().data.nextCursor;
+    const key = randomUUID();
+    const committed = await signed('POST', push, request, { key });
+    assert.equal(committed.statusCode, 200, committed.body);
+    const receipt = committed.json().data.results[0];
+    assert.equal(receipt.status, 'ACCEPTED', committed.body);
+    assert.deepEqual((await signed('POST', push, request, { key })).json().data.results[0], receipt);
+    assert.deepEqual((await signed('POST', push, request)).json().data.results[0], receipt);
+
+    const privateFields = { observations: [{ ...initial, observation: { ...initial.observation, filename: 'fixture.jpg' } }] };
+    assert.equal((await signed('POST', push, privateFields)).statusCode, 400);
+    assert.equal((await signed('POST', push, request, { principal: foreign })).statusCode, 404);
+    await devices.transaction(foreign.userId, async (db) => {
+      assert.equal((await db.query('SELECT id FROM "MediaItem" WHERE id=$1', [itemId])).rowCount, 0);
+      assert.equal((await db.query('SELECT id FROM "MediaLocation" WHERE "mediaItemId"=$1', [itemId])).rowCount, 0);
+    });
+
+    const lifecycleEvent = { ...event, itemId, idempotencyKey: randomUUID(), clientEventId: randomUUID() };
+    assert.equal((await signed('POST', push, { events: [lifecycleEvent] })).json().data.results[0].status, 'ACCEPTED');
+    const missing = { ...initial, baseVersion: 1, clientEventId: randomUUID(), idempotencyKey: randomUUID(),
+      observation: { ...initial.observation, availability: 'MISSING' } };
+    assert.equal((await signed('POST', push, { observations: [missing] })).json().data.results[0].status, 'ACCEPTED');
+    const stale = { ...missing, clientEventId: randomUUID(), idempotencyKey: randomUUID() };
+    assert.equal((await signed('POST', push, { observations: [stale] })).json().data.results[0].errorCode, 'STALE_VERSION');
+
+    const projection = (await admin.query(`SELECT m.state,m.version,m."localOnly",m."displayNameCiphertext",
+      l."locatorCiphertext",l.availability,l.version AS "locationVersion"
+      FROM "MediaItem" m JOIN "MediaLocation" l ON l."userId"=m."userId" AND l."mediaItemId"=m.id WHERE m.id=$1`, [itemId])).rows[0];
+    assert.deepEqual(projection, { state: 'ACTIVE', version: 2, localOnly: true, displayNameCiphertext: null,
+      locatorCiphertext: null, availability: 'MISSING', locationVersion: 2 });
+    const first = (await signed('GET', `${feed}&cursor=${origin}&limit=1`)).json().data;
+    assert.equal(first.hasMore, true);
+    assert.equal(first.observations[0].itemId, itemId);
+    assert.equal(first.observations[0].sequence, receipt.sequence);
+    const next = (await signed('GET', `${feed}&cursor=${first.nextCursor}`)).json().data;
+    assert.equal(next.events[0].clientEventId, lifecycleEvent.clientEventId);
+    assert.equal(next.observations[0].observation.availability, 'MISSING');
+    assert.equal((await signed('GET', `${pull}?cursor=${origin}`)).json().data.observations, undefined);
+  });
+
   await t.test('command delivery, expiry, cancellation and concurrent acknowledgement preserve pending and terminal results', async () => {
     const path = `/v1/devices/${deviceId}/commands`;
     assert.equal((await call(owner, 'POST', path, {})).json().error.code, 'COMMAND_CONFIRMATION_UNAVAILABLE');
