@@ -10,6 +10,7 @@
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <Compile Include="..\..\..\packages\generated-clients\csharp\MementoApiContract.cs" Link="Generated\MementoApiContract.cs" />
     <InternalsVisibleTo Include="Memento.Tests" />
+    <InternalsVisibleTo Include="Memento.CrashProbe" />
     <ProjectReference Include="..\Memento.Core\Memento.Core.csproj" />
     <ProjectReference Include="..\Memento.Data\Memento.Data.csproj" />
     <ProjectReference Include="..\Memento.Platform.Windows\Memento.Platform.Windows.csproj" />

@@ -19,17 +19,19 @@ internal static class WindowsCleanupStage
     public const string UnlinkCompleted = "UNLINK_COMPLETED";
     public const string RestorePreparing = "RESTORE_PREPARING";
     public const string RestoreCompleted = "RESTORE_COMPLETED";
+    public const string PermanentDeletePreparing = "PERMANENT_DELETE_PREPARING";
+    public const string PermanentDeleteCompleted = "PERMANENT_DELETE_COMPLETED";
     public const string StagingCleaned = "STAGING_CLEANED";
     public const string ResultUncertain = "RESULT_UNCERTAIN";
     public const string Completed = "COMPLETED";
     public const string Failed = "FAILED";
 
     public static bool IsTerminalResult(string stage) =>
-        stage is Completed or Failed or ResultUncertain or RestoreCompleted;
+        stage is Completed or Failed or ResultUncertain or RestoreCompleted or PermanentDeleteCompleted;
 
     public static bool CanTransition(string current, string next) => (current, next) switch
     {
-        (Claimed, StagingPreparing or ResultUncertain or Failed) => true,
+        (Claimed, StagingPreparing or RestorePreparing or PermanentDeletePreparing or ResultUncertain or Failed) => true,
         (StagingPreparing, Staged or StagingCleaned or ResultUncertain or Failed) => true,
         (Staged, ShellStarting or StagingCleaned or ResultUncertain or Failed) => true,
         (ShellStarting, RecycledVerified or StagingCleaned or ResultUncertain or Failed) => true,
@@ -39,7 +41,9 @@ internal static class WindowsCleanupStage
         (StagingCleaned, RestorePreparing or Completed or ResultUncertain or Failed) => true,
         (Completed, RestorePreparing) => true,
         (RestorePreparing, RestoreCompleted or ResultUncertain or Failed) => true,
-        (RestoreCompleted, StagingCleaned) => true,
+        (RestoreCompleted, StagingCleaned or Completed or ResultUncertain) => true,
+        (PermanentDeletePreparing, PermanentDeleteCompleted or ResultUncertain or Failed) => true,
+        (PermanentDeleteCompleted, Completed or ResultUncertain or Failed) => true,
         _ => false
     };
 }
@@ -181,6 +185,37 @@ internal sealed class WindowsCleanupJournal(DetectionStore store, ILocalSecretPr
             throw new IOException("CLEANUP_CHECKPOINT_CONFLICT");
     }
 
+    public async Task<DeviceCommandAcknowledgement?> ReadResultAsync(
+        string scope, Guid commandId, CancellationToken cancellationToken)
+    {
+        await using var db = store.Open();
+        var row = await db.CleanupOperations.AsNoTracking()
+            .SingleOrDefaultAsync(entry => entry.Scope == scope && entry.Id == commandId, cancellationToken);
+        if (row?.Result is null)
+            return null;
+        return JsonSerializer.Deserialize<DeviceCommandAcknowledgement>(row.Result)
+            ?? throw new IOException("INVALID_LOCAL_CLEANUP_RESULT");
+    }
+
+    public async Task UpdateShellRawReceiptAsync(string scope, Guid commandId,
+        WindowsCleanupCheckpointEvidence evidence, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        await using var db = store.Open();
+        var row = await db.CleanupOperations.AsNoTracking()
+            .SingleAsync(entry => entry.Scope == scope && entry.Id == commandId, cancellationToken);
+        if (row.Stage != WindowsCleanupStage.ShellStarting || row.Result is not null)
+            return;
+        var checkpointAt = Timestamp(at);
+        var bound = JsonSerializer.Serialize(new { scope, id = commandId, stage = row.Stage, evidence });
+        var ciphertext = protection.Protect(bound);
+        await db.CleanupOperations
+            .Where(entry => entry.Scope == scope && entry.Id == commandId &&
+                entry.Stage == WindowsCleanupStage.ShellStarting && entry.Result == null)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(entry => entry.CheckpointAt, checkpointAt)
+                .SetProperty(entry => entry.CheckpointEvidence, ciphertext), cancellationToken);
+    }
+
     public async Task<(string Stage, string? CheckpointAt, WindowsCleanupCheckpointEvidence? Evidence)> ReadCheckpointAsync(
         string scope, Guid commandId, CancellationToken cancellationToken)
     {
@@ -202,7 +237,7 @@ internal sealed class WindowsCleanupJournal(DetectionStore store, ILocalSecretPr
             result.executionStartedAt != row.StartedAt || !Guid.TryParseExact(result.resultEventId, "D", out _) ||
             (result.status == "SUCCEEDED"
                 ? string.IsNullOrWhiteSpace(evidence) || !Guid.TryParseExact(result.receiptId, "D", out _) || result.failureReason is not null
-                : result.status is not ("FAILED" or "CANCELLED") || result.receiptId is not null || result.failureReason is null))
+                : result.status is not ("FAILED" or "CANCELLED") || result.receiptId is not null || result.restoreAvailable is not null || result.failureReason is null))
             throw new IOException("INVALID_LOCAL_CLEANUP_RESULT");
 
         var terminalStage = result.status == "SUCCEEDED"
@@ -253,16 +288,72 @@ internal sealed class WindowsCleanupJournal(DetectionStore store, ILocalSecretPr
                 if (probe is not null && target is not null && evidence?.RecyclePath is not null &&
                     probe.OriginalMatches(target, 1) && probe.IsRecycleMissing(target, evidence.RecyclePath))
                 {
-                    await AdvanceCheckpointAsync(scope, row.Id, WindowsCleanupStage.RestoreCompleted, evidence, now, cancellationToken);
+                    if (command.type == "RESTORE" && row.Result is null &&
+                        evidence.ReceiptId is not null && Guid.TryParseExact(evidence.ReceiptId, "D", out _))
+                    {
+                        await RecordResultAsync(scope, new DeviceCommandAcknowledgement(command.commandId, command.deviceId,
+                            Guid.NewGuid().ToString("D"), "SUCCEEDED", Timestamp(now), command.expectedVersion,
+                            receiptId: evidence.ReceiptId, executionStartedAt: row.StartedAt),
+                            evidence.OriginalPath ?? evidence.RecyclePath, cancellationToken);
+                    }
+                    else
+                    {
+                        await AdvanceCheckpointAsync(scope, row.Id, WindowsCleanupStage.RestoreCompleted, evidence, now, cancellationToken);
+                    }
                 }
                 else
                 {
-                    await AdvanceCheckpointAsync(scope, row.Id, WindowsCleanupStage.ResultUncertain,
-                        (evidence ?? new WindowsCleanupCheckpointEvidence()) with
-                        {
-                            FailureReason = "RESTORE_INTERRUPTED_UNCERTAIN"
-                        }, now, cancellationToken);
+                    if (command.type == "RESTORE" && row.Result is null)
+                    {
+                        await SettleUncertainAsync(scope, row, command, now, cancellationToken);
+                    }
+                    else
+                    {
+                        await AdvanceCheckpointAsync(scope, row.Id, WindowsCleanupStage.ResultUncertain,
+                            (evidence ?? new WindowsCleanupCheckpointEvidence()) with
+                            {
+                                FailureReason = "RESTORE_INTERRUPTED_UNCERTAIN"
+                            }, now, cancellationToken);
+                    }
                 }
+                continue;
+            }
+
+            if (row.Stage == WindowsCleanupStage.PermanentDeletePreparing)
+            {
+                // Permanent deletion must NEVER be retried automatically during startup recovery.
+                await SettleUncertainAsync(scope, row, command, now, cancellationToken);
+                continue;
+            }
+
+            if (row.Stage == WindowsCleanupStage.PermanentDeleteCompleted)
+            {
+                if (probe is not null && target is not null &&
+                    evidence?.RecyclePath is not null && evidence.ReceiptId is not null &&
+                    Guid.TryParseExact(evidence.ReceiptId, "D", out _) &&
+                    probe.IsRecycleMissing(target, evidence.RecyclePath))
+                {
+                    await RecordResultAsync(scope, new DeviceCommandAcknowledgement(command.commandId, command.deviceId,
+                        Guid.NewGuid().ToString("D"), "SUCCEEDED", Timestamp(now), command.expectedVersion,
+                        receiptId: evidence.ReceiptId, executionStartedAt: row.StartedAt),
+                        evidence.RecyclePath, cancellationToken);
+                    continue;
+                }
+                await SettleUncertainAsync(scope, row, command, now, cancellationToken);
+                continue;
+            }
+
+            if (row.Stage == WindowsCleanupStage.RestoreCompleted && command.type == "RESTORE" && row.Result is null)
+            {
+                if (evidence?.ReceiptId is not null && Guid.TryParseExact(evidence.ReceiptId, "D", out _))
+                {
+                    await RecordResultAsync(scope, new DeviceCommandAcknowledgement(command.commandId, command.deviceId,
+                        Guid.NewGuid().ToString("D"), "SUCCEEDED", Timestamp(now), command.expectedVersion,
+                        receiptId: evidence.ReceiptId, executionStartedAt: row.StartedAt),
+                        evidence.OriginalPath ?? evidence.RecyclePath ?? "restored", cancellationToken);
+                    continue;
+                }
+                await SettleUncertainAsync(scope, row, command, now, cancellationToken);
                 continue;
             }
 
@@ -300,10 +391,12 @@ internal sealed class WindowsCleanupJournal(DetectionStore store, ILocalSecretPr
                     probe.IsOriginalMissing(target) &&
                     probe.RecycleMatches(target, evidence.RecyclePath, 1))
                 {
-                    probe.TryCleanupOrphanedStaging(target.Root, target.RootIdentity, row.Id, target);
+                    var cleanedStaging = probe.TryCleanupOrphanedStaging(target.Root, target.RootIdentity, row.Id, target);
+                    if (!cleanedStaging)
+                        DetectionLog.Instance.Fault("STAGING_CLEANUP_PENDING");
                     await RecordResultAsync(scope, new DeviceCommandAcknowledgement(command.commandId, command.deviceId,
                         Guid.NewGuid().ToString("D"), "SUCCEEDED", Timestamp(now), command.expectedVersion,
-                        receiptId: evidence.ReceiptId, executionStartedAt: row.StartedAt),
+                        receiptId: evidence.ReceiptId, executionStartedAt: row.StartedAt, restoreAvailable: true),
                         evidence.RecyclePath, cancellationToken);
                     continue;
                 }
@@ -353,6 +446,23 @@ internal sealed class WindowsCleanupJournal(DetectionStore store, ILocalSecretPr
             await db.CleanupOperations.Where(entry => entry.Scope == scope && entry.Id == row.Id && entry.Result == row.Result)
                 .ExecuteUpdateAsync(update => update.SetProperty(entry => entry.Acknowledged, true), cancellationToken);
         }
+    }
+
+    internal async Task<WindowsCleanupCheckpointEvidence?> ReadSucceededTrashEvidenceAsync(
+        string scope, Guid sourceOperationId, string itemId, string deviceId, CancellationToken cancellationToken)
+    {
+        await using var db = store.Open();
+        var row = await db.CleanupOperations.AsNoTracking()
+            .SingleOrDefaultAsync(entry => entry.Scope == scope && entry.Id == sourceOperationId, cancellationToken);
+        if (row is null || row.Result is null)
+            return null;
+        var command = DecodeCommand(row);
+        if (command.type != "TRASH" || command.itemId != itemId || command.deviceId != deviceId)
+            return null;
+        var result = JsonSerializer.Deserialize<DeviceCommandAcknowledgement>(row.Result);
+        if (result is not { status: "SUCCEEDED" })
+            return null;
+        return DecryptCheckpoint(scope, row);
     }
 
     internal static string Timestamp(DateTimeOffset instant) =>

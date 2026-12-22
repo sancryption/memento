@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -180,7 +181,28 @@ public sealed partial class WindowsObservation
         if (!SetDisposition(source.File, FileDispositionInfoEx, ref disposition, sizeof(uint)))
             throw Error(Marshal.GetLastPInvokeError());
         source.File.Dispose();
-        CheckCleanupSnapshot(recycle.File, target.Expected, 1);
+        try
+        {
+            CheckCleanupSnapshot(recycle.File, target.Expected, 1);
+        }
+        catch (ObservationException exception)
+        {
+            throw new CleanupUnlinkPostCheckException(exception);
+        }
+    }
+
+    /// <summary>
+    /// Permanently deletes a single verified Recycle Bin ($R*) entry belonging to a prior
+    /// recoverable trash operation. Never enumerates or empties the Recycle Bin, and
+    /// never operates on unrelated files or live paths outside $Recycle.Bin\&lt;SID&gt;.
+    /// </summary>
+    internal static void PermanentDeleteRecycleEvidence(WindowsCleanupTarget target, string recyclePath)
+    {
+        using var recycle = OpenRecycleFile(target, recyclePath, ReadData | ReadAttributes | DeleteAccess, 0, 1);
+        var disposition = PosixDelete;
+        if (!SetDisposition(recycle.File, FileDispositionInfoEx, ref disposition, sizeof(uint)))
+            throw Error(Marshal.GetLastPInvokeError());
+        recycle.File.Dispose();
     }
 
     internal void RestoreRecycleEvidence(WindowsCleanupTarget target, string recyclePath)
@@ -386,7 +408,19 @@ public sealed partial class WindowsObservation
     private static CleanupFile OpenRecycleFile(WindowsCleanupTarget target, string path, uint access, uint share, uint links)
     {
         var directory = OpenRecycleDirectory(target, path, out var canonicalPath);
-        return OpenCleanupFile(directory, canonicalPath, access, share, target.Expected, links);
+        var file = OpenCleanupFile(directory, canonicalPath, access, share, target.Expected, links);
+        try
+        {
+            var volumePrefix = ReadVolumeId(file.File).ToString("X16", CultureInfo.InvariantCulture);
+            if (!target.Expected.Identity.StartsWith(volumePrefix + ":", StringComparison.Ordinal))
+                throw new ObservationException(ObservationFailure.Unsupported);
+            return file;
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
     }
 
     private static CleanupFile OpenCleanupFile(HandleChain directory, string path, uint access, uint share,
@@ -736,6 +770,12 @@ public sealed partial class WindowsObservation
     [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetDisposition(SafeFileHandle file, int informationClass, ref uint information, uint length);
+}
+
+internal sealed class CleanupUnlinkPostCheckException(ObservationException inner)
+    : IOException("UNLINK_POST_CHECK_FAILED", inner)
+{
+    public ObservationException InnerObservation { get; } = inner;
 }
 
 internal sealed record WindowsCleanupTarget(string Root, string RootIdentity, bool Recursive,

@@ -13,6 +13,7 @@
     <ProjectReference Include="..\Memento.Core\Memento.Core.csproj" />
     <ProjectReference Include="..\Memento.Data\Memento.Data.csproj" />
     <ProjectReference Include="..\Memento.Agent\Memento.Agent.csproj" />
+    <ProjectReference Include="..\Memento.CrashProbe\Memento.CrashProbe.csproj" />
     <None Include="..\..\..\packages\test-fixtures\device-sync\device-signature-v1.json"
           Link="device-signature-v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

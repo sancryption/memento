@@ -77,7 +77,10 @@ internal static class WindowsShellRecycle
                         throw new ShellRecycleException("RECYCLE_MISSING_RECEIPT", sink.RawReceiptPath,
                             sink.DeleteHResult, sink.PostDeleteInvoked, null, status, aborted,
                             sink.PreDeleteInvoked, sink.PreDeleteFlags);
-                    if (status != 0 || aborted || sink.ReceiptPath is null)
+                    const int copyEngineDontProcessChildren = 0x00270008;
+                    if ((status != 0 && !(status == copyEngineDontProcessChildren &&
+                        sink.PostDeleteInvoked && sink.ReceiptPath is not null && !aborted)) ||
+                        aborted || sink.ReceiptPath is null)
                         throw new ShellRecycleException(
                             $"RECYCLE_UNAVAILABLE(hr=0x{status:X8},aborted={aborted},pre={sink.PreDeleteInvoked},preFlags=0x{sink.PreDeleteFlags:X},post={sink.PostDeleteInvoked},delHr=0x{sink.DeleteHResult:X8})",
                             sink.RawReceiptPath, sink.DeleteHResult, sink.PostDeleteInvoked, null, status, aborted,
