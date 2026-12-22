@@ -1,6 +1,6 @@
 # Phase 6 Windows cleanup handoff
 
-**Status: incomplete.** The confirmation and result-recording backend and the Windows preflight are implemented. Windows file execution, recovery and history integration remain open.
+**Phase 6 remains incomplete.** The confirmation backend, Windows preflight, local operation journal and signed result retry are implemented. Native file execution and successful platform-receipt recovery remain blocked.
 
 ## Confirmed behavior
 
@@ -9,6 +9,7 @@
 - The command signature covers both revisions, the exact item and device, the confirmation ID, action, expiry and signing key ID. The Windows confirmation client uses the existing signed request transport and verifies each returned pending operation belongs to the requested item and device.
 - The backend accepts a signed result retry for a previously delivered Windows command after its execution window if the reported native start was inside the window. Identical receipts replay the committed result, while a conflicting result is rejected. On a valid success report the backend commits the receipt, operation state and lifecycle and audit records together. A report of missing or changed identity creates a missing state. Other terminal failures create a failed state. The integration test uses synthetic device reports and verifies database effects.
 - Windows preflight decrypts the persisted locator and Windows identity locally. It checks the observation revision, root selection and recursion, then opens the target through verified parent handles and checks access, sharing, identity and observed size and timestamps. A clean check means the target passed preflight at that instant. The check holds no execution authorization.
+- The internal native command verifier checks the server signature against a supplied trusted Ed25519 key, device, action and both signed revisions. The SQLite journal stores one execution claim per sync scope and command ID. An interrupted claim without a result settles as `RESULT_UNCERTAIN` without replaying the file operation. Terminal result and encrypted evidence commit together. The existing sync loop resends the same acknowledgement and idempotency key with a new nonce, and marks it acknowledged only after a matching response. The command verifier and journal claim remain unwired to a live command intake while file execution is disabled.
 
 ## Rollout and UI integration
 
@@ -21,7 +22,8 @@ Antigravity can use `CleanupSelectionDto`, `ConfirmCleanupRequest`, `CleanupConf
 ## Remaining acceptance
 
 - Codex must verify a Shell mechanism that operates on the revalidated file even if the path is replaced at the execution boundary, and refuses an operation when recoverable execution is unavailable. See [Windows Shell operation flags](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ifileoperation-setoperationflags) and [per-item receipt semantics](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ifileoperationprogresssink-postdeleteitem).
-- The Windows executor must verify the server command key, persist execution and encrypted receipt evidence, reconcile a crash between Shell execution and receipt commit, and resend queued signed results on reconnect. Never repeat uncertain file work. A delivered command without a native report remains unresolved.
+- The owner directed that the Shell use the original path. A live Windows test found that Shell recycling fails while the source handle denies delete sharing. A separate Windows test found that allowing delete sharing permits the original path to resolve to a different file while the inspected handle remains live. Native execution stays disabled.
+- Successful platform-receipt recovery needs durable evidence of what Windows actually did. The journal can preserve a verified result and settle an interrupted claim as uncertain. A delivered command without a native report remains unresolved.
 - Restore must use the validated native receipt and refuse unsafe or conflicting destinations. Permanent deletion requires its own recent-authenticated intent and native validation. A successful preflight or synthetic API receipt does not establish these behaviors.
 
 ## Verification
@@ -36,3 +38,9 @@ Antigravity can use `CleanupSelectionDto`, `ConfirmCleanupRequest`, `CleanupConf
 | `psql -X -q -v ON_ERROR_STOP=1 -d <disposable-database> -f <migration.sql>` | Passed for each migration on an empty database and for the new migration on a separate seeded Phase 5 database. |
 | `docker compose -f infra/docker/docker-compose.yml config --quiet` | Passed. The Compose migration run was blocked by the unavailable Docker Linux engine. |
 | `git diff --check` | Passed. |
+
+### Native continuation
+
+- `pnpm windows:build` and `pnpm windows:test` passed. The suite now has 21 passing tests and zero skips. New coverage exercises a live Shell recycle call against a pinned synthetic file, NTFS path replacement when delete sharing is allowed, and a real SQLite upgrade from the Phase 5 migration. The journal test also verifies signed command tamper rejection, encrypted local evidence, interrupted-claim recovery and an immutable signed retry after a controlled network failure.
+- The same PostgreSQL command above passed all 17 tests with zero skips against a fresh standalone PostgreSQL 17.12 instance. `pnpm contracts:validate`, `pnpm clients:check-drift`, `pnpm security:check` and `git diff --check` passed. Compose configuration validation passed. The Docker Linux engine was unavailable for Compose runtime tests.
+- Successful native trash, unavailable-bin behavior, a real crash after successful Shell execution, native restore and recent-authenticated permanent deletion remain open acceptance criteria.

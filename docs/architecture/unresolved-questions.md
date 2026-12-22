@@ -88,6 +88,7 @@ The owner approved `memento-device-signature-v1` and typed, nonsensitive lifecyc
 ## Phase 6 Windows cleanup decisions
 
 - The owner approved freezing only selected items at confirmation commit. Unselected items remain reviewable. Confirmation and extension compete at the expected lifecycle version.
+- The owner requires use of the original Shell path and directed that native execution stay disabled while the Shell operation cannot be bound to the validated file identity.
 
 | Open item | Implementation impact |
 | --- | --- |
