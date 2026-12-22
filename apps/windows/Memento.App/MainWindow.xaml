@@ -1,12 +1,50 @@
 <Window x:Class="Memento.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Memento (Phase 1 Shell)" Height="420" Width="680">
-    <Grid Margin="24">
-        <StackPanel>
-            <TextBlock FontSize="24" FontWeight="SemiBold" Text="Memento" />
-            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
-                       Text="Phase 1 WPF desktop shell. Local filesystem monitoring, Recycle Bin operations, and synchronization are not yet enabled." />
+        Title="Memento Detection" Height="490" Width="800" MinWidth="650" MinHeight="320">
+    <DockPanel Margin="20">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <WrapPanel Margin="0,0,0,10">
+                <Button Content="Start detection" Click="Start" Margin="0,0,8,0" />
+                <Button Content="Stop detection" Click="Stop" Margin="0,0,8,0" />
+                <Button Content="Enable start at sign-in" Click="EnableStartup" Margin="0,0,8,0" />
+                <Button Content="Disable start at sign-in" Click="DisableStartup" />
+            </WrapPanel>
+            <WrapPanel Margin="0,0,0,10">
+                <Button Content="Add folder" Click="AddRoot" Margin="0,0,8,0" />
+                <CheckBox x:Name="Recursive" Content="Include subfolders" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Button Content="Enable folder" Click="EnableRoot" Margin="0,0,8,0" />
+                <Button Content="Disable folder" Click="DisableRoot" Margin="0,0,8,0" />
+                <Button Content="Apply subfolder setting" Click="ApplyRecursion" Margin="0,0,8,0" />
+                <Button Content="Remove folder" Click="RemoveRoot" />
+            </WrapPanel>
+            <Expander Header="Connect device" Margin="0,0,0,10">
+                <StackPanel Margin="0,8,0,0">
+                    <Label Content="API origin" Target="{Binding ElementName=ApiOrigin}" />
+                    <TextBox x:Name="ApiOrigin" Text="http://localhost:3001" />
+                    <Label Content="Web origin configured on the API" Target="{Binding ElementName=WebOrigin}" />
+                    <TextBox x:Name="WebOrigin" Text="http://localhost:3000" />
+                    <Label Content="Account email" Target="{Binding ElementName=Email}" />
+                    <TextBox x:Name="Email" />
+                    <Label Content="Password" Target="{Binding ElementName=Password}" />
+                    <PasswordBox x:Name="Password" />
+                    <Button Content="Connect and sync local metadata" Click="Connect"
+                            HorizontalAlignment="Left" Margin="0,8,0,0" />
+                </StackPanel>
+            </Expander>
+            <TextBlock x:Name="Feedback" TextWrapping="Wrap" Margin="0,0,0,8" />
         </StackPanel>
-    </Grid>
+        <DataGrid x:Name="Roots" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                  CanUserAddRows="False" AutomationProperties.Name="Watch folders">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Folder" Binding="{Binding Path}" Width="*" />
+                <DataGridCheckBoxColumn Header="Enabled" Binding="{Binding Enabled}" />
+                <DataGridCheckBoxColumn Header="Recursive" Binding="{Binding Recursive}" />
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="145" />
+                <DataGridTextColumn Header="Ready" Binding="{Binding Ready}" />
+                <DataGridTextColumn Header="Pending" Binding="{Binding Pending}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
 </Window>

@@ -2,10 +2,14 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>Memento.Agent</RootNamespace>
     <AssemblyName>Memento.Agent</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <Compile Include="..\..\..\packages\generated-clients\csharp\MementoApiContract.cs" Link="Generated\MementoApiContract.cs" />
+    <InternalsVisibleTo Include="Memento.Tests" />
     <ProjectReference Include="..\Memento.Core\Memento.Core.csproj" />
     <ProjectReference Include="..\Memento.Data\Memento.Data.csproj" />
     <ProjectReference Include="..\Memento.Platform.Windows\Memento.Platform.Windows.csproj" />

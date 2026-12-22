@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
@@ -12,5 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Memento.Core\Memento.Core.csproj" />
     <ProjectReference Include="..\Memento.Data\Memento.Data.csproj" />
+    <ProjectReference Include="..\Memento.Agent\Memento.Agent.csproj" />
+    <None Include="..\..\..\packages\test-fixtures\device-sync\device-signature-v1.json"
+          Link="device-signature-v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
