@@ -27,7 +27,7 @@ test('device identity and reconnect are transactional and tenant scoped', { skip
   const cursorCodec = new SyncCursor(randomBytes(32));
   const devices = new DeviceStore(domain);
   const sync = new SyncStore(lifecycle, cursorCodec);
-  const commands = new CommandStore('test', server.publicKey);
+  const commands = new CommandStore('test', server.privateKey);
   const makeApp = () => buildApp({ auth, devices, sync, lifecycle, commands, env: loadApiEnv({ NODE_ENV: 'test', LOG_LEVEL: 'fatal' }) });
   let app = makeApp();
   t.after(async () => { await app.close(); await Promise.all([admin.end(), authPool.end(), domain.end()]); });
@@ -264,6 +264,87 @@ test('device identity and reconnect are transactional and tenant scoped', { skip
       AND action='COMMAND_SUCCEEDED'`, [owner.userId, active.commandId]);
     assert.equal(audited.rows[0].count, 1);
     assert.deepEqual((await signed('GET', path)).json().data.commands, []);
+  });
+
+  await t.test('Windows confirmation freezes only selected revisions and accepts a durable result after reconnect', async () => {
+    const batchId = randomUUID();
+    const first = randomUUID();
+    const second = randomUUID();
+    await admin.query(`INSERT INTO "CleanupBatch" (id,"userId","deviceId","reviewDate","totalCount")
+      VALUES ($1,$2,$3,current_date,2)`, [batchId, owner.userId, deviceId]);
+    for (const id of [first, second]) {
+      await admin.query(`INSERT INTO "MediaItem" (id,"userId","mediaType","contentIdentity",state,version,"expiresAt")
+        VALUES ($1,$2,'IMAGE','observation:' || $1::uuid::text,'AWAITING_USER_REVIEW',3,clock_timestamp()-interval '1 minute')`, [id, owner.userId]);
+      await admin.query(`INSERT INTO "MediaLocation" ("userId","mediaItemId","deviceId","locatorType","identityToken",availability,version)
+        VALUES ($1,$2,$3,'OBSERVATION_ID',$2::uuid::text,'AVAILABLE',5)`, [owner.userId, id, deviceId]);
+      await admin.query(`INSERT INTO "CleanupItem" ("userId","batchId","mediaItemId","expectedVersion")
+        VALUES ($1,$2,$3,3)`, [owner.userId, batchId, id]);
+    }
+    const path = `/v1/cleanup-batches/${batchId}`;
+    const confirm = `${path}/confirm`;
+    const commandPath = `/v1/devices/${deviceId}/commands`;
+    const selection = { itemId: first, expectedVersion: 3, expectedObservationVersion: 5 };
+    const input = { selectedItems: [selection], confirmationText: 'MOVE_TO_RECOVERABLE_TRASH' };
+    const requestKey = randomUUID();
+    assert.equal((await call(owner, 'POST', confirm, input)).statusCode, 401);
+    assert.equal((await signed('POST', confirm, input)).json().error.code, 'CLEANUP_UNSUPPORTED');
+    await admin.query(`UPDATE "Device" SET capabilities='["WINDOWS_CLEANUP_V1"]' WHERE id=$1`, [deviceId]);
+    assert.equal((await signed('POST', confirm, input, { principal: foreign })).statusCode, 404);
+    assert.equal((await signed('POST', confirm, { ...input, selectedItems: [selection, selection] })).statusCode, 400);
+    assert.equal((await signed('POST', confirm, { ...input, confirmationText: 'PERMANENTLY_DELETE' })).statusCode, 400);
+    const stale = { ...selection, itemId: second, expectedObservationVersion: 4 };
+    const mixed = await signed('POST', confirm, { ...input, selectedItems: [selection, stale] });
+    assert.equal(mixed.json().error.code, 'STALE_VERSION');
+    assert.deepEqual((await signed('GET', commandPath)).json().data.commands, []);
+
+    const confirmations = await Promise.all([1, 2].map(() => signed('POST', confirm, input, { key: requestKey })));
+    for (const response of confirmations) assert.equal(response.statusCode, 202, response.body);
+    const committed = confirmations[0].json().data;
+    assert.deepEqual(confirmations[1].json().data, committed);
+    assert.equal((await signed('POST', confirm, { ...input, selectedItems: [{ ...selection, itemId: second }] },
+      { key: requestKey })).json().error.code, 'IDEMPOTENCY_CONFLICT');
+    assert.equal((await signed('POST', confirm, input)).json().error.code, 'STALE_VERSION');
+    const review = await call(owner, 'GET', path);
+    assert.deepEqual(review.json().data.items.map(({ itemId, expectedObservationVersion }) => [itemId, expectedObservationVersion]),
+      [[second, 5]]);
+    assert.equal(review.json().data.totalCount, 1);
+    const [operation] = committed.operations;
+    const delivery = await signed('GET', commandPath);
+    assert.equal(delivery.statusCode, 200, delivery.body);
+    assert.equal(delivery.json().data.commands[0].expectedObservationVersion, 5);
+    assert.equal((await admin.query('SELECT state FROM "MediaItem" WHERE id=$1', [first])).rows[0].state, 'USER_CONFIRMED');
+    assert.equal((await admin.query('SELECT id FROM "TrashItem" WHERE "operationId"=$1', [operation.operationId])).rowCount, 0);
+
+    const started = new Date().toISOString();
+    const receipt = { commandId: operation.commandId, deviceId, expectedVersion: operation.expectedVersion,
+      resultEventId: randomUUID(), status: 'SUCCEEDED', receiptId: randomUUID(), clientOccurredAt: started };
+    const ack = `${commandPath}/${operation.commandId}/ack`;
+    assert.equal((await signed('POST', ack, receipt)).json().error.code, 'INVALID_EXECUTION_WINDOW');
+    // Simulate the expiry maintenance transition while the signed result is still in the device outbox.
+    await admin.query(`UPDATE "DeviceCommand" SET status='EXPIRED' WHERE id=$1`, [operation.commandId]);
+    await app.close();
+    app = makeApp();
+    const report = { ...receipt, executionStartedAt: started };
+    const reportKey = randomUUID();
+    const accepted = await signed('POST', ack, report, { key: reportKey });
+    assert.equal(accepted.statusCode, 200, accepted.body);
+    assert.deepEqual((await signed('POST', ack, report, { key: reportKey })).json().data, report);
+    assert.equal((await admin.query('SELECT state FROM "MediaItem" WHERE id=$1', [first])).rows[0].state, 'TRASHED');
+    assert.equal((await admin.query('SELECT id FROM "TrashItem" WHERE "operationId"=$1', [operation.operationId])).rowCount, 1);
+    assert.equal((await admin.query('SELECT status FROM "CleanupBatch" WHERE id=$1', [batchId])).rows[0].status, 'OPEN');
+
+    const lastConfirmation = await signed('POST', confirm, { ...input, selectedItems: [{ ...selection, itemId: second }] });
+    assert.equal(lastConfirmation.statusCode, 202, lastConfirmation.body);
+    const [last] = lastConfirmation.json().data.operations;
+    assert.equal((await admin.query('SELECT status FROM "CleanupBatch" WHERE id=$1', [batchId])).rows[0].status, 'CONFIRMED');
+    const lastDelivery = await signed('GET', commandPath);
+    assert.equal(lastDelivery.json().data.commands[0].commandId, last.commandId);
+    const lastResult = { commandId: last.commandId, deviceId, expectedVersion: last.expectedVersion,
+      resultEventId: randomUUID(), status: 'FAILED', failureReason: 'LOCKED', clientOccurredAt: new Date().toISOString() };
+    const failure = await signed('POST', `${commandPath}/${last.commandId}/ack`, lastResult);
+    assert.equal(failure.statusCode, 200, failure.body);
+    assert.equal((await admin.query('SELECT state FROM "MediaItem" WHERE id=$1', [second])).rows[0].state, 'FAILED');
+    assert.equal((await admin.query('SELECT status FROM "CleanupBatch" WHERE id=$1', [batchId])).rows[0].status, 'COMPLETED');
   });
 
   let replacement;

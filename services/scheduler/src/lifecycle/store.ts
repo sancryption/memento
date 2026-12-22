@@ -168,7 +168,7 @@ export class LifecycleStore {
       const { rows } = await db.query(`
         SELECT i.id AS cursor,m.id AS "itemId",i."expectedVersion",
           to_char(m."expiresAt" AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "expiresAt",
-          m."decisionTimezone",m."byteSize"::text AS "byteSize",
+          m."decisionTimezone",m."byteSize"::text AS "byteSize",location."expectedObservationVersion",
           CASE
             WHEN m.protected OR m."keepForever" OR EXISTS(
               SELECT FROM "ProtectedItem" p WHERE p."userId"=m."userId" AND p."mediaItemId"=m.id
@@ -185,7 +185,9 @@ export class LifecycleStore {
         FROM "CleanupItem" i JOIN "MediaItem" m ON m."userId"=i."userId" AND m.id=i."mediaItemId"
         LEFT JOIN "Device" d ON d."userId"=i."userId" AND d.id=$3
         LEFT JOIN LATERAL (
-          SELECT array_agg(l.availability) AS states FROM "MediaLocation" l
+          SELECT array_agg(l.availability) AS states,
+            max(l.version) FILTER (WHERE l."locatorType"='OBSERVATION_ID') AS "expectedObservationVersion"
+          FROM "MediaLocation" l
           WHERE l."userId"=i."userId" AND l."mediaItemId"=m.id AND l."deviceId"=$3
         ) location ON true
         WHERE i."userId"=$1 AND i."batchId"=$2 AND ($4::uuid IS NULL OR i.id>$4)
@@ -196,7 +198,8 @@ export class LifecycleStore {
       const items = rows.slice(0, 100);
       return {
         ...batch,
-        items: items.map(({ cursor: _cursor, ...item }) => item),
+        items: items.map(({ cursor: _cursor, expectedObservationVersion, ...item }) =>
+          ({ ...item, ...(expectedObservationVersion === null ? {} : { expectedObservationVersion }) })),
         nextCursor: rows.length > 100 ? items.at(-1)?.cursor : null,
       };
     });

@@ -25,6 +25,11 @@ const signedHeaders = z.object({
   'x-memento-nonce': z.string().regex(/^[A-Za-z0-9_-]{43}$/), 'x-memento-signature': signature,
 });
 const eventVersion = z.number().int().min(1).max(2147483647);
+const cleanupConfirmation = z.object({
+  selectedItems: z.array(z.object({ itemId: uuid, expectedVersion: eventVersion,
+    expectedObservationVersion: eventVersion }).strict()).min(1).max(50),
+  confirmationText: z.literal('MOVE_TO_RECOVERABLE_TRASH'),
+}).strict().refine(({ selectedItems }) => new Set(selectedItems.map(({ itemId }) => itemId)).size === selectedItems.length);
 const timezone = z.string().min(1).max(128).refine((value) => {
   try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
 });
@@ -51,10 +56,13 @@ const commandResource = resource.extend({ commandId: uuid });
 const acknowledgement = z.object({
   commandId: uuid, deviceId: uuid, resultEventId: uuid, status: z.enum(['SUCCEEDED', 'FAILED', 'CANCELLED']),
   expectedVersion: eventVersion, clientOccurredAt: z.string().datetime({ offset: true }).max(40), receiptId: uuid.optional(),
-  failureReason: z.enum(['MISSING', 'PERMISSION_DENIED', 'LOCKED', 'IDENTITY_CHANGED', 'PLATFORM_CANCELLED', 'PLATFORM_ERROR']).optional(),
+  executionStartedAt: z.string().datetime({ offset: true }).max(40).optional(),
+  failureReason: z.enum(['MISSING', 'PERMISSION_DENIED', 'LOCKED', 'IDENTITY_CHANGED', 'PLATFORM_CANCELLED',
+    'PLATFORM_ERROR', 'STALE_VERSION', 'PROTECTED', 'UNSTABLE', 'UNSUPPORTED', 'RESULT_UNCERTAIN']).optional(),
 }).strict().refine((value) => value.status === 'SUCCEEDED' ? Boolean(value.receiptId && !value.failureReason) :
-  Boolean(value.failureReason && !value.receiptId)).transform(({ receiptId, failureReason, ...result }) => ({
+  Boolean(value.failureReason && !value.receiptId)).transform(({ receiptId, failureReason, executionStartedAt, ...result }) => ({
     ...result, ...(receiptId ? { receiptId } : {}), ...(failureReason ? { failureReason } : {}),
+    ...(executionStartedAt ? { executionStartedAt } : {}),
   }));
 
 function deviceError(request: FastifyRequest, reply: FastifyReply, error: unknown) {
@@ -164,6 +172,17 @@ export function registerDeviceRoutes(app: FastifyInstance, auth: AuthService, st
       resource.parse(request.params);
       idempotency.parse(request.headers['idempotency-key']);
       throw new DeviceProtocolError('COMMAND_CONFIRMATION_UNAVAILABLE', 501);
+    });
+    router.post('/v1/cleanup-batches/:id/confirm', async (request, reply) => {
+      const principal = await session(request);
+      const authorization = signed(request);
+      const { id } = resource.parse(request.params);
+      const input = cleanupConfirmation.parse(request.body);
+      const key = idempotency.parse(request.headers['idempotency-key']);
+      if (!commands) throw new DeviceProtocolError('COMMAND_CONFIRMATION_UNAVAILABLE', 501);
+      const data = await store.signed(principal, authorization, (db) =>
+        commands.confirm(db, principal.userId, authorization.deviceId, id, key, request.id, input));
+      return reply.code(202).send({ data, requestId: request.id });
     });
     if (commands) {
       router.get(commandPath, { exposeHeadRoute: false }, async (request) => {
