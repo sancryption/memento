@@ -33,6 +33,7 @@ public sealed class MementoLocalDbContext(DbContextOptions<MementoLocalDbContext
         model.Entity<LocalSyncEvent>().HasIndex(row => new { row.Scope, row.Sequence }).IsUnique();
         model.Entity<LocalCleanupOperation>().HasKey(row => new { row.Scope, row.Id });
         model.Entity<LocalCleanupOperation>().HasIndex(row => new { row.Scope, row.Acknowledged, row.StartedAt });
+        model.Entity<LocalCleanupOperation>().Property(row => row.Stage).HasDefaultValue("CLAIMED");
     }
 }
 
@@ -46,6 +47,9 @@ public sealed class LocalCleanupOperation
     public byte[]? Evidence { get; set; }
     public string? Result { get; set; }
     public bool Acknowledged { get; set; }
+    public string Stage { get; set; } = "CLAIMED";
+    public string? CheckpointAt { get; set; }
+    public byte[]? CheckpointEvidence { get; set; }
 }
 
 public sealed class LocalWatchRoot

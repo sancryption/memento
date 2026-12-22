@@ -22,10 +22,13 @@ namespace Memento.Data.Migrations
                     b.Property<string>("Scope").HasColumnType("TEXT");
                     b.Property<Guid>("Id").HasColumnType("TEXT");
                     b.Property<bool>("Acknowledged").HasColumnType("INTEGER");
+                    b.Property<string>("CheckpointAt").HasColumnType("TEXT");
+                    b.Property<byte[]>("CheckpointEvidence").HasColumnType("BLOB");
                     b.Property<string>("Command").IsRequired().HasColumnType("TEXT");
                     b.Property<string>("CommandHash").IsRequired().HasColumnType("TEXT");
                     b.Property<byte[]>("Evidence").HasColumnType("BLOB");
                     b.Property<string>("Result").HasColumnType("TEXT");
+                    b.Property<string>("Stage").IsRequired().HasColumnType("TEXT").HasDefaultValue("CLAIMED");
                     b.Property<string>("StartedAt").IsRequired().HasColumnType("TEXT");
                     b.HasKey("Scope", "Id");
                     b.HasIndex("Scope", "Acknowledged", "StartedAt");
