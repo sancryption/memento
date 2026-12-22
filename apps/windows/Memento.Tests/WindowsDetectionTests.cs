@@ -279,6 +279,28 @@ public sealed class WindowsDetectionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StartupRescanFindsFilesInDirectoriesAlreadyVisitedBeforeInterruption()
+    {
+        var rootId = await SelectAsync(Root);
+        Directory.CreateDirectory(Path.Combine(Root, "child"));
+        using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var scanner = Scanner(TimeProvider.System, TimeSpan.FromMilliseconds(250));
+        var root = (await store.RootsAsync(lifetime.Token)).Single();
+        Assert.False((await scanner.StepAsync(root, lifetime.Token)).Complete);
+        var remaining = Assert.IsType<ScanDirectory>(await store.NextDirectoryAsync(rootId, lifetime.Token));
+        Assert.Equal(Path.Combine(Root, "child"), store.RevealPath(remaining.Path));
+
+        File.WriteAllText(Path.Combine(Root, "written-while-stopped.jpg"), "test fixture");
+        var running = new DetectionWorker(store, windows, scanner).RunAsync(lifetime.Token);
+        try
+        {
+            await WaitForAsync(async () => (await OutboxAsync()).Length == 1, lifetime.Token);
+            Assert.Equal(LocationAvailability.Available, (await ItemsAsync()).Single().Availability);
+        }
+        finally { await lifetime.CancelAsync(); await running; }
+    }
+
+    [Fact]
     public async Task NativeWatcherReportsOverflowAndScannerRepairsIt()
     {
         var root = await SelectAsync(Root);

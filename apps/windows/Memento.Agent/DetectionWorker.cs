@@ -54,7 +54,9 @@ public sealed class DetectionWorker(DetectionStore store, WindowsObservation win
             cancellationToken.ThrowIfCancellationRequested();
             if (!active.TryGetValue(root.Id, out var wake))
             {
-                wake = new RootWake();
+                // Resuming the saved frontier can miss changes made before the watcher
+                // started in directories the interrupted sweep already visited.
+                wake = new RootWake { RetrySoon = root.Sweep is not null };
                 active.Add(root.Id, wake);
             }
 
