@@ -10,7 +10,16 @@ public sealed partial class WindowsObservation
 {
     private const uint ReadData = 0x80000000;
     private const uint ReadAttributes = 0x80;
+    private const uint WriteAttributes = 0x0100;
     private const uint DeleteAccess = 0x00010000;
+    private const uint ReadControl = 0x00020000;
+    private const uint WriteDac = 0x00040000;
+    private const uint Synchronize = 0x00100000;
+    private const uint FileListDirectory = 0x0001;
+    private const uint FileAddFile = 0x0002;
+    private const uint FileAddSubdirectory = 0x0004;
+    private const uint FileTraverse = 0x0020;
+    private const uint FileDeleteChild = 0x0040;
     private const uint DirectoryFlags = 0x02200000;
     private const uint DirectoryAttribute = 0x10;
     private const uint ReparseAttribute = 0x400;
@@ -155,7 +164,24 @@ public sealed partial class WindowsObservation
         path.StartsWith(Path.EndsInDirectorySeparator(directory) ? directory : directory + '\\',
             StringComparison.OrdinalIgnoreCase);
 
-    private bool IsProtected(string path) => IsSystemVolumePath(path) || protectedPaths.Any(prefix => Contains(prefix, path));
+    private bool IsProtected(string path) => IsSystemVolumePath(path) || protectedPaths.Any(prefix => Contains(prefix, path)) ||
+        path.Split('\\').Any(IsCleanupStagingSegment);
+
+    internal static bool IsCleanupStagingSegment(string segment)
+    {
+        if (!segment.StartsWith(CleanupStagingPrefix, StringComparison.OrdinalIgnoreCase) ||
+            segment.Length != CleanupStagingPrefix.Length + 32)
+            return false;
+        foreach (var ch in segment.AsSpan(CleanupStagingPrefix.Length))
+        {
+            if (!char.IsAsciiHexDigit(ch))
+                return false;
+        }
+        return true;
+    }
+
+    private bool IsProtectedIgnoringCleanupStaging(string path) =>
+        IsSystemVolumePath(path) || protectedPaths.Any(prefix => Contains(prefix, path));
 
     private static bool IsSystemVolumePath(string path)
     {
@@ -184,10 +210,12 @@ public sealed partial class WindowsObservation
         }
     }
 
-    private HandleChain OpenDirectory(string root, string path, string? identity, bool list = false)
+    private HandleChain OpenDirectory(string root, string path, string? identity, bool list = false,
+        bool allowCleanupStaging = false, uint leafAccess = 0)
     {
         path = Canonicalize(path);
-        if (!Contains(root, path) || IsProtected(path))
+        var blocked = allowCleanupStaging ? IsProtectedIgnoringCleanupStaging(path) : IsProtected(path);
+        if (!Contains(root, path) || blocked)
             throw new ObservationException(ObservationFailure.UnsafePath);
 
         var chain = new HandleChain();
@@ -202,8 +230,8 @@ public sealed partial class WindowsObservation
             foreach (var segment in path[drive.Length..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
             {
                 current = Path.Combine(current, segment);
-                var access = list && string.Equals(current, path, StringComparison.OrdinalIgnoreCase)
-                    ? ReadAttributes | 1u : ReadAttributes;
+                var isLeaf = string.Equals(current, path, StringComparison.OrdinalIgnoreCase);
+                var access = ReadAttributes | (list && isLeaf ? FileListDirectory : 0u) | (isLeaf ? leafAccess : 0u);
                 chain.Handles.Add(OpenRelative(chain.Current, segment, current, access, share: 3, directory: true));
                 if (identity is not null && string.Equals(current, root, StringComparison.OrdinalIgnoreCase) &&
                     !string.Equals(identity, ReadIdentity(chain.Current), StringComparison.Ordinal))
@@ -289,10 +317,12 @@ public sealed partial class WindowsObservation
         2 or 3 => ObservationFailure.Missing,
         5 or 65 or 1314 => ObservationFailure.PermissionDenied,
         32 or 33 => ObservationFailure.Locked,
+        1 or 17 or 50 => ObservationFailure.Unsupported,
+        80 or 183 => ObservationFailure.DestinationOccupied,
         _ => ObservationFailure.Unavailable
     });
 
-    private sealed class HandleChain : IDisposable
+    internal sealed class HandleChain : IDisposable
     {
         public List<SafeFileHandle> Handles { get; } = [];
         public SafeFileHandle Current => Handles[^1];
