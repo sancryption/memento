@@ -1,0 +1,190 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "name": "Memento Design System",
+    "version": "1.0.0",
+    "status": "owner-approved",
+    "approvedAt": "2026-12-25",
+    "approvedConcept": "Balanced Synthesis (Synth)",
+    "approvedTypographyOption": 4,
+    "temporaryLogoStatus": "pending-owner-replacement",
+    "note": "Machine-readable representation of Memento's standalone design system (docs/design/DESIGN.md)."
+  },
+  "color": {
+    "light": {
+      "name": "Warm Paper",
+      "canvas": "#F7F5F3",
+      "surface": "#FFFFFF",
+      "surfaceAlt": "#F2F1F0",
+      "surfaceHover": "#EAE8E5",
+      "ink": "#0D0D0D",
+      "inkPure": "#000000",
+      "inkSecondary": "#5C5857",
+      "inkMuted": "#7C7876",
+      "inkFaded": "#D0CDCB",
+      "inkInverse": "#FFFFFF",
+      "inkInverseMuted": "#B8B4B1",
+      "rule": "rgba(13, 13, 13, 0.12)",
+      "ruleStrong": "rgba(13, 13, 13, 0.28)",
+      "scrim": "rgba(13, 13, 13, 0.56)",
+      "semantic": {
+        "warning": "#8A4D00",
+        "attention": "#A84110",
+        "danger": "#B42318",
+        "protected": "#2B3A42",
+        "success": "#0A6E3D",
+        "info": "#1B3CCB",
+        "muted": "#5C5857"
+      },
+      "invertedBand": {
+        "background": "#000000",
+        "heading": "#FFFFFF",
+        "body": "#C8C4C2",
+        "note": "#A8A4A1",
+        "buttonBg": "#FFFFFF",
+        "buttonFg": "#0D0D0D"
+      }
+    },
+    "dark": {
+      "name": "Quiet Obsidian",
+      "canvas": "#141414",
+      "surface": "#1C1B1B",
+      "surfaceAlt": "#262524",
+      "surfaceHover": "#302E2D",
+      "ink": "#F5F3F0",
+      "inkPure": "#FFFFFF",
+      "inkSecondary": "#B8B4B1",
+      "inkMuted": "#8E8A87",
+      "inkFaded": "#3A3837",
+      "inkInverse": "#0D0D0D",
+      "inkInverseMuted": "#5C5857",
+      "rule": "rgba(245, 243, 240, 0.14)",
+      "ruleStrong": "rgba(245, 243, 240, 0.32)",
+      "scrim": "rgba(0, 0, 0, 0.72)",
+      "semantic": {
+        "warning": "#F2B64E",
+        "attention": "#F49A6E",
+        "danger": "#F97F76",
+        "protected": "#B8C7D1",
+        "success": "#47D691",
+        "info": "#8EA8FF",
+        "muted": "#8E8A87"
+      },
+      "invertedBand": {
+        "background": "#000000",
+        "heading": "#FFFFFF",
+        "body": "#C8C4C2",
+        "note": "#A8A4A1",
+        "buttonBg": "#FFFFFF",
+        "buttonFg": "#0D0D0D"
+      }
+    },
+    "lifecycleStateIndicator": {
+      "EXPIRED": { "semantic": "attention", "presentation": "dot+text" },
+      "EXPIRING_SOON": { "semantic": "warning", "presentation": "dot+text" },
+      "KEPT_FOREVER": { "semantic": "protected", "presentation": "dot+text" },
+      "ACTIVE": { "semantic": "muted", "presentation": "dot+text" },
+      "READY_FOR_REVIEW": { "semantic": "attention", "presentation": "dot+text" },
+      "WAITING_FOR_PLATFORM_APPROVAL": { "semantic": "muted", "presentation": "text+icon" },
+      "IN_PROGRESS": { "semantic": "info", "presentation": "progress+text" },
+      "RESTORED": { "semantic": "success", "presentation": "icon+text" },
+      "TRASHED": { "semantic": "muted", "presentation": "text" },
+      "MISSING_ON_DEVICE": { "semantic": "muted", "presentation": "text+icon" },
+      "FAILED": { "semantic": "danger", "presentation": "icon+text" },
+      "UNCERTAIN": { "semantic": "warning", "presentation": "icon+text" },
+      "CANCELLED": { "semantic": "muted", "presentation": "text" },
+      "PERMANENT_DELETE_REAUTH": { "semantic": "danger", "presentation": "modal+reauth" }
+    }
+  },
+  "typography": {
+    "families": {
+      "display": {
+        "name": "DM Serif Display",
+        "fallback": ["Georgia", "Times New Roman", "serif"],
+        "weights": [400],
+        "styles": ["normal", "italic"],
+        "license": "SIL Open Font License 1.1",
+        "role": "Prominent editorial page headings, opening eyebrow, modal titles, inverted-band headings"
+      },
+      "sans": {
+        "name": "Instrument Sans",
+        "fallback": ["Segoe UI", "Roboto", "system-ui", "sans-serif"],
+        "weights": [400, 500, 600],
+        "license": "SIL Open Font License 1.1",
+        "role": "Navigation, body copy, buttons, wordmark, inputs, settings, labels, functional UI"
+      },
+      "mono": {
+        "name": "IBM Plex Mono",
+        "fallback": ["Cascadia Mono", "Roboto Mono", "ui-monospace", "monospace"],
+        "weights": [400, 500],
+        "fontVariantNumeric": "tabular-nums",
+        "license": "SIL Open Font License 1.1",
+        "role": "Dates, timestamps, UTC instants, byte sizes, counts, expiration countdowns, technical IDs"
+      }
+    },
+    "scale": {
+      "openingWordmark": { "family": "sans", "sizeClamp": "clamp(54px, 10vw, 118px)", "weight": 600, "lineHeight": 0.94, "letterSpacing": "-0.045em" },
+      "openingEyebrow": { "family": "display", "sizeClamp": "clamp(22px, 3vw, 32px)", "weight": 400, "lineHeight": 1.05, "letterSpacing": "-0.02em" },
+      "pageHeroTitle": { "family": "display", "sizeClamp": "clamp(46px, 6.5vw, 78px)", "weight": 400, "lineHeight": 0.98, "letterSpacing": "-0.02em" },
+      "pageTitle": { "family": "display", "sizeClamp": "clamp(44px, 6vw, 68px)", "weight": 400, "lineHeight": 1.0, "letterSpacing": "-0.02em" },
+      "invertedBandTitle": { "family": "display", "sizeClamp": "clamp(38px, 5vw, 60px)", "weight": 400, "lineHeight": 1.02, "letterSpacing": "-0.02em" },
+      "indexRow": { "family": "sans", "sizeClamp": "clamp(30px, 4.4vw, 52px)", "weight": 500, "lineHeight": 1.06, "letterSpacing": "-0.035em" },
+      "modalTitle": { "family": "display", "sizePx": 32, "weight": 400, "lineHeight": 1.05, "letterSpacing": "-0.02em" },
+      "headerWordmark": { "family": "sans", "sizePx": 16, "weight": 600, "lineHeight": 1.0, "letterSpacing": "0.14em", "textTransform": "uppercase" },
+      "bodyLarge": { "family": "sans", "sizePx": 16, "weight": 400, "lineHeight": 1.5, "letterSpacing": "-0.015em" },
+      "bodyBase": { "family": "sans", "sizePx": 14.5, "weight": 400, "lineHeight": 1.46, "letterSpacing": "-0.015em" },
+      "navLink": { "family": "sans", "sizePx": 14, "weight": 500, "lineHeight": 1.3, "letterSpacing": "-0.015em" },
+      "button": { "family": "sans", "sizePx": 13.5, "weight": 500, "lineHeight": 1.2, "letterSpacing": "-0.01em" },
+      "galleryTitle": { "family": "sans", "sizePx": 13.5, "weight": 500, "lineHeight": 1.3, "letterSpacing": "-0.01em" },
+      "metadataMono": { "family": "mono", "sizePx": 12, "weight": 400, "lineHeight": 1.35, "letterSpacing": "-0.01em" },
+      "metadataMonoSmall": { "family": "mono", "sizePx": 11, "weight": 400, "lineHeight": 1.3, "letterSpacing": "-0.01em" }
+    }
+  },
+  "layout": {
+    "headerHeightPx": 76,
+    "headerPaddingXPx": 32,
+    "headerMobilePaddingXPx": 18,
+    "contentMaxWidthPx": 1400,
+    "pagePadding": { "desktop": "48px 36px 140px", "mobile": "28px 18px 130px" },
+    "galleryMinColumnPx": 240,
+    "galleryGap": { "rowPx": 28, "columnPx": 20 },
+    "galleryAspectRatios": { "standard": "4 / 3", "editorialTall": "4 / 5" },
+    "indexThumbExpandedSizePx": { "width": 56, "height": 44 },
+    "lightboxMaxWidthPx": 1040,
+    "lightboxInspectorWidthPx": 310,
+    "breakpointsPx": {
+      "mobile": 680,
+      "tablet": 960,
+      "desktop": 1280,
+      "wide": 1400
+    }
+  },
+  "radius": {
+    "none": 0,
+    "sm": 6,
+    "md": 8,
+    "galleryFrame": 10,
+    "lightbox": 16,
+    "invertedBandTop": 32,
+    "invertedBandTopMobile": 24,
+    "pill": 9999
+  },
+  "spacing": {
+    "baseUnitPx": 4,
+    "scale": [0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 72]
+  },
+  "sizing": {
+    "buttonHeightPrimaryPx": 44,
+    "statusDotPx": 6,
+    "touchTargetMinPx": 44,
+    "webTargetMinPx": 24,
+    "openingLogoPx": 68
+  },
+  "zIndex": {
+    "base": 0,
+    "header": 200,
+    "selectionBar": 390,
+    "dialog": 600,
+    "openingOverlay": 900
+  }
+}

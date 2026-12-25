@@ -1,0 +1,62 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Warm Paper (Light — Default) — exact values from docs/design/design-tokens.json -->
+    <Color x:Key="CanvasColor">#F7F5F3</Color>
+    <Color x:Key="SurfaceColor">#FFFFFF</Color>
+    <Color x:Key="SurfaceAltColor">#F2F1F0</Color>
+    <Color x:Key="SurfaceHoverColor">#EAE8E5</Color>
+    <Color x:Key="HeaderBackdropColor">#E6F7F5F3</Color>
+
+    <Color x:Key="InkColor">#0D0D0D</Color>
+    <Color x:Key="InkPureColor">#000000</Color>
+    <Color x:Key="InkSecondaryColor">#5C5857</Color>
+    <!-- Note: InkMuted (#7C7876) is ~4.02:1 on #F7F5F3; reserved for placeholders/decorative/large text only.
+         Use InkMetadataBrush (InkSecondary #5C5857, ~6.46:1) for small essential metadata requiring WCAG AA 4.5:1. -->
+    <Color x:Key="InkMutedColor">#7C7876</Color>
+    <Color x:Key="InkMetadataColor">#5C5857</Color>
+    <Color x:Key="InkFadedColor">#D0CDCB</Color>
+    <Color x:Key="InkInverseColor">#FFFFFF</Color>
+    <Color x:Key="InkInverseMutedColor">#B8B4B1</Color>
+
+    <Color x:Key="RuleColor">#1F0D0D0D</Color>
+    <Color x:Key="RuleStrongColor">#470D0D0D</Color>
+    <Color x:Key="ScrimColor">#8F0D0D0D</Color>
+
+    <!-- Restrained semantic accents (dot/text/icon only — never rainbow pills) -->
+    <Color x:Key="SemanticWarningColor">#8A4D00</Color>
+    <Color x:Key="SemanticAttentionColor">#A84110</Color>
+    <Color x:Key="SemanticDangerColor">#B42318</Color>
+    <Color x:Key="SemanticProtectedColor">#2B3A42</Color>
+    <Color x:Key="SemanticSuccessColor">#0A6E3D</Color>
+    <Color x:Key="SemanticInfoColor">#1B3CCB</Color>
+    <Color x:Key="SemanticMutedColor">#5C5857</Color>
+
+    <SolidColorBrush x:Key="CanvasBrush" Color="{StaticResource CanvasColor}" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="{StaticResource SurfaceAltColor}" />
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="{StaticResource SurfaceHoverColor}" />
+    <SolidColorBrush x:Key="HeaderBackdropBrush" Color="{StaticResource HeaderBackdropColor}" />
+
+    <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}" />
+    <SolidColorBrush x:Key="InkPureBrush" Color="{StaticResource InkPureColor}" />
+    <SolidColorBrush x:Key="InkSecondaryBrush" Color="{StaticResource InkSecondaryColor}" />
+    <SolidColorBrush x:Key="InkMutedBrush" Color="{StaticResource InkMutedColor}" />
+    <SolidColorBrush x:Key="InkMetadataBrush" Color="{StaticResource InkMetadataColor}" />
+    <SolidColorBrush x:Key="InkFadedBrush" Color="{StaticResource InkFadedColor}" />
+    <SolidColorBrush x:Key="InkInverseBrush" Color="{StaticResource InkInverseColor}" />
+    <SolidColorBrush x:Key="InkInverseMutedBrush" Color="{StaticResource InkInverseMutedColor}" />
+
+    <SolidColorBrush x:Key="RuleBrush" Color="{StaticResource RuleColor}" />
+    <SolidColorBrush x:Key="RuleStrongBrush" Color="{StaticResource RuleStrongColor}" />
+    <SolidColorBrush x:Key="ScrimBrush" Color="{StaticResource ScrimColor}" />
+
+    <SolidColorBrush x:Key="SemanticWarningBrush" Color="{StaticResource SemanticWarningColor}" />
+    <SolidColorBrush x:Key="SemanticAttentionBrush" Color="{StaticResource SemanticAttentionColor}" />
+    <SolidColorBrush x:Key="SemanticDangerBrush" Color="{StaticResource SemanticDangerColor}" />
+    <SolidColorBrush x:Key="SemanticProtectedBrush" Color="{StaticResource SemanticProtectedColor}" />
+    <SolidColorBrush x:Key="SemanticSuccessBrush" Color="{StaticResource SemanticSuccessColor}" />
+    <SolidColorBrush x:Key="SemanticInfoBrush" Color="{StaticResource SemanticInfoColor}" />
+    <SolidColorBrush x:Key="SemanticMutedBrush" Color="{StaticResource SemanticMutedColor}" />
+
+</ResourceDictionary>

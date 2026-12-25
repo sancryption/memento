@@ -1,0 +1,63 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "name": "Memento Motion System",
+    "version": "1.0.0",
+    "status": "owner-approved",
+    "approvedAt": "2026-12-25",
+    "note": "Standalone motion choreography and interaction tokens for Memento (docs/design/DESIGN.md)."
+  },
+  "easing": {
+    "architectural": { "css": "cubic-bezier(0.4, 0, 0, 1)", "bezier": [0.4, 0, 0, 1] },
+    "editorial": { "css": "cubic-bezier(0.22, 1, 0.36, 1)", "bezier": [0.22, 1, 0.36, 1] },
+    "opticalExpo": { "css": "cubic-bezier(0.16, 1, 0.3, 1)", "bezier": [0.16, 1, 0.3, 1] },
+    "uiStandard": { "css": "cubic-bezier(0.4, 0, 0.2, 1)", "bezier": [0.4, 0, 0.2, 1] },
+    "exit": { "css": "cubic-bezier(0.4, 0, 1, 1)", "bezier": [0.4, 0, 1, 1] }
+  },
+  "openingSequence": {
+    "skippable": true,
+    "skipTriggers": ["Skip button click", "Escape key", "Enter preview button"],
+    "replayable": true,
+    "logoAssetRole": "temporary-replaceable-placeholder",
+    "totalChoreographyMs": 1920,
+    "exitCurtainMs": 780,
+    "steps": [
+      { "id": "logo-stroke-primary", "delayMs": 0, "durationMs": 1100, "easing": "editorial", "properties": ["stroke-dashoffset: 180 -> 0"] },
+      { "id": "logo-stroke-secondary", "delayMs": 380, "durationMs": 900, "easing": "editorial", "properties": ["stroke-dashoffset: 90 -> 0"] },
+      { "id": "eyebrow-mask-rise", "delayMs": 520, "durationMs": 760, "easing": "editorial", "properties": ["transform: translateY(115%) -> 0%"] },
+      { "id": "wordmark-mask-rise", "delayMs": 680, "durationMs": 880, "easing": "editorial", "properties": ["transform: translateY(108%) -> 0%"] },
+      { "id": "hairline-rule-expand", "delayMs": 980, "durationMs": 720, "easing": "editorial", "properties": ["width: 0 -> min(340px, 72vw)"] },
+      { "id": "subtitle-fade", "delayMs": 1220, "durationMs": 500, "easing": "editorial", "properties": ["opacity: 0 -> 1"] },
+      { "id": "enter-button-reveal", "delayMs": 1420, "durationMs": 500, "easing": "editorial", "properties": ["opacity: 0 -> 1", "transform: translateY(10px) -> 0"] },
+      { "id": "curtain-lift-exit", "trigger": "user-or-skip", "durationMs": 780, "easing": "editorial", "properties": ["clip-path: inset(0% 0% 0% 0%) -> inset(0% 0% 100% 0%)"] }
+    ]
+  },
+  "interactions": {
+    "sectionEnter": { "durationMs": 480, "easing": "editorial", "from": "opacity: 0, translateY(14px)", "to": "opacity: 1, translateY(0)" },
+    "indexThumbExpand": { "durationMs": 280, "easing": "editorial", "properties": ["width: 0 -> 56px", "opacity: 0 -> 1"] },
+    "indexRowColor": { "durationMs": 200, "easing": "uiStandard", "properties": ["color"] },
+    "galleryImageHover": { "durationMs": 320, "easing": "editorial", "properties": ["transform: scale(1) -> scale(1.03)"] },
+    "navUnderline": { "durationMs": 150, "easing": "uiStandard", "properties": ["color", "border-bottom-color"] },
+    "headerScrollBorder": { "durationMs": 200, "easing": "uiStandard", "properties": ["border-bottom-color", "background-color"] },
+    "lightboxBackdrop": { "durationMs": 240, "easing": "uiStandard", "properties": ["opacity"] },
+    "lightboxFocus": { "durationMs": 420, "easing": "opticalExpo", "from": "scale(0.96), blur(10px)", "to": "scale(1), blur(0px)" },
+    "selectionBar": { "durationMs": 240, "easing": "editorial", "from": "opacity: 0, translateY(16px)", "to": "opacity: 1, translateY(0)" },
+    "themeSwitch": { "durationMs": 240, "easing": "uiStandard", "properties": ["background-color", "color"] },
+    "calendarHover": { "durationMs": 150, "easing": "uiStandard", "properties": ["background-color"] }
+  },
+  "limits": {
+    "maxOpticalBlurPx": 12,
+    "maxSimultaneousBlurNodes": 4,
+    "headerBackdropBlurPx": 12,
+    "lightboxBlurPx": 10
+  },
+  "reducedMotion": {
+    "strategy": "Collapse all animation-duration and transition-duration to 0.01ms, animation-iteration-count to 1. Opening sequence shows static logo/wordmark immediately with instant dismissal."
+  },
+  "safetyConstraints": {
+    "neverBlockEssentialAccess": true,
+    "neverAnimateDestructiveConfirmationDelay": true,
+    "neverImplySuccessBeforeVerifiedReceipt": true,
+    "preserveNativeScrollPhysics": true
+  }
+}

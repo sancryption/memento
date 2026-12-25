@@ -31,7 +31,7 @@ Owner decision recorded: the successful gate closes Phases 1–2 foundation veri
 
 ## Environment and scope
 
-Repository: `C:\MEMENTO`. Docker Desktop is installed per-user at `C:\Users\phosp\AppData\Local\Programs\DockerDesktop`; it was hidden from the initial restricted shell. Host access outside that sandbox confirmed Docker Engine 29.10.2, Compose v5.8.1, PostgreSQL 17.12, pnpm 10.12.1, and host Node v24.20.0. Container builds/tests use Node 22. No cloud account or paid infrastructure was used.
+Repository: `C:\MEMENTO`. Docker Desktop is installed per-user at `%LOCALAPPDATA%\Programs\DockerDesktop`; it was hidden from the initial restricted shell. Host access outside that sandbox confirmed Docker Engine 29.10.2, Compose v5.8.1, PostgreSQL 17.12, pnpm 10.12.1, and host Node v24.20.0. Container builds/tests use Node 22. No cloud account or paid infrastructure was used.
 
 Host Docker commands used this session-local PATH adjustment:
 

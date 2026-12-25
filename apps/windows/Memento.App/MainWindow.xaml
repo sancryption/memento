@@ -1,50 +1,187 @@
 <Window x:Class="Memento.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Memento Detection" Height="490" Width="800" MinWidth="650" MinHeight="320">
-    <DockPanel Margin="20">
-        <StackPanel DockPanel.Dock="Top">
-            <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,0,0,10" />
-            <WrapPanel Margin="0,0,0,10">
-                <Button Content="Start detection" Click="Start" Margin="0,0,8,0" />
-                <Button Content="Stop detection" Click="Stop" Margin="0,0,8,0" />
-                <Button Content="Enable start at sign-in" Click="EnableStartup" Margin="0,0,8,0" />
-                <Button Content="Disable start at sign-in" Click="DisableStartup" />
-            </WrapPanel>
-            <WrapPanel Margin="0,0,0,10">
-                <Button Content="Add folder" Click="AddRoot" Margin="0,0,8,0" />
-                <CheckBox x:Name="Recursive" Content="Include subfolders" VerticalAlignment="Center" Margin="0,0,12,0" />
-                <Button Content="Enable folder" Click="EnableRoot" Margin="0,0,8,0" />
-                <Button Content="Disable folder" Click="DisableRoot" Margin="0,0,8,0" />
-                <Button Content="Apply subfolder setting" Click="ApplyRecursion" Margin="0,0,8,0" />
-                <Button Content="Remove folder" Click="RemoveRoot" />
-            </WrapPanel>
-            <Expander Header="Connect device" Margin="0,0,0,10">
-                <StackPanel Margin="0,8,0,0">
-                    <Label Content="API origin" Target="{Binding ElementName=ApiOrigin}" />
-                    <TextBox x:Name="ApiOrigin" Text="http://localhost:3001" />
-                    <Label Content="Web origin configured on the API" Target="{Binding ElementName=WebOrigin}" />
-                    <TextBox x:Name="WebOrigin" Text="http://localhost:3000" />
-                    <Label Content="Account email" Target="{Binding ElementName=Email}" />
-                    <TextBox x:Name="Email" />
-                    <Label Content="Password" Target="{Binding ElementName=Password}" />
-                    <PasswordBox x:Name="Password" />
-                    <Button Content="Connect and sync local metadata" Click="Connect"
-                            HorizontalAlignment="Left" Margin="0,8,0,0" />
+        xmlns:views="clr-namespace:Memento.App.Views"
+        xmlns:controls="clr-namespace:Memento.App.Controls"
+        xmlns:brand="clr-namespace:Memento.App.Controls.Brand"
+        Title="Memento"
+        Width="1320"
+        Height="860"
+        MinWidth="820"
+        MinHeight="560"
+        Background="{DynamicResource CanvasBrush}"
+        Foreground="{DynamicResource InkBrush}"
+        FontFamily="{StaticResource FontSans}"
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="OnWindowPreviewKeyDown">
+
+    <Grid>
+        <!-- Main Application Shell (Concept C: Sticky 3-Zone Header + Content) -->
+        <Grid x:Name="ShellGrid" Background="{DynamicResource CanvasBrush}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="76" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Sticky 3-Zone Top Header (76px height, hairline border fades in on scroll) -->
+            <Border x:Name="HeaderChrome"
+                    Grid.Row="0"
+                    Background="{DynamicResource HeaderBackdropBrush}"
+                    BorderBrush="{DynamicResource RuleBrush}"
+                    BorderThickness="0,0,0,0"
+                    Padding="32,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Minimal Text Navigation Links -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
+                                AutomationProperties.Name="Primary navigation">
+                        <Button x:Name="NavLibrary" Content="Library" Style="{StaticResource HeaderNavButton}"
+                                Click="OnNavLibrary" Margin="0,0,24,0" />
+                        <Button x:Name="NavTimeline" Content="Timeline" Style="{StaticResource HeaderNavButton}"
+                                Click="OnNavTimeline" Margin="0,0,24,0" />
+                        <Button x:Name="NavReview" Content="Review" Style="{StaticResource HeaderNavButton}"
+                                Click="OnNavReview" Margin="0,0,24,0" />
+                        <Button x:Name="NavDevices" Content="Devices" Style="{StaticResource HeaderNavButton}"
+                                Click="OnNavDevices" Margin="0,0,24,0" />
+                        <Button x:Name="NavSettings" Content="Settings" Style="{StaticResource HeaderNavButton}"
+                                Click="OnNavSettings" />
+                    </StackPanel>
+
+                    <!-- Center: Uppercase Tracked Wordmark (hidden on narrow widths to prevent nav collision) -->
+                    <TextBlock x:Name="HeaderWordmark"
+                               Grid.Column="1"
+                               Text="MEMENTO"
+                               Style="{StaticResource TypeHeaderWordmark}"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Center" />
+
+                    <!-- Right: Quiet Theme Toggle + Account -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Content="{Binding ThemeToggleLabel}"
+                                Style="{StaticResource HeaderNavButton}"
+                                Command="{Binding ToggleThemeCommand}"
+                                Margin="0,0,20,0"
+                                AutomationProperties.Name="Switch light or dark theme" />
+                        <Button Content="{Binding AccountSummary}"
+                                Style="{StaticResource HeaderNavButton}"
+                                Command="{Binding OpenAccountDrawerCommand}"
+                                AutomationProperties.Name="Open account and synchronization panel" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Scrollable Content Host -->
+            <ScrollViewer x:Name="ContentScroller"
+                          Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          ScrollChanged="OnContentScrollChanged">
+                <Grid>
+                    <views:LibraryView x:Name="LibraryScreen"
+                                       DataContext="{Binding Library}"
+                                       ReducedMotion="{Binding DataContext.ThemeService.IsReducedMotion, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       NavigateRequested="OnChildNavigateRequested"
+                                       Visibility="{Binding DataContext.ActiveDestination, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualityToVisibility}, ConverterParameter=Library}" />
+
+                    <views:TimelineView x:Name="TimelineScreen"
+                                        DataContext="{Binding Timeline}"
+                                        Visibility="{Binding DataContext.ActiveDestination, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualityToVisibility}, ConverterParameter=Timeline}" />
+
+                    <views:CleanupReviewView x:Name="ReviewScreen"
+                                             DataContext="{Binding Review}"
+                                             Visibility="{Binding DataContext.ActiveDestination, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualityToVisibility}, ConverterParameter=Review}" />
+
+                    <views:DevicesView x:Name="DevicesScreen"
+                                       DataContext="{Binding}"
+                                       Visibility="{Binding DataContext.ActiveDestination, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualityToVisibility}, ConverterParameter=Devices}" />
+
+                    <views:SettingsView x:Name="SettingsScreen"
+                                        DataContext="{Binding Settings}"
+                                        ReplayOpeningRequested="OnReplayOpeningRequested"
+                                        ClearCacheRequested="OnClearCacheRequested"
+                                        Visibility="{Binding DataContext.ActiveDestination, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource EqualityToVisibility}, ConverterParameter=Settings}" />
+                </Grid>
+            </ScrollViewer>
+
+            <!-- Quiet Bottom-Right Floating Selection Pill Bar (exact half-height CornerRadius=19) -->
+            <Border Grid.Row="1"
+                    Background="{DynamicResource InkBrush}"
+                    CornerRadius="19"
+                    Height="38"
+                    Padding="18,0"
+                    Margin="0,0,24,24"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Visibility="{Binding Library.HasSelection, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Library.SelectedCount, StringFormat='{}{0} selected'}"
+                               FontFamily="{StaticResource FontMono}"
+                               FontSize="12"
+                               Foreground="{DynamicResource InkInverseBrush}"
+                               Margin="0,0,12,0" />
+                    <TextBlock Text="{Binding Library.SelectedSizeDisplay}"
+                               FontFamily="{StaticResource FontMono}"
+                               FontSize="12"
+                               Foreground="{DynamicResource InkInverseMutedBrush}"
+                               Margin="0,0,16,0" />
+                    <Button Content="Clear"
+                            Foreground="{DynamicResource InkInverseBrush}"
+                            Background="Transparent"
+                            BorderThickness="0,0,0,1"
+                            BorderBrush="{DynamicResource InkInverseMutedBrush}"
+                            Cursor="Hand"
+                            Command="{Binding Library.ClearSelectionCommand}" />
                 </StackPanel>
-            </Expander>
-            <TextBlock x:Name="Feedback" TextWrapping="Wrap" Margin="0,0,0,8" />
-        </StackPanel>
-        <DataGrid x:Name="Roots" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
-                  CanUserAddRows="False" AutomationProperties.Name="Watch folders">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Folder" Binding="{Binding Path}" Width="*" />
-                <DataGridCheckBoxColumn Header="Enabled" Binding="{Binding Enabled}" />
-                <DataGridCheckBoxColumn Header="Recursive" Binding="{Binding Recursive}" />
-                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="145" />
-                <DataGridTextColumn Header="Ready" Binding="{Binding Ready}" />
-                <DataGridTextColumn Header="Pending" Binding="{Binding Pending}" />
-            </DataGrid.Columns>
-        </DataGrid>
-    </DockPanel>
+            </Border>
+
+            <!-- Quiet Bottom-Left Toast Announcement (aria-live polite equivalent) -->
+            <Border Grid.Row="1"
+                    Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource RuleStrongBrush}"
+                    BorderThickness="1"
+                    CornerRadius="19"
+                    MinHeight="38"
+                    Padding="18,7"
+                    Margin="24,0,0,24"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Bottom"
+                    AutomationProperties.LiveSetting="Polite"
+                    Visibility="{Binding ToastMessage, Converter={StaticResource StringToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding ToastMessage}"
+                               Style="{StaticResource TypeMetaMonoSmall}"
+                               Foreground="{DynamicResource InkBrush}"
+                               VerticalAlignment="Center" />
+                    <Button Content="Dismiss"
+                            Margin="14,0,0,0"
+                            Style="{StaticResource UnderlinedTextButton}"
+                            FontSize="11.5"
+                            Click="OnDismissToast" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Media Preview Lightbox: Visibility MUST resolve against Window.DataContext (not overridden DataContext) -->
+        <controls:MediaPreviewLightbox x:Name="PreviewLightbox"
+                                       DataContext="{Binding Library.PreviewItem}"
+                                       Visibility="{Binding DataContext.Library.IsPreviewOpen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}"
+                                       CanNavigate="{Binding DataContext.Library.CanNavigatePreview, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       ReducedMotion="{Binding DataContext.ThemeService.IsReducedMotion, RelativeSource={RelativeSource AncestorType=Window}}"
+                                       CloseRequested="OnClosePreview"
+                                       NavigateRequested="OnNavigatePreview" />
+
+        <!-- Account & Sync Drawer -->
+        <controls:AccountDrawer DataContext="{Binding}"
+                                Visibility="{Binding IsAccountDrawerOpen, Converter={StaticResource BoolToVisibility}}" />
+
+        <!-- Approved 8-Step Opening Choreography Overlay (z-index 900 equivalent, skippable) -->
+        <brand:OpeningSequenceOverlay x:Name="OpeningOverlay"
+                                      Visibility="Collapsed"
+                                      Completed="OnOpeningCompleted" />
+    </Grid>
 </Window>

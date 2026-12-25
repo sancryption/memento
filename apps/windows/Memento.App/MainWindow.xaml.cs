@@ -1,183 +1,202 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
-using Memento.Agent;
-using Memento.Core.Abstractions;
-using Memento.Data;
-using Memento.Platform.Windows;
-using Microsoft.EntityFrameworkCore;
+using Memento.App.Models;
+using Memento.App.Services;
+using Memento.App.ViewModels;
 
 namespace Memento.App;
 
 public partial class MainWindow : Window, IDisposable
 {
-    private readonly CancellationTokenSource lifetime = new();
-    private readonly CancellationToken cancellation;
-    private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private DetectionStore? store;
-    private WindowsObservation? observer;
-    private bool working;
+    private readonly ThemeService themeService;
+    private readonly MainViewModel viewModel;
+    private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private readonly bool skipOpening;
+    private IInputElement? focusBeforePreview;
+    private bool disposed;
 
-    public MainWindow()
+    public MainWindow(ThemeService themeService, string[]? args = null)
+        : this(themeService, args, autoInitialize: true)
     {
-        cancellation = lifetime.Token;
+    }
+
+    internal MainWindow(ThemeService themeService, string[]? args, bool autoInitialize)
+    {
+        this.themeService = themeService;
+        viewModel = new MainViewModel(themeService);
+        skipOpening = args?.Any(a => string.Equals(a, "--skip-intro", StringComparison.OrdinalIgnoreCase)) == true;
+
         InitializeComponent();
-        Loaded += async (_, _) => await RunAsync(async () =>
+        DataContext = viewModel;
+        RestoreWindowBounds();
+        UpdateNavActiveIndicators();
+
+        viewModel.PropertyChanged += (_, e) =>
         {
-            var database = AgentControl.OpenStore();
-            await database.InitializeAsync(cancellation);
-            observer = AgentControl.CreateObserver();
-            store = database;
-            refreshTimer.Start();
-        });
-        refreshTimer.Tick += async (_, _) => await RunAsync(() => Task.CompletedTask, clearFeedback: false);
+            if (e.PropertyName == nameof(MainViewModel.ActiveDestination))
+            {
+                UpdateNavActiveIndicators();
+                ContentScroller.ScrollToHome();
+            }
+        };
+        viewModel.Library.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LibraryViewModel.PreviewItem))
+            {
+                if (viewModel.Library.PreviewItem is not null && focusBeforePreview is null)
+                    focusBeforePreview = Keyboard.FocusedElement;
+                else if (viewModel.Library.PreviewItem is null && focusBeforePreview is not null)
+                {
+                    var target = focusBeforePreview;
+                    focusBeforePreview = null;
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        if (target is UIElement el && el.IsVisible && el.Focusable)
+                            el.Focus();
+                    });
+                }
+            }
+        };
+        themeService.ThemeChanged += (_, _) =>
+        {
+            OpeningOverlay.ReducedMotion = themeService.IsReducedMotion;
+            PreviewLightbox.ReducedMotion = themeService.IsReducedMotion;
+            LibraryScreen.ReducedMotion = themeService.IsReducedMotion;
+            LibraryScreen.RefreshCollectionTheme();
+        };
+        viewModel.RequestReplayOpening += (_, _) => OpeningOverlay.Play(themeService.IsReducedMotion);
+
+        Loaded += async (_, _) =>
+        {
+            if (!skipOpening && themeService.Preferences.ReplayOpeningOnLaunch)
+                OpeningOverlay.Play(themeService.IsReducedMotion);
+            if (autoInitialize)
+            {
+                await viewModel.InitializeAsync();
+                refreshTimer.Start();
+            }
+        };
+
+        refreshTimer.Tick += async (_, _) => await viewModel.RefreshLocalStateAsync();
+        SizeChanged += (_, _) => UpdateResponsiveHeader();
+        Loaded += (_, _) => UpdateResponsiveHeader();
+        Closing += (_, _) => SaveWindowBounds();
         Closed += (_, _) => Dispose();
+    }
+
+    private void UpdateResponsiveHeader()
+    {
+        bool compact = ActualWidth < 980;
+        HeaderWordmark.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        var navMargin = compact ? new Thickness(0, 0, 16, 0) : new Thickness(0, 0, 24, 0);
+        NavLibrary.Margin = navMargin;
+        NavTimeline.Margin = navMargin;
+        NavReview.Margin = navMargin;
+        NavDevices.Margin = navMargin;
+    }
+
+    private void UpdateNavActiveIndicators()
+    {
+        SetNavState(NavLibrary, viewModel.ActiveDestination == AppDestination.Library);
+        SetNavState(NavTimeline, viewModel.ActiveDestination == AppDestination.Timeline);
+        SetNavState(NavReview, viewModel.ActiveDestination == AppDestination.Review);
+        SetNavState(NavDevices, viewModel.ActiveDestination == AppDestination.Devices);
+        SetNavState(NavSettings, viewModel.ActiveDestination == AppDestination.Settings);
+    }
+
+    private static void SetNavState(Button button, bool active)
+    {
+        if (active)
+        {
+            button.SetResourceReference(Control.BorderBrushProperty, "InkBrush");
+            button.SetResourceReference(Control.ForegroundProperty, "InkBrush");
+        }
+        else
+        {
+            button.BorderBrush = System.Windows.Media.Brushes.Transparent;
+            button.SetResourceReference(Control.ForegroundProperty, "InkSecondaryBrush");
+        }
+    }
+
+    private void OnContentScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        HeaderChrome.BorderThickness = e.VerticalOffset > 12
+            ? new Thickness(0, 0, 0, 1)
+            : new Thickness(0);
+    }
+
+    private void OnNavLibrary(object sender, RoutedEventArgs e) => viewModel.Navigate(AppDestination.Library);
+    private void OnNavTimeline(object sender, RoutedEventArgs e) => viewModel.Navigate(AppDestination.Timeline);
+    private void OnNavReview(object sender, RoutedEventArgs e) => viewModel.Navigate(AppDestination.Review);
+    private void OnNavDevices(object sender, RoutedEventArgs e) => viewModel.Navigate(AppDestination.Devices);
+    private void OnNavSettings(object sender, RoutedEventArgs e) => viewModel.Navigate(AppDestination.Settings);
+    private void OnChildNavigateRequested(object sender, AppDestination dest) => viewModel.Navigate(dest);
+    private void OnReplayOpeningRequested(object sender, EventArgs e) => OpeningOverlay.Play(themeService.IsReducedMotion);
+    private void OnClearCacheRequested(object sender, EventArgs e) => viewModel.ClearThumbnailCache();
+    private void OnClosePreview(object sender, EventArgs e) => viewModel.Library.ClosePreview();
+    private void OnNavigatePreview(object sender, int delta) => viewModel.Library.NavigatePreview(delta);
+    private void OnDismissToast(object sender, RoutedEventArgs e) => viewModel.ToastMessage = null;
+    private void OnOpeningCompleted(object sender, EventArgs e) => NavLibrary.Focus();
+
+    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            if (viewModel.Library.PreviewItem is not null)
+            {
+                e.Handled = true;
+                viewModel.Library.ClosePreview();
+            }
+            else if (viewModel.IsAccountDrawerOpen)
+            {
+                e.Handled = true;
+                viewModel.CloseAccountDrawer();
+            }
+            else if (viewModel.Review.IsPermanentDeletePromptOpen)
+            {
+                e.Handled = true;
+                viewModel.Review.ClosePermanentDeleteAuthorization();
+            }
+        }
+    }
+
+    private void RestoreWindowBounds()
+    {
+        var p = themeService.Preferences;
+        if (p.WindowWidth >= MinWidth) Width = p.WindowWidth;
+        if (p.WindowHeight >= MinHeight) Height = p.WindowHeight;
+        if (p.WindowLeft.HasValue && p.WindowTop.HasValue)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = p.WindowLeft.Value;
+            Top = p.WindowTop.Value;
+        }
+        if (p.WindowMaximized)
+            WindowState = WindowState.Maximized;
+    }
+
+    private void SaveWindowBounds()
+    {
+        var p = themeService.Preferences;
+        p.WindowMaximized = WindowState == WindowState.Maximized;
+        if (WindowState == WindowState.Normal)
+        {
+            p.WindowLeft = Left;
+            p.WindowTop = Top;
+            p.WindowWidth = Width;
+            p.WindowHeight = Height;
+        }
+        themeService.SavePreferences();
     }
 
     public void Dispose()
     {
-        if (cancellation.IsCancellationRequested)
-            return;
+        if (disposed) return;
+        disposed = true;
         refreshTimer.Stop();
-        lifetime.Cancel();
-        lifetime.Dispose();
+        viewModel.Dispose();
         GC.SuppressFinalize(this);
     }
-
-    private async void AddRoot(object sender, RoutedEventArgs e)
-    {
-        if (store is null || observer is null || working)
-            return;
-
-        var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder to watch" };
-        if (picker.ShowDialog(this) != true)
-            return;
-
-        await RunAsync(async () =>
-        {
-            var root = observer.ValidateRoot(picker.FolderName);
-            await store.AddRootAsync(root.Path, root.Identity, Recursive.IsChecked == true,
-                WindowsObservation.Contains, cancellation);
-        });
-    }
-
-    private async void EnableRoot(object sender, RoutedEventArgs e) => await ConfigureAsync(enabled: true, remove: false);
-    private async void DisableRoot(object sender, RoutedEventArgs e) => await ConfigureAsync(enabled: false, remove: false);
-    private async void RemoveRoot(object sender, RoutedEventArgs e) => await ConfigureAsync(enabled: false, remove: true);
-    private async void ApplyRecursion(object sender, RoutedEventArgs e)
-    {
-        if (store is not null && Roots.SelectedItem is RootRow row)
-            await RunAsync(() => store.ConfigureRootAsync(row.Id, row.Enabled, false, cancellation,
-                recursive: Recursive.IsChecked == true));
-    }
-    private async void Start(object sender, RoutedEventArgs e) => await RunAsync(() => Task.Run(AgentControl.Start));
-    private async void Stop(object sender, RoutedEventArgs e) => await RunAsync(() => Task.Run(AgentControl.Stop));
-
-    private async void EnableStartup(object sender, RoutedEventArgs e) => await SetStartupAsync(true);
-    private async void DisableStartup(object sender, RoutedEventArgs e) => await SetStartupAsync(false);
-
-    private async void Connect(object sender, RoutedEventArgs e)
-    {
-        if (store is null || working)
-            return;
-        var password = Password.Password;
-        Password.Clear();
-        await RunAsync(async () =>
-        {
-            using var client = new PhaseFourClient(new Uri(ApiOrigin.Text), new Uri(WebOrigin.Text));
-            await client.EnrollAsync(Email.Text.Trim(), password, cancellation);
-            Feedback.Text = "Device registered. The detection agent will send pending metadata.";
-        });
-    }
-
-    private async Task SetStartupAsync(bool enabled)
-    {
-        await RunAsync(async () =>
-        {
-            await Task.Run(() => AgentControl.SetStartAtSignIn(enabled));
-            Feedback.Text = enabled ? "Detection is scheduled to start at sign-in." : "Start at sign-in is disabled.";
-        });
-    }
-
-    private async Task ConfigureAsync(bool enabled, bool remove)
-    {
-        if (store is not null && Roots.SelectedItem is RootRow row)
-            await RunAsync(() => store.ConfigureRootAsync(row.Id, enabled, remove, cancellation));
-    }
-
-    private async Task RunAsync(Func<Task> work, bool clearFeedback = true)
-    {
-        if (working || cancellation.IsCancellationRequested)
-            return;
-        working = true;
-        if (clearFeedback)
-            Feedback.Text = "";
-        try
-        {
-            await work();
-            await RefreshAsync();
-        }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (ObservationException exception)
-        {
-            Feedback.Text = $"Folder was not added ({exception.Failure}).";
-        }
-        catch (InvalidOperationException exception) when (exception.Message == "ROOT_OVERLAP")
-        {
-            Feedback.Text = "This folder is already selected or overlaps another watch folder.";
-        }
-        catch (DeviceResponseException exception)
-        {
-            Feedback.Text = $"Device connection could not be completed ({exception.Code}).";
-        }
-        catch (InvalidOperationException exception) when (exception.Message == "DEVICE_ALREADY_CONFIGURED")
-        {
-            Feedback.Text = "A device connection is already configured. Start detection to resume synchronization.";
-        }
-        catch (InvalidOperationException exception) when (exception.Message is "DEVICE_REVOKED" or "SYNC_IDENTITY_CHANGED")
-        {
-            Feedback.Text = "The existing device or account binding cannot be reused. Pending observations are retained locally.";
-        }
-        catch (Exception)
-        {
-            Feedback.Text = "The detection settings or status are temporarily unavailable.";
-        }
-        finally { working = false; }
-    }
-
-    private async Task RefreshAsync()
-    {
-        if (store is null)
-            return;
-        var token = cancellation;
-        var snapshot = await Task.Run(async () =>
-        {
-            var roots = await store.RootsAsync(token);
-            await using var db = store.Open();
-            var counts = await db.Media.GroupBy(item => new { item.RootId, item.Availability })
-                .Select(group => new { group.Key.RootId, group.Key.Availability, Count = group.Count() })
-                .ToListAsync(token);
-            var rows = roots.Select(root => new RootRow(root.Id, store.RevealPath(root.Path), root.Enabled,
-                root.Recursive, !root.Enabled ? "Disabled" : root.LastError ??
-                    (root.Sweep is not null ? "Scanning" : root.LastCompletedAt is null ? "Pending scan" : "Scanned"),
-                counts.SingleOrDefault(count => count.RootId == root.Id &&
-                    count.Availability == LocationAvailability.Available)?.Count ?? 0,
-                counts.SingleOrDefault(count => count.RootId == root.Id &&
-                    count.Availability == LocationAvailability.Pending)?.Count ?? 0)).ToArray();
-            var pending = await db.Outbox.CountAsync(row => row.AcceptedSequence == null && !row.Terminal, token);
-            var conflicts = await db.Outbox.CountAsync(row => row.Terminal, token);
-            var syncError = await db.SyncCheckpoints.Where(row => row.LastError != null)
-                .OrderByDescending(row => row.RetryAfter).Select(row => row.LastError).FirstOrDefaultAsync(token);
-            return (rows, pending, conflicts, syncError, running: AgentControl.IsRunning());
-        }, token);
-
-        token.ThrowIfCancellationRequested();
-        Status.Text = $"{(snapshot.running ? "Detection agent running" : "Detection agent stopped")} · " +
-            $"{snapshot.pending} awaiting sync · {snapshot.conflicts} rejected" +
-            (snapshot.syncError is null ? "" : $" · {snapshot.syncError}");
-        var selected = (Roots.SelectedItem as RootRow)?.Id;
-        Roots.ItemsSource = snapshot.rows;
-        Roots.SelectedItem = snapshot.rows.FirstOrDefault(row => row.Id == selected);
-    }
-
-    private sealed record RootRow(Guid Id, string Path, bool Enabled, bool Recursive, string Status, int Ready, int Pending);
 }

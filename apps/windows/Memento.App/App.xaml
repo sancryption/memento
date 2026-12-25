@@ -1,6 +1,26 @@
 <Application x:Class="Memento.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:Memento.App.Services"
              ShutdownMode="OnMainWindowClose">
-    <Application.Resources />
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Theme dictionary (index 0) is swapped dynamically at runtime by ThemeService -->
+                <ResourceDictionary Source="Resources/ThemeLight.xaml" />
+                <ResourceDictionary Source="Resources/Tokens.xaml" />
+                <ResourceDictionary Source="Resources/Typography.xaml" />
+                <ResourceDictionary Source="Resources/Icons.xaml" />
+                <ResourceDictionary Source="Resources/Styles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Reusable converters -->
+            <services:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+            <services:BoolToVisibilityConverter x:Key="BoolToVisibilityInvert" Invert="True" />
+            <services:StringToVisibilityConverter x:Key="StringToVisibility" />
+            <services:NullToVisibilityConverter x:Key="NullToVisibility" />
+            <services:EqualityToBoolConverter x:Key="EqualityToBool" />
+            <services:EqualityToVisibilityConverter x:Key="EqualityToVisibility" />
+        </ResourceDictionary>
+    </Application.Resources>
 </Application>

@@ -65,3 +65,15 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Local agent tooling & skills (kept locally, not published)
+.agents/
+
+# Private design research, mockups & superseded drafts (kept locally, not published)
+docs/design/references/
+docs/design/mockups/
+docs/design/DESIGN_RATIONALE.md
+docs/design/COMPONENT_INVENTORY.md
+docs/design/MOTION.md
+docs/design/PLATFORM_GUIDELINES.md
+docs/design/SCREEN_SPECIFICATIONS.md

@@ -1,0 +1,82 @@
+<UserControl x:Class="Memento.App.Controls.AccountDrawer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource ScrimBrush}"
+             PreviewKeyDown="OnPreviewKeyDown">
+
+    <Grid MouseLeftButtonDown="OnBackdropClick">
+        <Border Width="420"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource RuleStrongBrush}"
+                BorderThickness="1,0,0,0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Stretch"
+                Padding="32"
+                MouseLeftButtonDown="OnPanelClick">
+            <ScrollViewer>
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,24">
+                        <TextBlock Text="Account &amp; Sync" Style="{StaticResource TypeModalTitle}" />
+                        <Button Style="{StaticResource GhostIconButton}"
+                                HorizontalAlignment="Right"
+                                Click="OnClose"
+                                AutomationProperties.Name="Close account panel">
+                            <Path Data="{StaticResource IconClose}" Stroke="{DynamicResource InkSecondaryBrush}" StrokeThickness="1.6" Width="16" Height="16" Stretch="Uniform" />
+                        </Button>
+                    </DockPanel>
+
+                    <TextBlock Text="Connect this Windows PC to your self-hosted Memento account. Passwords are never stored locally; private Ed25519 keys stay in Windows Credential Manager."
+                               Style="{StaticResource TypeBodyLarge}"
+                               Margin="0,0,0,24" />
+
+                    <TextBlock Text="API origin" Style="{StaticResource TypeMetaMonoSmall}" />
+                    <TextBox Text="{Binding ApiOriginInput, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource HairlineTextBox}"
+                             Margin="0,4,0,16"
+                             AutomationProperties.Name="API origin URL" />
+
+                    <TextBlock Text="Web origin configured on API" Style="{StaticResource TypeMetaMonoSmall}" />
+                    <TextBox Text="{Binding WebOriginInput, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource HairlineTextBox}"
+                             Margin="0,4,0,16"
+                             AutomationProperties.Name="Web origin URL" />
+
+                    <TextBlock Text="Email" Style="{StaticResource TypeMetaMonoSmall}" />
+                    <TextBox Text="{Binding EmailInput, UpdateSourceTrigger=PropertyChanged}"
+                             Style="{StaticResource HairlineTextBox}"
+                             Margin="0,4,0,16"
+                             AutomationProperties.Name="Account email" />
+
+                    <TextBlock Text="Password (paste enabled)" Style="{StaticResource TypeMetaMonoSmall}" />
+                    <PasswordBox x:Name="PasswordInput"
+                                 Style="{StaticResource HairlinePasswordBox}"
+                                 Margin="0,4,0,24"
+                                 AutomationProperties.Name="Account password" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                        <Button Content="Sign in &amp; connect"
+                                Style="{StaticResource PrimaryPillButton}"
+                                Click="OnSignIn"
+                                Margin="0,0,12,0" />
+                        <Button Content="Register"
+                                Style="{StaticResource SecondaryPillButton}"
+                                Click="OnRegister" />
+                    </StackPanel>
+
+                    <Button Content="Sign out"
+                            Style="{StaticResource UnderlinedTextButton}"
+                            HorizontalAlignment="Left"
+                            Visibility="{Binding IsSignedIn, Converter={StaticResource BoolToVisibility}}"
+                            Command="{Binding SignOutCommand}"
+                            Margin="0,0,0,16" />
+
+                    <TextBlock Text="{Binding AuthFeedback}"
+                               Style="{StaticResource TypeMetaMonoSmall}"
+                               TextWrapping="Wrap"
+                               Margin="0,8,0,0"
+                               Visibility="{Binding AuthFeedback, Converter={StaticResource StringToVisibility}}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
