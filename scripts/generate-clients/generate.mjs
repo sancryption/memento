@@ -54,7 +54,7 @@ function lifecycleDtos(language) {
       if (language === 'ts') return `  readonly ${key}${optional ? '?' : ''}: ${type}${nullable ? ' | null' : ''};`;
       const nativeType = type + (optional || nullable ? '?' : '');
       return language === 'cs'
-        ? `    ${nativeType} ${key}${optional ? ' = null' : ''}`
+        ? `    ${nativeType} ${key === 'event' ? '@event' : key}${optional ? ' = null' : ''}`
         : `    val ${key}: ${nativeType}${optional ? ' = null' : ''}`;
     });
     if (language === 'ts') return `export interface ${name} {\n${fields.join('\n')}\n}`;

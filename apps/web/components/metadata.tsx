@@ -15,6 +15,27 @@ import { auth } from '@/lib/auth';
 import { request } from '@/lib/api-client';
 import { label, dateOf } from '@/lib/display';
 
+import { IconLibrary, IconTimeline, IconDevices, IconClock, IconReview, IconLock } from './icons';
+
+function EmptyState({
+  icon,
+  children,
+  panel = false,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+  panel?: boolean;
+}) {
+  return (
+    <p className={panel ? 'empty-state panel' : 'empty-state'}>
+      <span aria-hidden="true" className="empty-symbol">
+        {icon}
+      </span>
+      {children}
+    </p>
+  );
+}
+
 function Data<T>({ path, children }: { path: string; children: (data: T) => ReactNode }) {
   const { session, end } = useSession();
   const q = useQuery({
@@ -111,7 +132,9 @@ function Row({ item }: { item: LibraryItem }) {
             Device {loc.deviceId.slice(0, 8)} · {label(loc.availability)}
           </p>
         ))}
-        {!item.locations.length && <p>Device availability unknown</p>}
+        {!item.locations.length && (
+          <p>Device availability unknown. No location has synced for this item.</p>
+        )}
       </div>
       <div>
         <strong className={review ? 'text-[var(--review-warning)]' : ''}>
@@ -180,27 +203,37 @@ function LibraryMonth({
   const { cursor, nav } = usePages();
   return (
     <>
-      <h1>{timeline ? 'Timeline' : 'Library'}</h1>
-      <p>Local-only media stays on your devices. Expiration makes an item eligible for review.</p>
-      <Data<LibraryPage> path={pages(path, cursor)}>
-        {(data) => (
-          <>
-            {timeline ? (
-              <Calendar
-                day={day}
-                select={select}
-                items={data.items}
-                partial={!!(cursor || data.nextCursor)}
-              />
-            ) : data.items.length ? (
-              data.items.map((item) => <Row key={item.itemId + item.version} item={item} />)
-            ) : (
-              <p className="panel">No synchronized items.</p>
+      <div className={timeline ? 'overview' : 'desktop-split'}>
+        <header>
+          <h1>{timeline ? 'Timeline' : 'Library'}</h1>
+          <p>
+            Local-only media stays on your devices. Expiration makes an item eligible for review.
+          </p>
+        </header>
+        <div>
+          <Data<LibraryPage> path={pages(path, cursor)}>
+            {(data) => (
+              <>
+                {timeline ? (
+                  <Calendar
+                    day={day}
+                    select={select}
+                    items={data.items}
+                    partial={!!(cursor || data.nextCursor)}
+                  />
+                ) : data.items.length ? (
+                  data.items.map((item) => <Row key={item.itemId + item.version} item={item} />)
+                ) : (
+                  <EmptyState panel icon={<IconLibrary size={36} />}>
+                    No synchronized items.
+                  </EmptyState>
+                )}
+                {nav(data.nextCursor)}
+              </>
             )}
-            {nav(data.nextCursor)}
-          </>
-        )}
-      </Data>
+          </Data>
+        </div>
+      </div>
     </>
   );
 }
@@ -226,75 +259,126 @@ function Calendar({
   const scheduled = items.filter((i) => i.expiresAt?.startsWith(day));
   return (
     <>
-      <section className="panel max-w-lg">
-        <h2>
-          {first.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}{' '}
-          · UTC
-        </h2>
-        <div className="flex justify-between">
-          {[-1, 0, 1].map((n) => (
-            <button
-              key={n}
-              onClick={() =>
-                select(
-                  n ? new Date(Date.UTC(year, month - 1 + n, 1)).toISOString().slice(0, 10) : today,
-                )
-              }
-            >
-              {n < 0 ? 'Previous' : n ? 'Next' : 'Today'}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-7 text-center">
-          {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
-            <span key={d}>{d}</span>
-          ))}
-        </div>
-        <div role="listbox" aria-label="Expiration date" className="grid grid-cols-7">
-          {dates.map((d, i) => {
-            const group = items.filter((x) => x.expiresAt?.startsWith(d));
-            const review = group.some((x) => ['EXPIRED', 'AWAITING_USER_REVIEW'].includes(x.state));
-            return (
+      <div className="desktop-pair timeline">
+        <section className="panel max-w-lg">
+          <h2>
+            {first.toLocaleDateString(undefined, {
+              month: 'long',
+              year: 'numeric',
+              timeZone: 'UTC',
+            })}{' '}
+            · UTC
+          </h2>
+          <div className="month-controls flex justify-between">
+            {[-1, 0, 1].map((n) => (
               <button
-                className={review ? 'text-[var(--review-warning)]' : ''}
-                role="option"
-                aria-selected={d === day}
-                aria-current={d === today ? 'date' : undefined}
-                aria-label={
-                  d + ', ' + group.length + ' scheduled' + (review ? ', review required' : '')
+                key={n}
+                onClick={() =>
+                  select(
+                    n
+                      ? new Date(Date.UTC(year, month - 1 + n, 1)).toISOString().slice(0, 10)
+                      : today,
+                  )
                 }
-                style={i ? {} : { gridColumnStart: first.getUTCDay() + 1 }}
-                key={d}
-                onKeyDown={(e) => {
-                  const step = (
-                    { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -7, ArrowDown: 7 } as Record<
-                      string,
-                      number
-                    >
-                  )[e.key];
-                  if (step && dates[i + step]) {
-                    e.preventDefault();
-                    select(dates[i + step]!);
-                    e.currentTarget.parentElement?.querySelectorAll('button')[i + step]?.focus();
-                  }
-                }}
-                onClick={() => select(d)}
               >
-                {i + 1}
-                {review ? '!' : group.length ? '•' : ''}
+                {n < 0 ? 'Previous' : n ? 'Next' : 'Today'}
               </button>
-            );
-          })}
-        </div>
-        <p>• Scheduled · ! Review required</p>
-      </section>
-      {partial && <p>This month spans multiple pages. Check each page for additional dates.</p>}
-      <h2>{day}</h2>
-      {scheduled.length ? (
-        scheduled.map((item) => <Row key={item.itemId + item.version} item={item} />)
-      ) : (
-        <p>No scheduled items on this page.</p>
-      )}
+            ))}
+          </div>
+          <div className="weekdays grid grid-cols-7 text-center">
+            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
+              <span key={d}>{d}</span>
+            ))}
+          </div>
+          <div role="listbox" aria-label="Expiration date" className="grid grid-cols-7">
+            {dates.map((d, i) => {
+              const group = items.filter((x) => x.expiresAt?.startsWith(d));
+              const review = group.some((x) =>
+                ['EXPIRED', 'AWAITING_USER_REVIEW'].includes(x.state),
+              );
+              return (
+                <button
+                  className={review ? 'text-[var(--review-warning)]' : ''}
+                  role="option"
+                  aria-selected={d === day}
+                  aria-current={d === today ? 'date' : undefined}
+                  aria-label={
+                    d + ', ' + group.length + ' scheduled' + (review ? ', review required' : '')
+                  }
+                  style={i ? {} : { gridColumnStart: first.getUTCDay() + 1 }}
+                  key={d}
+                  onKeyDown={(e) => {
+                    const step = (
+                      { ArrowRight: 1, ArrowLeft: -1, ArrowUp: -7, ArrowDown: 7 } as Record<
+                        string,
+                        number
+                      >
+                    )[e.key];
+                    if (step && dates[i + step]) {
+                      e.preventDefault();
+                      select(dates[i + step]!);
+                      e.currentTarget.parentElement?.querySelectorAll('button')[i + step]?.focus();
+                    }
+                  }}
+                  onClick={() => select(d)}
+                >
+                  {i + 1}
+                  {group.length > 0 && (
+                    <span aria-hidden="true" className={review ? 'date-review' : 'date-dot'}>
+                      {review ? '!' : '•'}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <p className="compact-key">• Scheduled · ! Review required</p>
+          <ul aria-label="Calendar legend" className="calendar-key">
+            <li>
+              <span aria-hidden="true" className="date-selected" />
+              Selected
+            </li>
+            <li>
+              <span aria-hidden="true" className="date-today" />
+              Today
+            </li>
+            <li>
+              <span aria-hidden="true" className="date-dot" />
+              Scheduled
+            </li>
+            <li>
+              <span aria-hidden="true" className="date-review">
+                !
+              </span>
+              Review required
+            </li>
+          </ul>
+        </section>
+        <section className="agenda">
+          {partial && <p>This month spans multiple pages. Check each page for additional dates.</p>}
+          <h2>
+            <time dateTime={day}>
+              <span className="compact-key">{day}</span>
+              <span className="long-date">
+                {new Date(day).toLocaleDateString(undefined, {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+                })}
+              </span>
+            </time>
+          </h2>
+          {scheduled.length ? (
+            scheduled.map((item) => <Row key={item.itemId + item.version} item={item} />)
+          ) : (
+            <EmptyState icon={<IconTimeline size={36} />}>
+              No scheduled items on this page.
+            </EmptyState>
+          )}
+        </section>
+      </div>
     </>
   );
 }
@@ -353,33 +437,46 @@ function RevokeDevice({ id }: { id: string }) {
 export function Devices() {
   return (
     <>
-      <h1>Devices and sync</h1>
-      <p>
-        Last seen records contact. The sync sequence does not confirm a local operation. Last
-        successful sync time is unavailable.
-      </p>
-      <Data<DeviceSummaryDto[]> path="/devices">
-        {(devices) =>
-          devices.length ? (
-            devices.map((d) => (
-              <section key={d.deviceId} className="panel">
-                <h2>
-                  {d.platform} · {d.deviceId.slice(0, 8)}
-                </h2>
-                <p>
-                  {label(d.status)} · {label(d.availability)}
-                </p>
-                <p>
-                  Last seen <Stamp s={d.lastSeenAt} /> · Sync sequence {d.lastSyncSequence}
-                </p>
-                {d.status === 'ACTIVE' && <RevokeDevice id={d.deviceId} />}
-              </section>
-            ))
-          ) : (
-            <p>No registered devices.</p>
-          )
-        }
-      </Data>
+      <div className="desktop-split">
+        <header>
+          <h1>Devices and sync</h1>
+          <p>
+            Last seen records contact. The sync sequence does not confirm a local operation. Last
+            successful sync time is unavailable.
+          </p>
+        </header>
+        <div>
+          <Data<DeviceSummaryDto[]> path="/devices">
+            {(devices) =>
+              devices.length ? (
+                devices.map((d) => (
+                  <section key={d.deviceId} className="panel">
+                    <h2>
+                      {d.platform} · {d.deviceId.slice(0, 8)}
+                    </h2>
+                    <p>
+                      {label(d.status)} · {label(d.availability)}
+                    </p>
+                    <p>
+                      {d.lastSeenAt ? (
+                        <>
+                          Last seen <Stamp s={d.lastSeenAt} />
+                        </>
+                      ) : (
+                        'No last-seen time reported'
+                      )}{' '}
+                      · Sync sequence {d.lastSyncSequence}
+                    </p>
+                    {d.status === 'ACTIVE' && <RevokeDevice id={d.deviceId} />}
+                  </section>
+                ))
+              ) : (
+                <EmptyState icon={<IconDevices size={36} />}>No registered devices.</EmptyState>
+              )
+            }
+          </Data>
+        </div>
+      </div>
     </>
   );
 }
@@ -395,7 +492,8 @@ function Batch({ id }: { id: string }) {
           {batch.items.map((item) => (
             <p key={item.itemId}>
               Item {item.itemId.slice(0, 8)} · Expired <Stamp s={item.expiresAt} /> ·{' '}
-              {label(item.availability)} · {item.byteSize ?? 'Unknown'} bytes
+              {label(item.availability)} ·{' '}
+              {item.byteSize === null ? 'Size unknown' : item.byteSize + ' bytes'}
             </p>
           ))}
           {!batch.items.length && <p>Review changed. Refresh the list.</p>}
@@ -410,28 +508,36 @@ export function Review() {
   return (
     <>
       <h1>Cleanup review</h1>
-      <section className="panel">
-        <h2 className="text-[var(--review-warning)]">⚠ Cleanup disabled</h2>
-        <strong>Review only · No files will change</strong>
-        <p>
-          Expiration opens a review. Android trash and restore are unavailable. Permissions and
-          identity must be checked on the device. Acknowledgements alone leave the outcome
-          uncertain.
-        </p>
-        <Link href="/dashboard">Manage Keep Forever in Library</Link>
-      </section>
-      <Data<LifecycleReviewListDto> path={pages('/cleanup-batches', cursor)}>
-        {(data) => (
-          <>
-            {data.items.length ? (
-              data.items.map((b) => <Batch key={b.batchId} id={b.batchId} />)
-            ) : (
-              <p>No open reviews.</p>
+      <div className="desktop-split review">
+        <section className="panel">
+          <h2 className="text-[var(--review-warning)]">
+            <span className="compact-key">⚠ </span>
+            <IconLock className="review-lock" />
+            Cleanup disabled
+          </h2>
+          <strong>Review only · No files will change</strong>
+          <p>
+            Expiration opens a review. Android trash and restore are unavailable. Permissions and
+            identity must be checked on the device. Acknowledgements alone leave the outcome
+            uncertain.
+          </p>
+          <Link href="/dashboard">Manage Keep Forever in Library</Link>
+        </section>
+        <div>
+          <Data<LifecycleReviewListDto> path={pages('/cleanup-batches', cursor)}>
+            {(data) => (
+              <>
+                {data.items.length ? (
+                  data.items.map((b) => <Batch key={b.batchId} id={b.batchId} />)
+                ) : (
+                  <EmptyState icon={<IconReview size={36} />}>No open reviews.</EmptyState>
+                )}
+                {nav(data.nextCursor)}
+              </>
             )}
-            {nav(data.nextCursor)}
-          </>
-        )}
-      </Data>
+          </Data>
+        </div>
+      </div>
     </>
   );
 }
@@ -443,8 +549,14 @@ export function History() {
         Committed records describe server decisions. Delivery and acknowledgement do not prove a
         local operation succeeded.
       </p>
-      <HistoryList audit />
-      <HistoryList audit={false} />
+      <div className="desktop-pair history">
+        <section>
+          <HistoryList audit />
+        </section>
+        <section>
+          <HistoryList audit={false} />
+        </section>
+      </div>
     </>
   );
 }
@@ -466,7 +578,7 @@ function HistoryList({ audit }: { audit: boolean }) {
                 </section>
               ))
             ) : (
-              <p>No records.</p>
+              <EmptyState icon={<IconClock size={36} />}>No records.</EmptyState>
             )}
             {nav(data.nextCursor)}
           </>
