@@ -120,7 +120,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     });
   });
 
-  if (options.auth) registerAuthRoutes(app, options.auth, process.env.AUTH_ALLOWED_ORIGIN ?? 'http://localhost:3000', process.env.AUTH_ALLOW_LOOPBACK_HTTP !== 'true');
+  if (options.auth) registerAuthRoutes(app, options.auth, process.env.AUTH_ALLOWED_ORIGIN ?? 'http://localhost:3000');
   if (options.auth && options.lifecycle) {
     registerLifecycleRoutes(app, options.auth, options.lifecycle, process.env.AUTH_ALLOWED_ORIGIN ?? 'http://localhost:3000');
   }

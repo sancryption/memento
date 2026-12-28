@@ -8,8 +8,12 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000',
-    trace: 'on-first-retry',
+    trace: 'off',
+    ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
   },
+  ...(process.env.PLAYWRIGHT_BASE_URL
+    ? {}
+    : { webServer: { command: 'pnpm start', url: 'http://127.0.0.1:3000', timeout: 90000 } }),
   projects: [
     {
       name: 'chromium',

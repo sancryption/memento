@@ -483,7 +483,7 @@ h1, h2, h3, .font-heading {
   animation-duration: 0.01ms !important;
   animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  transition: none !important;
   scroll-behavior: auto !important;
 }
 
@@ -494,7 +494,23 @@ h1, h2, h3, .font-heading {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
+
+.product { overflow-wrap:anywhere; line-height:1.5; }
+.product h1 {font-size:clamp(27px,4vw,32px);font-weight:700;margin-bottom:12px}
+.product h2 {font-size:18px;font-weight:600}
+.product .panel {background:var(--module);border-radius:22px;padding:clamp(14px,3vw,24px);margin-block:16px}
+.product form label {display:block;margin:16px 0}
+.product input,.product select {display:block;background:var(--canvas);border:1px solid currentColor;border-radius:12px;padding:10px;width:100%;max-width:28rem}
+.product button:where(:not([role]):not([class])) {min-height:44px;padding:8px 14px;border-radius:14px;background:var(--module-soft);font-weight:600;margin:4px}
+.product button:enabled:hover {text-decoration:underline}
+.product form button:not([class]) {background:var(--ink);color:var(--canvas)}
+.product button:disabled, .product form button:disabled {background:var(--disabled-fill);color:var(--ink-disabled);opacity:1;cursor:not-allowed}
+.product [role=option] {min-height:44px;border-radius:12px}
+.product [aria-current=date]{box-shadow:inset 0 0 0 1px currentColor}
+.product [role=option][aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
+.product [role=alert]:not(:empty){color:var(--review-warning)}
+.product .panel a{text-decoration:underline}

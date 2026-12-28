@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: abffd900e81984c0
+// Contract hash: 818928132fdeafce
 namespace Memento.Generated;
 
 public enum Platform
@@ -169,6 +169,49 @@ public sealed record EmailDto(
 public sealed record SessionListDto(
     SessionDto[] data
 );
+public sealed record LibraryLocation(
+    string deviceId,
+    string availability
+);
+
+public sealed record LibraryItem(
+    string itemId,
+    string state,
+    int version,
+    string? byteSize,
+    string? expiresAt,
+    string decisionTimezone,
+    bool keepForever,
+    LibraryLocation[] locations
+);
+
+public sealed record HistoryEntry(
+    string id,
+    string recordedAt,
+    string event,
+    string? outcome = null
+);
+
+public sealed record LibraryPage(
+    LibraryItem[] items,
+    string? nextCursor
+);
+
+public sealed record LibraryEnvelope(
+    LibraryPage data,
+    string requestId
+);
+
+public sealed record HistoryPage(
+    HistoryEntry[] items,
+    string? nextCursor
+);
+
+public sealed record HistoryEnvelope(
+    HistoryPage data,
+    string requestId
+);
+
 public sealed record AndroidStatusDto(
     string serverOrigin,
     string itemId,
@@ -510,7 +553,7 @@ public sealed class MementoAuthClient(IMementoAuthTransport transport) {
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "abffd900e81984c0";
+    public const string ContractHash = "818928132fdeafce";
     public const string DeviceSignatureProtocol = "memento-device-signature-v1";
     public const int DeviceClockSkewMs = 300000;
     public static readonly string[] Operations =
@@ -541,6 +584,8 @@ public static class MementoApiContract
         "createExpirationRule",
         "updateExpirationRule",
         "deleteExpirationRule",
+        "listHistory",
+        "listLibrary",
         "registerMediaItem",
         "getMediaItem",
         "updateMediaExpiration",

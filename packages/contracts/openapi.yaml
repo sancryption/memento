@@ -371,7 +371,39 @@ paths:
       responses:
         '204':
           $ref: '#/components/responses/NoContent'
+  /history:
+    get:
+      operationId: listHistory
+      description: Tenant sync or redacted audit history, newest first. Follow nextCursor until null.
+      parameters:
+        - name: source
+          in: query
+          schema: { type: string, enum: [sync, audit], default: sync }
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Tenant-scoped metadata without paths, previews or payloads
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/HistoryEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /media:
+    get:
+      operationId: listLibrary
+      description: Account-only Library projection. Follow nextCursor until null.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Tenant-scoped metadata without paths, previews or payloads
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/LibraryEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
     post:
       operationId: registerMediaItem
       parameters:
@@ -451,13 +483,18 @@ paths:
   /calendar:
     get:
       operationId: listCalendar
+      description: Inclusive UTC date range of scheduled items ordered by ID. Follow nextCursor until null.
       parameters:
         - $ref: '#/components/parameters/From'
         - $ref: '#/components/parameters/To'
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          $ref: '#/components/responses/CalendarResponse'
+          description: Virtual expiration dates
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/LibraryEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
   /calendar/dates/{date}:

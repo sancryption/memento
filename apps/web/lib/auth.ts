@@ -1,16 +1,11 @@
-/**
- * Phase 1 authentication boundary.
- * Refresh tokens MUST NEVER be stored in localStorage.
- * Phase 2 implements self-hosted authentication flows backed by HttpOnly, Secure, SameSite cookies.
- */
-export interface SessionBoundary {
-  readonly authenticated: false;
-  readonly reason: 'AUTH_NOT_IMPLEMENTED_PHASE_1';
-}
+import { MementoAuthClient } from '../../../packages/generated-clients/typescript';
+import { getWebEnv } from './env';
 
-export function getUnimplementedSession(): SessionBoundary {
-  return {
-    authenticated: false,
-    reason: 'AUTH_NOT_IMPLEMENTED_PHASE_1',
-  };
+
+export const base = getWebEnv().NEXT_PUBLIC_API_BASE_URL;
+export const auth = new MementoAuthClient(base, (url, init) =>
+  fetch(url, { ...init, cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' }),
+);
+export function serializeSession<T>(work: () => Promise<T>) {
+  return navigator.locks ? navigator.locks.request('memento-session', work) : work();
 }

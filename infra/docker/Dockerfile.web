@@ -9,6 +9,7 @@ COPY apps/web/package.json ./apps/web/
 RUN pnpm install --filter @memento/web... --no-frozen-lockfile
 
 FROM deps AS build
+COPY packages/generated-clients/typescript ./packages/generated-clients/typescript
 COPY apps/web ./apps/web
 RUN pnpm --filter @memento/web build
 

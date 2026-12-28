@@ -1,5 +1,6 @@
 'use client';
 
+import { useSession } from './session';
 import Link from 'next/link';
 import {
   IconChevronRight,
@@ -32,6 +33,7 @@ const ACCENT_MODES: { value: WebAccentIntensity; label: string }[] = [
 ];
 
 export function SettingsView() {
+  const { zone, setZone, signOut } = useSession();
   const {
     themeMode,
     resolvedTheme,
@@ -48,6 +50,8 @@ export function SettingsView() {
 
   return (
     <div className="max-w-2xl">
+      <button onClick={() => void signOut()}>Sign out</button>
+      <p>Appearance settings apply to this tab. Local media and thumbnails stay on your devices.</p>
       <GroupSection label="Appearance">
         <div className="m-rule-b flex min-h-[58px] flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
@@ -68,7 +72,9 @@ export function SettingsView() {
                     announce(`Theme set to ${m.label}`);
                   }}
                   className={`relative min-h-[44px] px-1 text-[13.5px] ${
-                    active ? 'font-bold text-[var(--ink)]' : 'font-medium text-[var(--ink-meta)] hover:text-[var(--ink)]'
+                    active
+                      ? 'font-bold text-[var(--ink)]'
+                      : 'font-medium text-[var(--ink-meta)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {m.label}
@@ -89,7 +95,11 @@ export function SettingsView() {
             <IconPalette size={19} />
             <span className="text-[14.5px] font-semibold text-[var(--ink)]">Yellow accent</span>
           </div>
-          <div className="flex items-center gap-4" role="radiogroup" aria-label="Yellow accent intensity">
+          <div
+            className="flex items-center gap-4"
+            role="radiogroup"
+            aria-label="Yellow accent intensity"
+          >
             {ACCENT_MODES.map((a) => {
               const active = accent === a.value;
               return (
@@ -103,7 +113,9 @@ export function SettingsView() {
                     announce(`Yellow accent set to ${a.label}`);
                   }}
                   className={`relative min-h-[44px] px-1 text-[13.5px] ${
-                    active ? 'font-bold text-[var(--ink)]' : 'font-medium text-[var(--ink-meta)] hover:text-[var(--ink)]'
+                    active
+                      ? 'font-bold text-[var(--ink)]'
+                      : 'font-medium text-[var(--ink-meta)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {a.label}
@@ -124,7 +136,10 @@ export function SettingsView() {
         <div className="m-rule-b flex min-h-[58px] items-center justify-between gap-3 px-4 py-2">
           <div className="flex items-center gap-3">
             <IconEyeOff size={19} />
-            <label htmlFor="switch-hide-thumbs" className="text-[14.5px] font-semibold text-[var(--ink)]">
+            <label
+              htmlFor="switch-hide-thumbs"
+              className="text-[14.5px] font-semibold text-[var(--ink)]"
+            >
               Hide thumbnails
             </label>
           </div>
@@ -141,7 +156,10 @@ export function SettingsView() {
         <div className="m-rule-b flex min-h-[58px] items-center justify-between gap-3 px-4 py-2">
           <div className="flex items-center gap-3">
             <IconClock size={19} />
-            <label htmlFor="switch-reduce-motion" className="text-[14.5px] font-semibold text-[var(--ink)]">
+            <label
+              htmlFor="switch-reduce-motion"
+              className="text-[14.5px] font-semibold text-[var(--ink)]"
+            >
               Reduce motion
             </label>
           </div>
@@ -174,7 +192,16 @@ export function SettingsView() {
             <IconGlobe size={19} />
             <span className="text-[14.5px] font-semibold text-[var(--ink)]">Timezone</span>
           </span>
-          <span className="text-[13px] font-semibold text-[var(--ink-meta)]">UTC</span>
+          <label>
+            Display times in
+            <select value={zone} onChange={(e) => setZone(e.target.value)}>
+              <option>UTC</option>
+              {Intl.supportedValuesOf('timeZone').map((z) => (
+                <option key={z}>{z}</option>
+              ))}
+            </select>
+            Calendar dates remain in UTC.
+          </label>
         </div>
 
         <div className="flex min-h-[58px] items-center justify-between gap-3 px-4 py-2">
@@ -188,10 +215,10 @@ export function SettingsView() {
 
       <GroupSection label="Account & data">
         {[
-          { href: '/auth', label: 'Sign in' },
+          { href: '/devices', label: 'Devices and sync' },
           { href: '/security', label: 'Account & security' },
           { href: '/rules', label: 'Expiration rules' },
-          { href: '/history', label: 'Cleanup history' },
+          { href: '/history', label: 'History' },
           { href: '/storage', label: 'Encrypted vault' },
           { href: '/account/delete', label: 'Export & delete account' },
         ].map(({ href, label }, idx, arr) => (
@@ -209,7 +236,8 @@ export function SettingsView() {
       </GroupSection>
 
       <p className="mt-6 px-1 text-[12.5px] leading-[1.5] text-[var(--ink-meta)]">
-        Fonts: Figtree and Atkinson Hyperlegible Next (bundled locally under SIL Open Font License 1.1; zero external font requests).
+        Fonts: Figtree and Atkinson Hyperlegible Next (bundled locally under SIL Open Font License
+        1.1; zero external font requests).
       </p>
     </div>
   );

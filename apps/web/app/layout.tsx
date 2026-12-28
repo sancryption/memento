@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { Providers } from '@/components/providers';
-import { AppShell } from '@/components/app-shell';
+import { SessionGate } from '@/components/session';
 import './globals.css';
 
 const figtree = localFont({
@@ -43,7 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body className="min-h-screen antialiased">
         <Providers>
-          <AppShell>{children}</AppShell>
+          <SessionGate>{children}</SessionGate>
         </Providers>
       </body>
     </html>

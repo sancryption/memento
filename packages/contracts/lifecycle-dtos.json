@@ -1,5 +1,12 @@
 {
   "$defs": {
+    "LibraryLocation": {"type": "object", "additionalProperties": false, "required": ["deviceId", "availability"], "properties": {"deviceId": {"type": "string", "format": "uuid"}, "availability": {"type": "string"}}},
+    "LibraryItem": {"type": "object", "additionalProperties": false, "required": ["itemId", "state", "version", "byteSize", "expiresAt", "decisionTimezone", "keepForever", "locations"], "properties": {"itemId": {"type": "string", "format": "uuid"}, "state": {"type": "string"}, "version": {"type": "integer"}, "byteSize": {"type": ["string", "null"]}, "expiresAt": {"type": ["string", "null"]}, "decisionTimezone": {"type": "string"}, "keepForever": {"type": "boolean"}, "locations": {"type": "array", "items": {"$ref": "#/$defs/LibraryLocation"}}}},
+    "HistoryEntry": {"type": "object", "additionalProperties": false, "required": ["id", "recordedAt", "event"], "properties": {"id": {"type": "string", "format": "uuid"}, "recordedAt": {"type": "string"}, "event": {"type": "string"}, "outcome": {"type": "string"}}},
+    "LibraryPage": {"type": "object", "additionalProperties": false, "required": ["items", "nextCursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/LibraryItem"}}, "nextCursor": {"type": ["string", "null"]}}},
+    "LibraryEnvelope": {"type": "object", "additionalProperties": false, "required": ["data", "requestId"], "properties": {"data": {"$ref": "#/$defs/LibraryPage"}, "requestId": {"type": "string"}}},
+    "HistoryPage": {"type": "object", "additionalProperties": false, "required": ["items", "nextCursor"], "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/HistoryEntry"}}, "nextCursor": {"type": ["string", "null"]}}},
+    "HistoryEnvelope": {"type": "object", "additionalProperties": false, "required": ["data", "requestId"], "properties": {"data": {"$ref": "#/$defs/HistoryPage"}, "requestId": {"type": "string"}}},
     "AndroidStatusDto": {
       "type": "object",
       "additionalProperties": false,
