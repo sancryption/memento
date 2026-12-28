@@ -1,0 +1,207 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "name": "Memento Design System",
+    "version": "2.0.0",
+    "status": "owner-approved",
+    "approvedAt": "2026-12-27",
+    "visualDirection": "Warm off-white canvas, soft warm-greige modules, charcoal structure, controlled warm-yellow accent (60 / 30 / 10)",
+    "ratioBalance": {
+      "lightNeutralSurfacesPercent": 60,
+      "charcoalAndGreigeStructurePercent": 30,
+      "warmYellowAccentPercent": 10
+    },
+    "typographyPairing": "Figtree + Atkinson Hyperlegible Next",
+    "temporaryLogoStatus": "pending-owner-replacement",
+    "note": "Machine-readable representation of docs/design/DESIGN.md v2.0.0."
+  },
+  "color": {
+    "light": {
+      "name": "Warm Off-White (Default)",
+      "canvas": "#F6F5EF",
+      "module": "#E4E3DB",
+      "moduleSoft": "#ECEBE4",
+      "modulePressed": "#D9D7CE",
+      "controlSubtle": "#F6F5EF",
+      "highlightSpot": "#FBFAF6",
+      "ink": "#191917",
+      "inkSecondary": "#4B4A44",
+      "inkMetadata": "#53514A",
+      "inkQuiet": "#5D5B53",
+      "inkDisabled": "#605E56",
+      "disabledFill": "#DAD8CF",
+      "inkInverse": "#F6F5EF",
+      "chromeDark": "#222220",
+      "chromeDarkInk": "#F6F5EF",
+      "chromeDarkMuted": "#BDBBB2",
+      "rule": "rgba(25, 25, 23, 0.09)",
+      "ruleStrong": "rgba(25, 25, 23, 0.20)",
+      "scrim": "rgba(25, 25, 23, 0.48)",
+      "accent": {
+        "default": "#F0CD26",
+        "hover": "#E4C118",
+        "dot": "#C9A600",
+        "onDark": "#F2D540",
+        "ink": "#191917",
+        "subtle": "#E3C65A",
+        "vivid": "#F8D40F"
+      },
+      "semantic": {
+        "reviewWarning": "#A32E1C",
+        "reviewWarningTint": "#EADDD7",
+        "reviewWarningOnAccent": "#7A1E10",
+        "danger": "#8F2D27",
+        "dangerTint": "#EBE1DE",
+        "success": "#1E5B3A",
+        "successTint": "#DCE4DC",
+        "protected": "#2B4452",
+        "pending": "#494B50",
+        "unavailable": "#5A5851",
+        "unavailableTint": "#DAD8CF"
+      }
+    },
+    "dark": {
+      "name": "Graphite Dark",
+      "canvas": "#141412",
+      "module": "#21211E",
+      "moduleSoft": "#1B1B18",
+      "modulePressed": "#2C2C28",
+      "controlSubtle": "#2D2D29",
+      "highlightSpot": "#292925",
+      "ink": "#F1F0EA",
+      "inkSecondary": "#C4C2B9",
+      "inkMetadata": "#ABA89E",
+      "inkQuiet": "#9A978D",
+      "inkDisabled": "#959288",
+      "disabledFill": "#2A2A26",
+      "inkInverse": "#141412",
+      "chromeDark": "#0D0D0C",
+      "chromeDarkInk": "#F1F0EA",
+      "chromeDarkMuted": "#B8B5AC",
+      "rule": "rgba(241, 240, 234, 0.10)",
+      "ruleStrong": "rgba(241, 240, 234, 0.22)",
+      "scrim": "rgba(0, 0, 0, 0.68)",
+      "accent": {
+        "default": "#F2D540",
+        "hover": "#E6C934",
+        "dot": "#F2D540",
+        "onDark": "#F2D540",
+        "ink": "#191917",
+        "subtle": "#E3C65A",
+        "vivid": "#FBE03A"
+      },
+      "semantic": {
+        "reviewWarning": "#F28D7D",
+        "reviewWarningTint": "#2E211E",
+        "reviewWarningOnAccent": "#7A1E10",
+        "danger": "#EA9A93",
+        "dangerTint": "#2D2120",
+        "success": "#88D4A8",
+        "successTint": "#1B2720",
+        "protected": "#AEC6D4",
+        "pending": "#C1C4CC",
+        "unavailable": "#9E9B92",
+        "unavailableTint": "#2A2A26"
+      }
+    },
+    "lifecycleStateIndicator": {
+      "EXPIRED": { "semantic": "reviewWarning", "presentation": "icon+text", "label": "Review required" },
+      "EXPIRING_SOON": { "semantic": "accentDot", "presentation": "dot+ink-text", "label": "Expires tonight" },
+      "KEPT_FOREVER": { "semantic": "protected", "presentation": "text", "label": "Kept forever" },
+      "ACTIVE": { "semantic": "success", "presentation": "dot+text", "label": "Active" },
+      "READY_FOR_REVIEW": { "semantic": "reviewWarning", "presentation": "icon+text", "label": "Review required" },
+      "CONFLICT": { "semantic": "reviewWarning", "presentation": "icon+text", "label": "Conflict needs review" },
+      "WAITING_FOR_PLATFORM_APPROVAL": { "semantic": "pending", "presentation": "icon+text", "label": "Permission required" },
+      "IN_PROGRESS": { "semantic": "pending", "presentation": "dot+text", "label": "Waiting for sync" },
+      "OFFLINE": { "semantic": "pending", "presentation": "dot+text", "label": "Offline" },
+      "RESTORED": { "semantic": "success", "presentation": "icon+text", "label": "Restored" },
+      "TRASHED": { "semantic": "unavailable", "presentation": "text", "label": "In trash" },
+      "MISSING_ON_DEVICE": { "semantic": "unavailable", "presentation": "icon+text", "label": "Missing on device" },
+      "FAILED": { "semantic": "danger", "presentation": "icon+text", "label": "Failed" },
+      "UNCERTAIN": { "semantic": "reviewWarning", "presentation": "icon+text", "label": "Review required" },
+      "CANCELLED": { "semantic": "unavailable", "presentation": "text", "label": "Cancelled" },
+      "CLEANUP_DISABLED": { "semantic": "unavailable", "presentation": "lock-icon+text", "label": "Cleanup disabled" },
+      "PERMANENT_DELETE_REAUTH": { "semantic": "danger", "presentation": "modal+reauth", "label": "Permanent deletion" }
+    }
+  },
+  "typography": {
+    "families": {
+      "heading": {
+        "name": "Figtree",
+        "fallback": ["Segoe UI", "Roboto", "system-ui", "sans-serif"],
+        "weights": [500, 600, 700],
+        "styles": ["normal"],
+        "license": "SIL Open Font License 1.1",
+        "role": "Opening wordmark, screen titles, date headings, section titles, calendar month, major labels"
+      },
+      "body": {
+        "name": "Atkinson Hyperlegible Next",
+        "fallback": ["Atkinson Hyperlegible", "Segoe UI", "Roboto", "system-ui", "sans-serif"],
+        "weights": [400, 500, 600, 700],
+        "fontVariantNumeric": "tabular-nums",
+        "license": "SIL Open Font License 1.1",
+        "role": "Prose, lists, buttons, nav labels, file sizes, counts, timestamps, settings rows, disabled notices"
+      },
+      "monoTechnical": {
+        "name": "ui-monospace",
+        "fallback": ["Cascadia Mono", "Roboto Mono", "monospace"],
+        "fontVariantNumeric": "tabular-nums",
+        "role": "Strictly for character-aligned technical verification strings (Ed25519 fingerprints, operation IDs, raw UTC instants)"
+      }
+    },
+    "scale": {
+      "openingWordmark": { "family": "heading", "sizePx": 38, "desktopClamp": "clamp(38px, 5vw, 52px)", "weight": 700, "lineHeight": 1.06, "letterSpacing": "-0.025em" },
+      "screenTitle": { "family": "heading", "sizePx": 27, "desktopSizePx": 32, "weight": 700, "lineHeight": 1.12, "letterSpacing": "-0.016em" },
+      "stateTitle": { "family": "heading", "sizePx": 25, "weight": 700, "lineHeight": 1.12, "letterSpacing": "-0.016em" },
+      "sheetTitle": { "family": "heading", "sizePx": 22, "weight": 700, "lineHeight": 1.15, "letterSpacing": "-0.016em" },
+      "heroCount": { "family": "heading", "sizePx": 36, "weight": 600, "lineHeight": 0.95, "letterSpacing": "-0.02em", "fontVariantNumeric": "tabular-nums" },
+      "calendarMonth": { "family": "heading", "sizePx": 17.5, "weight": 700, "lineHeight": 1.20, "letterSpacing": "-0.015em" },
+      "sectionTitle": { "family": "heading", "sizePx": 16.5, "weight": 600, "lineHeight": 1.25, "letterSpacing": "-0.015em" },
+      "rowTitle": { "family": "body", "sizePx": 14.5, "weight": 600, "lineHeight": 1.32, "letterSpacing": "-0.005em" },
+      "bodyBase": { "family": "body", "sizePx": 14.5, "weight": 400, "lineHeight": 1.46, "letterSpacing": "0" },
+      "button": { "family": "body", "sizePx": 14, "weight": 600, "lineHeight": 1.20, "letterSpacing": "-0.005em" },
+      "metadata": { "family": "body", "sizePx": 12.5, "weight": 400, "lineHeight": 1.35, "letterSpacing": "0", "fontVariantNumeric": "tabular-nums" },
+      "navLabel": { "family": "body", "sizePx": 11.5, "weight": 500, "lineHeight": 1.00, "letterSpacing": "0" }
+    }
+  },
+  "radius": {
+    "xs": 8,
+    "sm": 12,
+    "btn": 14,
+    "md": 18,
+    "lg": 22,
+    "xl": 26,
+    "pill": 999
+  },
+  "spacing": {
+    "baseUnitPx": 4,
+    "scale": [0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64]
+  },
+  "sizing": {
+    "androidTouchTargetMinDp": 48,
+    "webTouchTargetMinPx": 44,
+    "webPointerTargetMinPx": 24,
+    "floatingDockHeightDp": 64,
+    "floatingDockSideInsetDp": 16,
+    "floatingDockBottomInsetDp": 20,
+    "timelineThumbPx": 56,
+    "statusDotPx": 6,
+    "reviewIconPx": 14,
+    "calendarMarkerIconPx": 12,
+    "openingLogoPx": 64,
+    "maxContentWidthPx": 1160
+  },
+  "elevation": {
+    "moduleShadow": "none",
+    "dockLightShadow": "0 12px 26px rgba(25, 25, 23, 0.18)",
+    "dockDarkShadow": "0 12px 28px rgba(0, 0, 0, 0.48)"
+  },
+  "zIndex": {
+    "base": 0,
+    "header": 200,
+    "floatingDock": 300,
+    "toast": 400,
+    "dialog": 600,
+    "openingOverlay": 900
+  }
+}

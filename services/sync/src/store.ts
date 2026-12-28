@@ -2,12 +2,17 @@ import type { PoolClient } from 'pg';
 import { DeviceProtocolError, once, sha256 } from '@memento/devices';
 import { LifecycleError, LifecycleStore } from '@memento/scheduler';
 import { SyncCursor } from './cursor.js';
+import { pushObservations } from './observations.js';
 import type {
-  DeviceLifecycleEvent, DeviceSyncPushResult,
+  DeviceLifecycleEvent, DeviceObservationEvent, DeviceSyncPushResult, SyncLifecycleEvent, SyncObservationEvent,
 } from '../../../packages/generated-clients/typescript/device-sync.mjs';
 
 type LifecycleSubmission = Omit<DeviceLifecycleEvent, 'decision'> & {
   readonly decision?: { readonly expiresAt: string; readonly decisionTimezone: string } | undefined;
+};
+type ObservationRow = Omit<SyncObservationEvent, 'metadata' | 'itemId' | 'version' | 'occurredAt' | 'observation'> & {
+  eventType: 'MEDIA_OBSERVATION';
+  metadata: Pick<SyncObservationEvent, 'itemId' | 'version' | 'occurredAt' | 'observation'>;
 };
 
 export class SyncStore {
@@ -27,21 +32,36 @@ export class SyncStore {
     return { now, sequence };
   }
 
-  async pull(db: PoolClient, account: string, device: string, limit: number, cursor?: string) {
+  async pull(db: PoolClient, account: string, device: string, limit: number, cursor?: string, includeObservations = false) {
     const { now, sequence } = await this.position(db, account, device, cursor);
-    const result = await db.query<{ sequence: string }>(`SELECT id AS "eventId","clientEventId","deviceId",
+    const result = await db.query<SyncLifecycleEvent | ObservationRow>(`SELECT id AS "eventId","clientEventId","deviceId",
       sequence::text,"eventType",metadata FROM "SyncEvent"
-      WHERE "userId"=$1 AND sequence>$2 AND metadata IS NOT NULL ORDER BY "SyncEvent".sequence LIMIT $3`,
-    [account, sequence, limit + 1]);
-    const events = result.rows.slice(0, limit);
-    return { events, hasMore: result.rows.length > limit,
-      nextCursor: this.cursors.issue(account, device, events.at(-1)?.sequence ?? sequence, now) };
+      WHERE "userId"=$1 AND sequence>$2 AND metadata IS NOT NULL
+      AND ("eventType"='LIFECYCLE_TRANSITION' OR ($4::boolean AND "eventType"='MEDIA_OBSERVATION'))
+      ORDER BY "SyncEvent".sequence LIMIT $3`, [account, sequence, limit + 1, includeObservations]);
+    const page = result.rows.slice(0, limit);
+    const events: SyncLifecycleEvent[] = [];
+    const observations: SyncObservationEvent[] = [];
+    for (const row of page) {
+      if (row.eventType === 'MEDIA_OBSERVATION') {
+        const { metadata, ...event } = row;
+        observations.push({ ...event, ...metadata });
+      } else {
+        events.push(row);
+      }
+    }
+    return { events, ...(includeObservations ? { observations } : {}), hasMore: result.rows.length > limit,
+      nextCursor: this.cursors.issue(account, device, page.at(-1)?.sequence ?? sequence, now) };
   }
 
   async push(db: PoolClient, account: string, device: string, key: string, requestId: string,
-    input: { readonly cursor?: string | undefined; readonly events: readonly LifecycleSubmission[] }) {
+    input: { readonly cursor?: string | undefined } & (
+      { readonly events: readonly LifecycleSubmission[] } | { readonly observations: readonly DeviceObservationEvent[] }
+    )) {
     return once(db, account, `sync-push:${device}`, key, input, async () => {
       await this.position(db, account, device, input.cursor);
+      if ('observations' in input)
+        return { results: await pushObservations(db, account, device, input.observations) };
       const results: DeviceSyncPushResult[] = [];
       for (const event of input.events) {
         const rejected = (code: string): DeviceSyncPushResult => ({ clientEventId: event.clientEventId, status: 'REJECTED', sequence: null, errorCode: code });

@@ -5,13 +5,28 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>Memento.App</RootNamespace>
     <AssemblyName>Memento.App</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Memento.Core\Memento.Core.csproj" />
-    <ProjectReference Include="..\Memento.Data\Memento.Data.csproj" />
-    <ProjectReference Include="..\Memento.Platform.Windows\Memento.Platform.Windows.csproj" />
+    <ProjectReference Include="..\Memento.Agent\Memento.Agent.csproj" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
   </ItemGroup>
   <ItemGroup>
+    <Resource Include="Assets\Fonts\**\*.ttf" />
+    <Content Include="Assets\Fonts\**\OFL.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <Target Name="CopyAgentEntryPoint" AfterTargets="Build">
+    <ItemGroup>
+      <AgentEntryPoint Include="..\Memento.Agent\bin\$(Configuration)\$(TargetFramework)\Memento.Agent.exe;
+                               ..\Memento.Agent\bin\$(Configuration)\$(TargetFramework)\Memento.Agent.deps.json;
+                               ..\Memento.Agent\bin\$(Configuration)\$(TargetFramework)\Memento.Agent.runtimeconfig.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(AgentEntryPoint)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Memento.Tests" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
   </ItemGroup>
 </Project>

@@ -92,7 +92,8 @@ for (const transition of lifecycleDoc.transitions ?? []) {
   }
 }
 
-for (const schema of [syncEventDoc.pushEventSchema, syncEventDoc.pullEventSchema]) {
+for (const schema of [syncEventDoc.pushEventSchema, syncEventDoc.pullEventSchema,
+  syncEventDoc.observationPushSchema, syncEventDoc.observationPullSchema]) {
   if (typeof schema !== 'string' || !syncDtos[schema.split('/').at(-1)]) fail('sync-event.json must reference a typed event.');
 }
 if (deviceSignature.requestFields.join('\n') !== 'protocol\nmethod\npath\nquery\ndeviceId\nkeyId\ntimestamp\nnonce\nbodySha256') {
@@ -129,8 +130,14 @@ if (!openapi.includes('openapi: 3.1.0')) {
 if (!openapi.includes('/cleanup-batches/{id}/confirm:')) {
   fail('openapi.yaml missing /cleanup-batches/{id}/confirm endpoint.');
 }
-if (!openapi.includes('MOVE_TO_RECOVERABLE_TRASH')) {
-  fail('openapi.yaml missing MOVE_TO_RECOVERABLE_TRASH confirmation constant.');
+for (const [name, phrase] of [
+  ['ConfirmCleanupRequest', 'MOVE_TO_RECOVERABLE_TRASH'],
+  ['PermanentlyDeleteCleanupOperationRequest', 'PERMANENTLY_DELETE'],
+]) {
+  const values = lifecycleDtos[name]?.properties?.confirmationText?.enum;
+  if (!openapi.includes(`./lifecycle-dtos.json#/$defs/${name}`) || values?.length !== 1 || values[0] !== phrase) {
+    fail(`${name} must require its own explicit confirmation phrase.`);
+  }
 }
 
 // Verify every $ref '#/components/<section>/<name>' is defined in openapi.yaml

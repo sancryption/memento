@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 import { LifecycleStore } from '@memento/scheduler';
 import { CommandStore, DeviceStore } from '@memento/devices';
 import { SyncCursor, SyncStore } from '@memento/sync';
-import { createPrivateKey, createPublicKey, hkdfSync } from 'node:crypto';
+import { createPrivateKey, hkdfSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 async function main(): Promise<void> {
@@ -35,7 +35,7 @@ async function main(): Promise<void> {
   const sync = new SyncStore(lifecycle, new SyncCursor(cursorKey));
   const commandKeyId = process.env.AUTH_KEY_ID;
   const commands = env.FEATURE_REMOTE_CLEANUP_COMMANDS_ENABLED && commandKeyId
-    ? { commands: new CommandStore(commandKeyId, createPublicKey(signingKey)) } : {};
+    ? { commands: new CommandStore(commandKeyId, signingKey) } : {};
   const app = buildApp({ env, auth, lifecycle, devices, sync, ...commands, checkReadiness: async () => {
     try {
       await auth.pool.query('SELECT id FROM "AuthSession" LIMIT 1');

@@ -1,0 +1,60 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "name": "Memento Motion System",
+    "version": "2.0.0",
+    "status": "owner-approved",
+    "approvedAt": "2026-12-27",
+    "note": "Synchronized with docs/design/DESIGN.md v2.0.0 §7."
+  },
+  "easing": {
+    "editorial": { "css": "cubic-bezier(0.22, 1, 0.36, 1)", "bezier": [0.22, 1, 0.36, 1] },
+    "uiStandard": { "css": "cubic-bezier(0.4, 0, 0.2, 1)", "bezier": [0.4, 0, 0.2, 1] },
+    "exit": { "css": "cubic-bezier(0.4, 0, 1, 1)", "bezier": [0.4, 0, 1, 1] }
+  },
+  "openingSequence": {
+    "skippable": true,
+    "skipTriggers": ["Skip button click", "Escape key", "Android Back", "Open Library button"],
+    "replayable": true,
+    "logoAssetRole": "temporary-replaceable-placeholder",
+    "totalChoreographyMs": 1760,
+    "exitCurtainMs": 620,
+    "steps": [
+      { "id": "logo-stroke-primary", "order": 1, "delayMs": 0, "durationMs": 1050, "easing": "editorial", "properties": ["stroke-dashoffset: 100 -> 0"] },
+      { "id": "logo-stroke-secondary", "order": 2, "delayMs": 360, "durationMs": 850, "easing": "editorial", "properties": ["stroke-dashoffset: 100 -> 0"] },
+      { "id": "logo-center-dot-accent", "order": 3, "delayMs": 800, "durationMs": 420, "easing": "editorial", "properties": ["opacity: 0 -> 1", "transform: scale(0.4) -> scale(1)"] },
+      { "id": "tagline-mask-rise", "order": 4, "delayMs": 500, "durationMs": 680, "easing": "editorial", "properties": ["transform: translateY(120%) -> 0%"] },
+      { "id": "wordmark-mask-rise", "order": 5, "delayMs": 640, "durationMs": 800, "easing": "editorial", "properties": ["transform: translateY(115%) -> 0%"] },
+      { "id": "organic-shape-settle", "order": 6, "delayMs": 0, "durationMs": 1300, "easing": "editorial", "properties": ["transform: scale(0.86) translate(12px, -12px) -> scale(1) translate(0, 0)"] },
+      { "id": "base-wave-rise", "order": 6, "delayMs": 280, "durationMs": 960, "easing": "editorial", "properties": ["transform: translateY(14px) -> translateY(0)"] },
+      { "id": "hairline-rule-expand", "order": 7, "delayMs": 920, "durationMs": 660, "easing": "editorial", "properties": ["transform: scaleX(0) -> scaleX(1)"] },
+      { "id": "subtitle-fade", "order": 8, "delayMs": 1120, "durationMs": 460, "easing": "editorial", "properties": ["opacity: 0 -> 1", "transform: translateY(8px) -> 0"] },
+      { "id": "open-library-reveal", "order": 8, "delayMs": 1280, "durationMs": 480, "easing": "editorial", "properties": ["opacity: 0 -> 1", "transform: translateY(12px) -> 0"] },
+      { "id": "curtain-lift-exit", "order": 9, "trigger": "user-or-skip", "durationMs": 620, "easing": "editorial", "properties": ["clip-path: inset(0 0 0 0) -> inset(0 0 100% 0)"] }
+    ]
+  },
+  "interactions": {
+    "pressOrToggle": { "durationMs": 140, "easing": "uiStandard", "properties": ["background-color", "color", "opacity"] },
+    "tabSwitch": { "durationMs": 160, "easing": "uiStandard", "properties": ["color", "transform"] },
+    "toggleThumb": { "durationMs": 180, "easing": "editorial", "properties": ["transform"] },
+    "themeSwitch": { "durationMs": 200, "easing": "uiStandard", "properties": ["background-color", "color"] },
+    "sheetEnter": { "durationMs": 240, "easing": "editorial", "from": "opacity: 0.8, translateY(28px)", "to": "opacity: 1, translateY(0)" },
+    "sheetExit": { "durationMs": 180, "easing": "exit", "from": "opacity: 1, translateY(0)", "to": "opacity: 0, translateY(24px)" },
+    "dialogEnter": { "durationMs": 220, "easing": "editorial", "from": "opacity: 0, scale(0.98)", "to": "opacity: 1, scale(1)" },
+    "dialogExit": { "durationMs": 160, "easing": "exit", "from": "opacity: 1, scale(1)", "to": "opacity: 0, scale(0.98)" }
+  },
+  "limits": {
+    "maxOpticalBlurPx": 0,
+    "maxSimultaneousBlurNodes": 0,
+    "compositorOnlyProperties": ["transform", "opacity", "clip-path"]
+  },
+  "reducedMotion": {
+    "strategy": "Honor prefers-reduced-motion (Web), ValueAnimator.areAnimatorsEnabled() (Android), SystemParameters.ClientAreaAnimation (Windows), and Memento's in-app Reduce motion override. Collapse durations and transitions to immediate settled frames."
+  },
+  "safetyConstraints": {
+    "neverBlockEssentialAccess": true,
+    "neverAnimateDestructiveConfirmationDelay": true,
+    "neverImplySuccessBeforeVerifiedReceipt": true,
+    "preserveNativeScrollPhysics": true
+  }
+}

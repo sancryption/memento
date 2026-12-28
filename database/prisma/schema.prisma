@@ -332,7 +332,7 @@ lastSyncCursor BigInt @default(0)
 
 }
 model MediaItem {
-displayNameCiphertext String
+displayNameCiphertext String?
 mediaType MediaType
 mimeType String?
 byteSize BigInt?
@@ -398,7 +398,7 @@ model MediaLocation {
  createdAt DateTime @default(now()) @db.Timestamptz(6)
  mediaItemId String @db.Uuid
  deviceId String @db.Uuid
- locatorCiphertext String
+ locatorCiphertext String?
  locatorType String
  platformObjectId String?
  identityToken String

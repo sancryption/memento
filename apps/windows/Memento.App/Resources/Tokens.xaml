@@ -1,0 +1,74 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Spacing scale (4px base unit, synchronized with docs/design/design-tokens.json) -->
+    <sys:Double x:Key="Space0">0</sys:Double>
+    <sys:Double x:Key="Space4">4</sys:Double>
+    <sys:Double x:Key="Space8">8</sys:Double>
+    <sys:Double x:Key="Space12">12</sys:Double>
+    <sys:Double x:Key="Space16">16</sys:Double>
+    <sys:Double x:Key="Space20">20</sys:Double>
+    <sys:Double x:Key="Space24">24</sys:Double>
+    <sys:Double x:Key="Space28">28</sys:Double>
+    <sys:Double x:Key="Space32">32</sys:Double>
+    <sys:Double x:Key="Space40">40</sys:Double>
+    <sys:Double x:Key="Space48">48</sys:Double>
+    <sys:Double x:Key="Space56">56</sys:Double>
+    <sys:Double x:Key="Space64">64</sys:Double>
+    <sys:Double x:Key="Space72">72</sys:Double>
+
+    <!-- Layout & Component Sizing -->
+    <sys:Double x:Key="HeaderHeight">76</sys:Double>
+    <sys:Double x:Key="ContentMaxWidth">1400</sys:Double>
+    <sys:Double x:Key="ButtonHeightPrimary">44</sys:Double>
+    <sys:Double x:Key="StatusDotSize">6</sys:Double>
+    <sys:Double x:Key="OpeningLogoSize">68</sys:Double>
+    <sys:Double x:Key="IndexThumbWidth">56</sys:Double>
+    <sys:Double x:Key="IndexThumbHeight">44</sys:Double>
+    <sys:Double x:Key="LightboxMaxWidth">1040</sys:Double>
+    <sys:Double x:Key="LightboxInspectorWidth">310</sys:Double>
+
+    <!-- Corner Radii -->
+    <CornerRadius x:Key="RadiusNone">0</CornerRadius>
+    <CornerRadius x:Key="RadiusSm">6</CornerRadius>
+    <CornerRadius x:Key="RadiusMd">8</CornerRadius>
+    <CornerRadius x:Key="RadiusGalleryFrame">10</CornerRadius>
+    <CornerRadius x:Key="RadiusLightbox">16</CornerRadius>
+    <CornerRadius x:Key="RadiusInvertedBandTop">32,32,0,0</CornerRadius>
+    <CornerRadius x:Key="RadiusInvertedBandTopCompact">24,24,0,0</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+
+    <!-- Approved Inverted Cleanup Band (fixed pure black in both themes) -->
+    <Color x:Key="InvertedBandBackgroundColor">#000000</Color>
+    <Color x:Key="InvertedBandHeadingColor">#FFFFFF</Color>
+    <Color x:Key="InvertedBandBodyColor">#C8C4C2</Color>
+    <Color x:Key="InvertedBandNoteColor">#A8A4A1</Color>
+    <Color x:Key="InvertedBandButtonBgColor">#FFFFFF</Color>
+    <Color x:Key="InvertedBandButtonFgColor">#0D0D0D</Color>
+
+    <SolidColorBrush x:Key="InvertedBandBackgroundBrush" Color="{StaticResource InvertedBandBackgroundColor}" />
+    <SolidColorBrush x:Key="InvertedBandHeadingBrush" Color="{StaticResource InvertedBandHeadingColor}" />
+    <SolidColorBrush x:Key="InvertedBandBodyBrush" Color="{StaticResource InvertedBandBodyColor}" />
+    <SolidColorBrush x:Key="InvertedBandNoteBrush" Color="{StaticResource InvertedBandNoteColor}" />
+    <SolidColorBrush x:Key="InvertedBandButtonBgBrush" Color="{StaticResource InvertedBandButtonBgColor}" />
+    <SolidColorBrush x:Key="InvertedBandButtonFgBrush" Color="{StaticResource InvertedBandButtonFgColor}" />
+
+    <!-- Motion Durations (synchronized with docs/design/motion-tokens.json) -->
+    <Duration x:Key="DurationNavUnderline">0:0:0.150</Duration>
+    <Duration x:Key="DurationIndexRowColor">0:0:0.200</Duration>
+    <Duration x:Key="DurationSelectionBar">0:0:0.240</Duration>
+    <Duration x:Key="DurationThemeSwitch">0:0:0.240</Duration>
+    <Duration x:Key="DurationIndexThumbExpand">0:0:0.280</Duration>
+    <Duration x:Key="DurationGalleryHover">0:0:0.320</Duration>
+    <Duration x:Key="DurationLightboxFocus">0:0:0.420</Duration>
+    <Duration x:Key="DurationSectionEnter">0:0:0.480</Duration>
+    <Duration x:Key="DurationOpeningExit">0:0:0.780</Duration>
+
+    <!-- Focus & Scrim helpers -->
+    <Thickness x:Key="HairlineBottom">0,0,0,1</Thickness>
+    <Thickness x:Key="HairlineTop">0,1,0,0</Thickness>
+    <Thickness x:Key="HairlineAll">1</Thickness>
+    <Thickness x:Key="SelectionOutline">2</Thickness>
+
+</ResourceDictionary>

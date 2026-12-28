@@ -25,6 +25,11 @@ const signedHeaders = z.object({
   'x-memento-nonce': z.string().regex(/^[A-Za-z0-9_-]{43}$/), 'x-memento-signature': signature,
 });
 const eventVersion = z.number().int().min(1).max(2147483647);
+const cleanupConfirmation = z.object({
+  selectedItems: z.array(z.object({ itemId: uuid, expectedVersion: eventVersion,
+    expectedObservationVersion: eventVersion }).strict()).min(1).max(50),
+  confirmationText: z.literal('MOVE_TO_RECOVERABLE_TRASH'),
+}).strict().refine(({ selectedItems }) => new Set(selectedItems.map(({ itemId }) => itemId)).size === selectedItems.length);
 const timezone = z.string().min(1).max(128).refine((value) => {
   try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
 });
@@ -34,16 +39,37 @@ const syncEvent = z.object({
   decision: z.object({ expectedVersion: eventVersion, preset: z.literal('CUSTOM'),
     expiresAt: z.string().datetime({ offset: true }).max(40), decisionTimezone: timezone }).strict().optional(),
 }).strict().refine((event) => event.action === 'KEEP_FOREVER' ? !event.decision : event.decision?.expectedVersion === event.baseVersion);
+const observationDate = z.string().datetime({ offset: true }).max(40).refine((value) =>
+  !value.startsWith('0000') && Number.isFinite(Date.parse(value)));
+const observationEvent = z.object({
+  clientEventId: uuid, itemId: uuid, baseVersion: z.number().int().min(0).max(2147483646),
+  clientOccurredAt: observationDate, idempotencyKey: idempotency,
+  observation: z.object({
+    mediaType: z.enum(['IMAGE', 'VIDEO']),
+    byteSize: z.string().regex(/^(0|[1-9][0-9]{0,18})$/).refine((value) => value.length < 19 || value <= '9223372036854775807'),
+    createdAt: observationDate, modifiedAt: observationDate,
+    availability: z.enum(['AVAILABLE', 'MISSING', 'PERMISSION_REQUIRED', 'UNAVAILABLE', 'EXCLUDED', 'PENDING']),
+  }).strict(),
+}).strict().refine((event) => event.baseVersion !== 0 || event.observation.availability === 'AVAILABLE');
 const cursor = z.string();
 const commandResource = resource.extend({ commandId: uuid });
 const acknowledgement = z.object({
   commandId: uuid, deviceId: uuid, resultEventId: uuid, status: z.enum(['SUCCEEDED', 'FAILED', 'CANCELLED']),
   expectedVersion: eventVersion, clientOccurredAt: z.string().datetime({ offset: true }).max(40), receiptId: uuid.optional(),
-  failureReason: z.enum(['MISSING', 'PERMISSION_DENIED', 'LOCKED', 'IDENTITY_CHANGED', 'PLATFORM_CANCELLED', 'PLATFORM_ERROR']).optional(),
+  executionStartedAt: z.string().datetime({ offset: true }).max(40).optional(),
+  restoreAvailable: z.boolean().optional(),
+  failureReason: z.enum(['MISSING', 'PERMISSION_DENIED', 'LOCKED', 'IDENTITY_CHANGED', 'PLATFORM_CANCELLED',
+    'PLATFORM_ERROR', 'STALE_VERSION', 'PROTECTED', 'UNSTABLE', 'UNSUPPORTED', 'DESTINATION_OCCUPIED', 'RESULT_UNCERTAIN']).optional(),
 }).strict().refine((value) => value.status === 'SUCCEEDED' ? Boolean(value.receiptId && !value.failureReason) :
-  Boolean(value.failureReason && !value.receiptId)).transform(({ receiptId, failureReason, ...result }) => ({
+  Boolean(value.failureReason && !value.receiptId && value.restoreAvailable === undefined)).transform(({ receiptId, failureReason, executionStartedAt, restoreAvailable, ...result }) => ({
     ...result, ...(receiptId ? { receiptId } : {}), ...(failureReason ? { failureReason } : {}),
+    ...(executionStartedAt ? { executionStartedAt } : {}),
+    ...(restoreAvailable === undefined ? {} : { restoreAvailable }),
   }));
+const restoreOperation = z.object({ deviceId: uuid, expectedVersion: eventVersion }).strict();
+const permanentDeleteOperation = z.object({
+  expectedVersion: eventVersion, confirmationText: z.literal('PERMANENTLY_DELETE'),
+}).strict();
 
 function deviceError(request: FastifyRequest, reply: FastifyReply, error: unknown) {
   const failure = error instanceof DeviceProtocolError ? error
@@ -153,6 +179,42 @@ export function registerDeviceRoutes(app: FastifyInstance, auth: AuthService, st
       idempotency.parse(request.headers['idempotency-key']);
       throw new DeviceProtocolError('COMMAND_CONFIRMATION_UNAVAILABLE', 501);
     });
+    router.post('/v1/cleanup-batches/:id/confirm', async (request, reply) => {
+      const principal = await session(request);
+      const authorization = signed(request);
+      const { id } = resource.parse(request.params);
+      const input = cleanupConfirmation.parse(request.body);
+      const key = idempotency.parse(request.headers['idempotency-key']);
+      if (!commands) throw new DeviceProtocolError('COMMAND_CONFIRMATION_UNAVAILABLE', 501);
+      const data = await store.signed(principal, authorization, (db) =>
+        commands.confirm(db, principal.userId, authorization.deviceId, id, key, request.id, input));
+      return reply.code(202).send({ data, requestId: request.id });
+    });
+    preflight('/v1/operations/:id/restore', 'POST, OPTIONS');
+    preflight('/v1/operations/:id/permanent-delete', 'POST, OPTIONS');
+    router.post('/v1/operations/:id/restore', async (request, reply) => {
+      const principal = await account(request);
+      const { id } = resource.parse(request.params);
+      const input = restoreOperation.parse(request.body);
+      const key = idempotency.parse(request.headers['idempotency-key']);
+      if (!commands) throw new DeviceProtocolError('COMMAND_CONFIRMATION_UNAVAILABLE', 501);
+      const data = await store.transaction(principal.userId, (db) =>
+        commands.requestRestore(db, principal.userId, id, key, request.id, input));
+      return reply.code(202).send({ data, requestId: request.id });
+    });
+    router.post('/v1/operations/:id/permanent-delete', async (request, reply) => {
+      const principal = await account(request);
+      auth.requireRecent(principal);
+      if (!principal.recentAuthAt) throw new DeviceProtocolError('RECENT_AUTH_REQUIRED', 401);
+      const { id } = resource.parse(request.params);
+      const input = permanentDeleteOperation.parse(request.body);
+      const key = idempotency.parse(request.headers['idempotency-key']);
+      if (!commands) throw new DeviceProtocolError('COMMAND_CONFIRMATION_UNAVAILABLE', 501);
+      const recentAuthAt = principal.recentAuthAt;
+      const data = await store.transaction(principal.userId, (db) =>
+        commands.requestPermanentDelete(db, principal.userId, id, recentAuthAt, key, request.id, input));
+      return reply.code(202).send({ data, requestId: request.id });
+    });
     if (commands) {
       router.get(commandPath, { exposeHeadRoute: false }, async (request) => {
         const principal = await session(request);
@@ -190,16 +252,21 @@ export function registerDeviceRoutes(app: FastifyInstance, auth: AuthService, st
         const principal = await session(request);
         const authorization = signed(request);
         const input = z.object({ cursor: cursor.optional(), limit: z.string().regex(/^[1-9]\d{0,2}$/)
-          .transform(Number).pipe(z.number().max(100)).optional() }).strict().parse(request.query);
+          .transform(Number).pipe(z.number().max(100)).optional(),
+          includeObservations: z.enum(['true', 'false']).optional() }).strict().parse(request.query);
         const data = await store.signed(principal, authorization, (db) =>
-          sync.pull(db, principal.userId, authorization.deviceId, input.limit ?? 100, input.cursor));
+          sync.pull(db, principal.userId, authorization.deviceId, input.limit ?? 100, input.cursor,
+            input.includeObservations === 'true'));
         return { data, requestId: request.id };
       });
       router.post('/v1/sync/push', async (request) => {
         const principal = await session(request);
         const authorization = signed(request);
         const key = idempotency.parse(request.headers['idempotency-key']);
-        const input = z.object({ cursor: cursor.optional(), events: z.array(syncEvent).min(1).max(10) }).strict().parse(request.body);
+        const input = z.union([
+          z.object({ cursor: cursor.optional(), events: z.array(syncEvent).min(1).max(10) }).strict(),
+          z.object({ cursor: cursor.optional(), observations: z.array(observationEvent).min(1).max(10) }).strict(),
+        ]).parse(request.body);
         const data = await store.signed(principal, authorization, (db) =>
           sync.push(db, principal.userId, authorization.deviceId, key, request.id, input));
         return { data, requestId: request.id };

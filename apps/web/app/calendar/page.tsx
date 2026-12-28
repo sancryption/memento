@@ -1,10 +1,11 @@
-import { ShellNotice } from '@/components/shell-notice';
+import { CalendarModule } from '@/components/calendar-module';
+import { PageHeader } from '@/components/page-primitives';
 
-export default function Page() {
+export default function CalendarPage() {
   return (
-    <ShellNotice
-      title="Expiration Calendar"
-      description="Virtual expiration date groups — never physical folders (Phase 9)."
-    />
+    <div className="max-w-3xl">
+      <PageHeader kicker="Calendar" title="Timeline" />
+      <CalendarModule />
+    </div>
   );
 }

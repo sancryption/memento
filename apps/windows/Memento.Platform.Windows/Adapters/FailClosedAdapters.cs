@@ -3,9 +3,8 @@ using Memento.Core.Abstractions;
 namespace Memento.Platform.Windows.Adapters;
 
 /// <summary>
-/// Fail-closed Phase 1 placeholder for Shell IFileOperation recoverable trash.
-/// Real implementation belongs to Phase 6 (WIN-012) and requires identity, locator,
-/// version, permission, stability, and protection revalidation immediately before execution.
+/// Windows Shell cannot recycle the original path while the validated file is pinned.
+/// This adapter must stay disabled until the recycle operation can use the validated identity.
 /// </summary>
 public sealed class FailClosedTrashAdapter : ITrashAdapter
 {
@@ -17,13 +16,12 @@ public sealed class FailClosedTrashAdapter : ITrashAdapter
         return Task.FromResult(new TrashResult(
             Succeeded: false,
             Receipt: null,
-            FailureCode: "TRASH_ADAPTER_NOT_IMPLEMENTED_PHASE_1"));
+            FailureCode: "RECYCLE_IDENTITY_BINDING_UNAVAILABLE"));
     }
 }
 
 /// <summary>
-/// Fail-closed Phase 1 placeholder for Recycle Bin restore.
-/// Real implementation belongs to Phase 6 (WIN-013).
+/// Restore requires verified Recycle Bin evidence and an identity-safe destination operation.
 /// </summary>
 public sealed class FailClosedRestoreAdapter : IRestoreAdapter
 {
@@ -33,6 +31,6 @@ public sealed class FailClosedRestoreAdapter : IRestoreAdapter
     {
         return Task.FromResult(new RestoreResult(
             Succeeded: false,
-            FailureCode: "RESTORE_ADAPTER_NOT_IMPLEMENTED_PHASE_1"));
+            FailureCode: "RESTORE_UNAVAILABLE"));
     }
 }

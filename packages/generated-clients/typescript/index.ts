@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: fdc2a8cd830de412
+// Contract hash: 3fbd7668c27e8c44
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -102,6 +102,48 @@ export interface KeepForeverRequest {
   readonly expectedVersion: number;
 }
 
+export interface CleanupSelectionDto {
+  readonly itemId: string;
+  readonly expectedVersion: number;
+  readonly expectedObservationVersion: number;
+}
+
+export interface ConfirmCleanupRequest {
+  readonly selectedItems: CleanupSelectionDto[];
+  readonly confirmationText: "MOVE_TO_RECOVERABLE_TRASH";
+}
+
+export interface CleanupOperationAcceptedDto {
+  readonly operationId: string;
+  readonly commandId: string;
+  readonly itemId: string;
+  readonly deviceId: string;
+  readonly status: "CREATED";
+  readonly expiresAt: string;
+  readonly expectedVersion: number;
+}
+
+export interface CleanupConfirmationDto {
+  readonly confirmationId: string;
+  readonly batchId: string;
+  readonly operations: CleanupOperationAcceptedDto[];
+}
+
+export interface CleanupConfirmationEnvelope {
+  readonly data: CleanupConfirmationDto;
+  readonly requestId: string;
+}
+
+export interface RestoreCleanupOperationRequest {
+  readonly deviceId: string;
+  readonly expectedVersion: number;
+}
+
+export interface PermanentlyDeleteCleanupOperationRequest {
+  readonly expectedVersion: number;
+  readonly confirmationText: "PERMANENTLY_DELETE";
+}
+
 export interface LifecycleDecisionDto {
   readonly itemId: string;
   readonly version: number;
@@ -120,6 +162,7 @@ export interface LifecycleDecisionEnvelope {
 export interface LifecycleReviewItemDto {
   readonly itemId: string;
   readonly expectedVersion: number;
+  readonly expectedObservationVersion?: number;
   readonly expiresAt: string;
   readonly decisionTimezone: string;
   readonly byteSize: string | null;
@@ -178,7 +221,10 @@ export interface SignedDeviceCommandDto {
   readonly confirmationId: string;
   readonly itemId: string;
   readonly expectedVersion: number;
-  readonly type: "TRASH";
+  readonly expectedObservationVersion?: number;
+  readonly sourceOperationId?: string;
+  readonly recentAuthAt?: string;
+  readonly type: "TRASH" | "RESTORE" | "PERMANENT_DELETE";
   readonly expiresAt: string;
   readonly keyId: string;
   readonly signature: string;
@@ -191,9 +237,11 @@ export interface DeviceCommandAcknowledgement {
   readonly resultEventId: string;
   readonly status: "SUCCEEDED" | "FAILED" | "CANCELLED";
   readonly clientOccurredAt: string;
+  readonly executionStartedAt?: string;
   readonly expectedVersion: number;
   readonly receiptId?: string;
-  readonly failureReason?: "MISSING" | "PERMISSION_DENIED" | "LOCKED" | "IDENTITY_CHANGED" | "PLATFORM_CANCELLED" | "PLATFORM_ERROR";
+  readonly restoreAvailable?: boolean;
+  readonly failureReason?: "MISSING" | "PERMISSION_DENIED" | "LOCKED" | "IDENTITY_CHANGED" | "PLATFORM_CANCELLED" | "PLATFORM_ERROR" | "STALE_VERSION" | "PROTECTED" | "UNSTABLE" | "UNSUPPORTED" | "DESTINATION_OCCUPIED" | "RESULT_UNCERTAIN";
 }
 
 export interface DeviceChallengeDto {
@@ -219,7 +267,37 @@ export interface DeviceLifecycleEvent {
 
 export interface DeviceSyncPushRequest {
   readonly cursor?: string;
-  readonly events: DeviceLifecycleEvent[];
+  readonly events?: DeviceLifecycleEvent[];
+  readonly observations?: DeviceObservationEvent[];
+}
+
+export interface MediaObservation {
+  readonly mediaType: "IMAGE" | "VIDEO";
+  readonly byteSize: string;
+  readonly createdAt: string;
+  readonly modifiedAt: string;
+  readonly availability: "AVAILABLE" | "MISSING" | "PERMISSION_REQUIRED" | "UNAVAILABLE" | "EXCLUDED" | "PENDING";
+}
+
+export interface DeviceObservationEvent {
+  readonly clientEventId: string;
+  readonly itemId: string;
+  readonly baseVersion: number;
+  readonly clientOccurredAt: string;
+  readonly idempotencyKey: string;
+  readonly observation: MediaObservation;
+}
+
+export interface SyncObservationEvent {
+  readonly eventId: string;
+  readonly clientEventId: string;
+  readonly deviceId: string;
+  readonly sequence: string;
+  readonly eventType: string;
+  readonly itemId: string;
+  readonly version: number;
+  readonly occurredAt: string;
+  readonly observation: MediaObservation;
 }
 
 export interface DeviceSyncPushResult {
@@ -255,6 +333,7 @@ export interface DeviceSyncPullResult {
   readonly events: SyncLifecycleEvent[];
   readonly nextCursor: string;
   readonly hasMore: boolean;
+  readonly observations?: SyncObservationEvent[];
 }
 export class MementoAuthClient {
   constructor(private readonly baseUrl: string, private readonly fetcher: typeof fetch = fetch) {}

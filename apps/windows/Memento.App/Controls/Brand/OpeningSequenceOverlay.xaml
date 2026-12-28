@@ -1,0 +1,101 @@
+<UserControl x:Class="Memento.App.Controls.Brand.OpeningSequenceOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:brand="clr-namespace:Memento.App.Controls.Brand"
+             Background="Transparent"
+             Focusable="True"
+             AutomationProperties.Name="Memento opening sequence"
+             PreviewKeyDown="OnOverlayPreviewKeyDown">
+
+    <!-- Background MUST live on RootGrid (not UserControl) so the vertical CurtainClip exit reveals the app beneath -->
+    <Grid x:Name="RootGrid" Background="{DynamicResource CanvasBrush}" ClipToBounds="True">
+        <!-- Vertical curtain clip geometry for step 8 exit transition (780ms editorial) -->
+        <Grid.Clip>
+            <RectangleGeometry x:Name="CurtainClip" Rect="0,0,1920,1200" />
+        </Grid.Clip>
+
+        <!-- Top-right Skip action (always accessible immediately) -->
+        <Button x:Name="SkipButton"
+                Content="Skip"
+                Style="{StaticResource UnderlinedTextButton}"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="0,24,28,0"
+                FontSize="13"
+                Foreground="{DynamicResource InkSecondaryBrush}"
+                AutomationProperties.Name="Skip opening sequence"
+                Click="OnSkipClick" />
+
+        <!-- Centered Editorial Sequence (exact v2 Concept C / Typography Option 4 proportions) -->
+        <StackPanel x:Name="ContentStack"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Margin="24">
+            <!-- Steps 1 & 2: Replaceable Logo Mark (68x68, 28px below) -->
+            <brand:BrandLogoMark x:Name="LogoMark"
+                                 Width="68"
+                                 Height="68"
+                                 HorizontalAlignment="Center"
+                                 Margin="0,0,0,28" />
+
+            <!-- Step 3: Masked DM Serif Display eyebrow (520ms delay, 760ms editorial) -->
+            <Border ClipToBounds="True" Padding="0,4" HorizontalAlignment="Center">
+                <TextBlock x:Name="EyebrowText"
+                           Text="Keep what matters."
+                           Style="{StaticResource TypeOpeningEyebrow}"
+                           TextAlignment="Center">
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="EyebrowShift" Y="0" />
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+            </Border>
+
+            <!-- Step 4: Masked Instrument Sans wordmark (680ms delay, 880ms editorial) -->
+            <Border ClipToBounds="True" Padding="4,2,4,6" HorizontalAlignment="Center">
+                <TextBlock x:Name="WordmarkText"
+                           Text="Memento"
+                           Style="{StaticResource TypeOpeningWordmark}"
+                           TextAlignment="Center">
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="WordmarkShift" Y="0" />
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+            </Border>
+
+            <!-- Step 5: Expanding hairline divider rule (980ms delay, 720ms editorial) -->
+            <Border x:Name="DividerRule"
+                    Height="1"
+                    Width="340"
+                    Background="{DynamicResource RuleStrongBrush}"
+                    HorizontalAlignment="Center"
+                    Margin="0,24,0,18"
+                    RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <ScaleTransform x:Name="RuleScale" ScaleX="1" ScaleY="1" />
+                </Border.RenderTransform>
+            </Border>
+
+            <!-- Step 6: Mono subtitle fade (1220ms delay, 500ms editorial) -->
+            <TextBlock x:Name="SubtitleText"
+                       Text="local-first media lifecycle · review before cleanup"
+                       Style="{StaticResource TypeMetaMono}"
+                       FontSize="11.5"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center" />
+
+            <!-- Step 7: Enter capsule button reveal (1420ms delay, 500ms editorial) -->
+            <Button x:Name="EnterButton"
+                    Content="Enter Memento"
+                    Style="{StaticResource PrimaryPillButton}"
+                    HorizontalAlignment="Center"
+                    Margin="0,28,0,0"
+                    Padding="28,0"
+                    AutomationProperties.Name="Enter Memento"
+                    Click="OnEnterClick">
+                <Button.RenderTransform>
+                    <TranslateTransform x:Name="EnterShift" Y="0" />
+                </Button.RenderTransform>
+            </Button>
+        </StackPanel>
+    </Grid>
+</UserControl>

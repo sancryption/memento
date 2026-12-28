@@ -1,10 +1,13 @@
 import { ShellNotice } from '@/components/shell-notice';
 
-export default function Page() {
+export default function SecurityPage() {
   return (
     <ShellNotice
-      title="Account & Security"
-      description="Sessions, MFA, and recent-authentication controls (Phase 9)."
+      kicker="Account"
+      title="Account & security"
+      description="Active sessions, device revocation, and recent authentication requirements for permanent deletion."
+      statusTitle="Not connected"
+      statusNote="Security controls require an active authenticated backend session."
     />
   );
 }

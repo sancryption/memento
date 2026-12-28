@@ -1,10 +1,11 @@
-import { ShellNotice } from '@/components/shell-notice';
+import { LibraryMetadataView } from '@/components/library-view';
+import { PageHeader } from '@/components/page-primitives';
 
-export default function Page() {
+export default function DashboardPage() {
   return (
-    <ShellNotice
-      title="Dashboard"
-      description="Summary cards, cleanup review alerts, and device health (Phase 9)."
-    />
+    <>
+      <PageHeader kicker="Metadata only" title="Library" />
+      <LibraryMetadataView />
+    </>
   );
 }

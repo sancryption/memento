@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: fdc2a8cd830de412
+// Contract hash: 3fbd7668c27e8c44
 package com.memento.generated
 
 enum class Platform {
@@ -185,6 +185,48 @@ data class KeepForeverRequest(
     val expectedVersion: Int
 )
 
+data class CleanupSelectionDto(
+    val itemId: String,
+    val expectedVersion: Int,
+    val expectedObservationVersion: Int
+)
+
+data class ConfirmCleanupRequest(
+    val selectedItems: List<CleanupSelectionDto>,
+    val confirmationText: String
+)
+
+data class CleanupOperationAcceptedDto(
+    val operationId: String,
+    val commandId: String,
+    val itemId: String,
+    val deviceId: String,
+    val status: String,
+    val expiresAt: String,
+    val expectedVersion: Int
+)
+
+data class CleanupConfirmationDto(
+    val confirmationId: String,
+    val batchId: String,
+    val operations: List<CleanupOperationAcceptedDto>
+)
+
+data class CleanupConfirmationEnvelope(
+    val data: CleanupConfirmationDto,
+    val requestId: String
+)
+
+data class RestoreCleanupOperationRequest(
+    val deviceId: String,
+    val expectedVersion: Int
+)
+
+data class PermanentlyDeleteCleanupOperationRequest(
+    val expectedVersion: Int,
+    val confirmationText: String
+)
+
 data class LifecycleDecisionDto(
     val itemId: String,
     val version: Int,
@@ -203,6 +245,7 @@ data class LifecycleDecisionEnvelope(
 data class LifecycleReviewItemDto(
     val itemId: String,
     val expectedVersion: Int,
+    val expectedObservationVersion: Int? = null,
     val expiresAt: String,
     val decisionTimezone: String,
     val byteSize: String?,
@@ -261,6 +304,9 @@ data class SignedDeviceCommandDto(
     val confirmationId: String,
     val itemId: String,
     val expectedVersion: Int,
+    val expectedObservationVersion: Int? = null,
+    val sourceOperationId: String? = null,
+    val recentAuthAt: String? = null,
     val type: String,
     val expiresAt: String,
     val keyId: String,
@@ -274,8 +320,10 @@ data class DeviceCommandAcknowledgement(
     val resultEventId: String,
     val status: String,
     val clientOccurredAt: String,
+    val executionStartedAt: String? = null,
     val expectedVersion: Int,
     val receiptId: String? = null,
+    val restoreAvailable: Boolean? = null,
     val failureReason: String? = null
 )
 
@@ -302,7 +350,37 @@ data class DeviceLifecycleEvent(
 
 data class DeviceSyncPushRequest(
     val cursor: String? = null,
-    val events: List<DeviceLifecycleEvent>
+    val events: List<DeviceLifecycleEvent>? = null,
+    val observations: List<DeviceObservationEvent>? = null
+)
+
+data class MediaObservation(
+    val mediaType: String,
+    val byteSize: String,
+    val createdAt: String,
+    val modifiedAt: String,
+    val availability: String
+)
+
+data class DeviceObservationEvent(
+    val clientEventId: String,
+    val itemId: String,
+    val baseVersion: Int,
+    val clientOccurredAt: String,
+    val idempotencyKey: String,
+    val observation: MediaObservation
+)
+
+data class SyncObservationEvent(
+    val eventId: String,
+    val clientEventId: String,
+    val deviceId: String,
+    val sequence: String,
+    val eventType: String,
+    val itemId: String,
+    val version: Int,
+    val occurredAt: String,
+    val observation: MediaObservation
 )
 
 data class DeviceSyncPushResult(
@@ -337,7 +415,8 @@ data class SyncLifecycleEvent(
 data class DeviceSyncPullResult(
     val events: List<SyncLifecycleEvent>,
     val nextCursor: String,
-    val hasMore: Boolean
+    val hasMore: Boolean,
+    val observations: List<SyncObservationEvent>? = null
 )
 interface MementoAuthTransport { suspend fun <T> post(path: String, body: Any?, accessToken: String?, idempotencyKey: String, responseType: Class<T>): T; suspend fun <T> get(path: String, accessToken: String, responseType: Class<T>): T }
 class MementoAuthClient(private val transport: MementoAuthTransport) {
@@ -354,7 +433,7 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "fdc2a8cd830de412"
+    const val CONTRACT_HASH = "3fbd7668c27e8c44"
     const val DEVICE_SIGNATURE_PROTOCOL = "memento-device-signature-v1"
     const val DEVICE_CLOCK_SKEW_MS = 300000
     val OPERATIONS: List<String> = listOf(

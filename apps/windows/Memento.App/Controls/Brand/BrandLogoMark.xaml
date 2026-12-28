@@ -1,0 +1,51 @@
+<UserControl x:Class="Memento.App.Controls.Brand.BrandLogoMark"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="68"
+             Height="68"
+             AutomationProperties.Name="Memento logo (temporary placeholder)"
+             FocusVisualStyle="{x:Null}">
+    <!--
+        REPLACEABLE TEMPORARY LOGO CONTRACT (DESIGN.md §A.4 & §G.2)
+        ==========================================================
+        - Coordinate space: 64x64 square Viewbox (scalable 16px-128px).
+        - Color: Uses DynamicResource InkBrush so Warm Paper (#0D0D0D) and Quiet Obsidian (#F5F3F0) adapt automatically.
+        - Stroke animation: Any Path/Rectangle with Tag="primary" or Tag="secondary" is discovered dynamically
+          by OpeningSequenceOverlay — replacement artwork can use any path count or filled shapes (Tag="fill").
+        - STATUS: Temporary placeholder pending owner replacement. Do not finalize as permanent brand identity.
+    -->
+    <Viewbox Stretch="Uniform">
+        <Canvas x:Name="ArtworkCanvas" Width="64" Height="64">
+            <Rectangle x:Name="PrimaryStroke"
+                       Tag="primary"
+                       Canvas.Left="8"
+                       Canvas.Top="8"
+                       Width="48"
+                       Height="48"
+                       RadiusX="14"
+                       RadiusY="14"
+                       Stroke="{DynamicResource InkBrush}"
+                       StrokeThickness="1.5"
+                       Fill="Transparent"
+                       StrokeDashCap="Round"
+                       StrokeLineJoin="Round" />
+
+            <Path x:Name="SecondaryStroke"
+                  Tag="secondary"
+                  Data="M 32,18 A 14,14 0 1 1 18,32"
+                  Stroke="{DynamicResource InkBrush}"
+                  StrokeThickness="1.5"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round"
+                  Fill="Transparent" />
+
+            <Ellipse x:Name="CenterDot"
+                     Tag="fill"
+                     Canvas.Left="29.5"
+                     Canvas.Top="29.5"
+                     Width="5"
+                     Height="5"
+                     Fill="{DynamicResource InkBrush}" />
+        </Canvas>
+    </Viewbox>
+</UserControl>

@@ -64,6 +64,8 @@
     { "from": "AWAITING_USER_REVIEW", "to": "KEPT_FOREVER", "actor": "user", "phase3Decision": "KEEP_FOREVER" },
     { "from": "USER_CONFIRMED", "to": "AWAITING_PLATFORM_APPROVAL", "actor": "client" },
     { "from": "USER_CONFIRMED", "to": "TRASH_PENDING", "actor": "client" },
+    { "from": "USER_CONFIRMED", "to": "FAILED", "actor": "client_validator" },
+    { "from": "USER_CONFIRMED", "to": "MISSING", "actor": "client_validator" },
     { "from": "AWAITING_PLATFORM_APPROVAL", "to": "TRASH_PENDING", "actor": "platform_user_approved" },
     { "from": "AWAITING_PLATFORM_APPROVAL", "to": "FAILED", "actor": "platform_user_denied" },
     { "from": "TRASH_PENDING", "to": "TRASHED", "actor": "client_platform" },
