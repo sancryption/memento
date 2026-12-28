@@ -1,10 +1,13 @@
 import { ShellNotice } from '@/components/shell-notice';
 
-export default function Page() {
+export default function AccountDeletePage() {
   return (
     <ShellNotice
-      title="Account Export & Deletion"
-      description="Metadata export and grace-period account deletion (Phase 2 / Phase 9)."
+      kicker="Account"
+      title="Export & delete account"
+      description="Metadata export and grace-period account deletion controls."
+      statusTitle="Not connected"
+      statusNote="Account export and deletion require an authenticated backend session and explicit confirmation."
     />
   );
 }

@@ -585,7 +585,7 @@ paths:
   /sync/push:
     post:
       operationId: pushSyncEvents
-      description: Submit one batch of lifecycle decisions or one batch of typed Windows media observations through the same signed transport.
+      description: Submit one batch of lifecycle decisions or one batch of typed Windows and Android media observations through the same signed transport.
       parameters:
         - $ref: '#/components/parameters/SigningDeviceId'
         - $ref: '#/components/parameters/DeviceKeyId'

@@ -13,7 +13,7 @@ namespace Memento.Tests;
 /// <summary>
 /// Real OS process-termination (TerminateProcess via Process.Kill) crash recovery tests.
 /// Each test spawns an isolated Memento.CrashProbe child process operating strictly on
-/// disposable synthetic fixtures under AppContext.BaseDirectory.
+/// disposable synthetic fixtures in a unique test directory.
 /// </summary>
 public sealed class WindowsCrashRecoveryTests
 {
@@ -33,7 +33,7 @@ public sealed class WindowsCrashRecoveryTests
     public async Task RealProcessKillAtTrashBoundaryRecoversSafelyAndIdempotently(
         string boundary, string expectedStatus, string? expectedFailureReason, bool expectOriginalIntact)
     {
-        var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, $"crash-trash-{boundary}-{Guid.NewGuid():N}"));
+        var fixture = Directory.CreateDirectory(WindowsFixture.NewPath());
         var root = Directory.CreateDirectory(Path.Combine(fixture.FullName, "root")).FullName;
         var dbPath = Path.Combine(fixture.FullName, "journal.sqlite");
         var original = Path.Combine(root, "synthetic.jpg");
@@ -103,7 +103,7 @@ public sealed class WindowsCrashRecoveryTests
     public async Task RealProcessKillAtRestoreBoundaryRecoversSafely(
         string boundary, string expectedStatus, string? expectedFailureReason, bool expectRestored)
     {
-        var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, $"crash-restore-{boundary}-{Guid.NewGuid():N}"));
+        var fixture = Directory.CreateDirectory(WindowsFixture.NewPath());
         var root = Directory.CreateDirectory(Path.Combine(fixture.FullName, "root")).FullName;
         var dbPath = Path.Combine(fixture.FullName, "journal.sqlite");
         var original = Path.Combine(root, "restore-target.jpg");
@@ -164,7 +164,7 @@ public sealed class WindowsCrashRecoveryTests
     public async Task RealProcessKillAtPermanentDeleteBoundaryRecoversSafely(
         string boundary, string expectedStatus, string? expectedFailureReason, bool expectRecycleStillExists)
     {
-        var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, $"crash-permdel-{boundary}-{Guid.NewGuid():N}"));
+        var fixture = Directory.CreateDirectory(WindowsFixture.NewPath());
         var root = Directory.CreateDirectory(Path.Combine(fixture.FullName, "root")).FullName;
         var dbPath = Path.Combine(fixture.FullName, "journal.sqlite");
         var original = Path.Combine(root, "permdel-target.jpg");

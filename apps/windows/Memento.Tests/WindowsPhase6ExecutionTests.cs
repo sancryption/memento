@@ -19,7 +19,7 @@ public sealed class WindowsPhase6ExecutionTests
     [Fact]
     public async Task ControlledTrashRestoreRoundTripAndOccupiedDestinationRejection()
     {
-        var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, $"p6-restore-{Guid.NewGuid():N}"));
+        var fixture = Directory.CreateDirectory(WindowsFixture.NewPath());
         var root = Directory.CreateDirectory(Path.Combine(fixture.FullName, "root")).FullName;
         var dbPath = Path.Combine(fixture.FullName, "journal.sqlite");
         var original = Path.Combine(root, "secret-photo.jpg");
@@ -95,7 +95,7 @@ public sealed class WindowsPhase6ExecutionTests
     [Fact]
     public async Task SeparatelyAuthorizedPermanentDeleteRequiresRecentAuthAndValidSignatureAndSourceTrash()
     {
-        var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, $"p6-permdel-{Guid.NewGuid():N}"));
+        var fixture = Directory.CreateDirectory(WindowsFixture.NewPath());
         var root = Directory.CreateDirectory(Path.Combine(fixture.FullName, "root")).FullName;
         var dbPath = Path.Combine(fixture.FullName, "journal.sqlite");
         var original = Path.Combine(root, "permdel.jpg");
@@ -169,7 +169,7 @@ public sealed class WindowsPhase6ExecutionTests
     [Fact]
     public void RejectsExistingHardLinksReparseJunctionsAndCrossVolumeTargets()
     {
-        var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, $"p6-edge-{Guid.NewGuid():N}"));
+        var fixture = Directory.CreateDirectory(WindowsFixture.NewPath());
         var root = Directory.CreateDirectory(Path.Combine(fixture.FullName, "root")).FullName;
         var junctionTarget = Directory.CreateDirectory(Path.Combine(fixture.FullName, "junction-target")).FullName;
         var windows = new WindowsObservation();
@@ -206,7 +206,7 @@ public sealed class WindowsPhase6ExecutionTests
     [Fact]
     public async Task EndToEndExecutorToSignedAckRetryPreservesExactReceiptOnNetworkDrop()
     {
-        var fixture = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, $"p6-ack-retry-{Guid.NewGuid():N}"));
+        var fixture = Directory.CreateDirectory(WindowsFixture.NewPath());
         var root = Directory.CreateDirectory(Path.Combine(fixture.FullName, "root")).FullName;
         var dbPath = Path.Combine(fixture.FullName, "journal.sqlite");
         var original = Path.Combine(root, "ack-retry.jpg");

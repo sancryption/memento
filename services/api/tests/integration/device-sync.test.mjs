@@ -216,6 +216,136 @@ test('device identity and reconnect are transactional and tenant scoped', { skip
     assert.equal((await signed('GET', `${pull}?cursor=${origin}`)).json().data.observations, undefined);
   });
 
+  await t.test('Android observations enforce auth, signatures, tenant isolation, idempotency, lifecycle sync and cleanup safety gates', async () => {
+    const androidPair = generateKeyPairSync('ed25519');
+    const androidKeyId = 'android-1';
+    const androidSession = await session(owner.userId);
+    const androidStart = await call(androidSession, 'POST', devicePath, {
+      step: 'challenge', keyId: androidKeyId, publicKey: androidPair.publicKey.export({ format: 'jwk' }).x,
+    });
+    assert.equal(androidStart.statusCode, 200, androidStart.body);
+    const androidChallenge = androidStart.json().data;
+    const androidDeviceId = androidChallenge.deviceId;
+    const androidReg = await call(androidSession, 'POST', devicePath, {
+      step: 'complete', deviceId: androidDeviceId, challengeId: androidChallenge.challengeId,
+      signature: sign(null, registrationProof(androidChallenge), androidPair.privateKey).toString('base64url'),
+      name: 'Android Phase 7 fixture', platform: 'ANDROID', platformVersion: 'API 35', appVersion: '0.7.0',
+      capabilities: ['detection'],
+    });
+    assert.equal(androidReg.statusCode, 201, androidReg.body);
+
+    function signedAndroid(method, target, body, options = {}) {
+      const raw = body === undefined ? undefined : JSON.stringify(body);
+      const request = {
+        method, target, body: Buffer.from(raw ?? ''), deviceId: options.deviceId ?? androidDeviceId,
+        keyId: options.keyId ?? androidKeyId, timestamp: String(options.timestamp ?? Date.now()),
+        nonce: options.nonce ?? randomBytes(32).toString('base64url'),
+      };
+      return call(options.principal ?? androidSession, method, target, options.sentBody ?? raw, options.key, {
+        'x-memento-device-id': request.deviceId, 'x-memento-key-id': request.keyId, 'x-memento-nonce': request.nonce,
+        'x-memento-timestamp': request.timestamp,
+        'x-memento-signature': options.signature ??
+          sign(null, canonicalDeviceRequest(request), options.privateKey ?? androidPair.privateKey).toString('base64url'),
+      });
+    }
+
+    const itemId = randomUUID();
+    const observedAt = new Date().toISOString();
+    const initial = {
+      clientEventId: randomUUID(), idempotencyKey: randomUUID(), itemId, baseVersion: 0,
+      clientOccurredAt: observedAt,
+      observation: { mediaType: 'IMAGE', byteSize: '4096', createdAt: observedAt, modifiedAt: observedAt, availability: 'AVAILABLE' },
+    };
+    const pushReq = { observations: [initial] };
+    const feed = `${pull}?includeObservations=true`;
+    const origin = (await signedAndroid('GET', feed)).json().data.nextCursor;
+
+    // Unauthorized/invalid signatures and cross-tenant requests must fail.
+    assert.equal((await call(androidSession, 'POST', push, pushReq)).statusCode, 401);
+    assert.equal((await signedAndroid('POST', push, pushReq, { signature: randomBytes(64).toString('base64url') })).json().error.code, 'INVALID_SIGNATURE');
+    assert.equal((await signedAndroid('POST', push, pushReq, { keyId: 'wrong-key' })).json().error.code, 'DEVICE_KEY_MISMATCH');
+    assert.equal((await signedAndroid('POST', push, pushReq, { principal: foreign })).statusCode, 404);
+    assert.equal((await signedAndroid('POST', push, { observations: [{ ...initial, observation: { ...initial.observation, displayName: 'secret.jpg' } }] })).statusCode, 400);
+
+    // Valid Android observation ingestion succeeds and is idempotent.
+    const pushKey = randomUUID();
+    const committed = await signedAndroid('POST', push, pushReq, { key: pushKey });
+    assert.equal(committed.statusCode, 200, committed.body);
+    const receipt = committed.json().data.results[0];
+    assert.equal(receipt.status, 'ACCEPTED', committed.body);
+    assert.deepEqual((await signedAndroid('POST', push, pushReq, { key: pushKey })).json().data.results[0], receipt);
+    assert.deepEqual((await signedAndroid('POST', push, pushReq)).json().data.results[0], receipt);
+    const dupConflict = await signedAndroid('POST', push, { observations: [{ ...initial, observation: { ...initial.observation, byteSize: '8192' } }] });
+    assert.equal(dupConflict.json().data.results[0].errorCode, 'DUPLICATE_EVENT_CONFLICT');
+
+    // Cross-tenant RLS prevents foreign account from seeing Android item/location.
+    await devices.transaction(foreign.userId, async (db) => {
+      assert.equal((await db.query('SELECT id FROM "MediaItem" WHERE id=$1', [itemId])).rowCount, 0);
+      assert.equal((await db.query('SELECT id FROM "MediaLocation" WHERE "mediaItemId"=$1', [itemId])).rowCount, 0);
+    });
+
+    // Observation update + stale rejection + lifecycle SCHEDULE + KEEP_FOREVER.
+    const scheduleEvent = {
+      clientEventId: randomUUID(), idempotencyKey: randomUUID(), itemId, baseVersion: 1,
+      action: 'SCHEDULE', clientOccurredAt: observedAt, clientTimezone: 'UTC',
+      decision: { expectedVersion: 1, preset: 'CUSTOM', expiresAt: new Date(Date.now() + 7_200_000).toISOString(), decisionTimezone: 'UTC' },
+    };
+    assert.equal((await signedAndroid('POST', push, { events: [scheduleEvent] })).json().data.results[0].status, 'ACCEPTED');
+    const keepEvent = {
+      clientEventId: randomUUID(), idempotencyKey: randomUUID(), itemId, baseVersion: 2,
+      action: 'KEEP_FOREVER', clientOccurredAt: observedAt, clientTimezone: 'UTC',
+    };
+    assert.equal((await signedAndroid('POST', push, { events: [keepEvent] })).json().data.results[0].status, 'ACCEPTED');
+    const missingObs = {
+      ...initial, baseVersion: 1, clientEventId: randomUUID(), idempotencyKey: randomUUID(),
+      observation: { ...initial.observation, availability: 'MISSING' },
+    };
+    assert.equal((await signedAndroid('POST', push, { observations: [missingObs] })).json().data.results[0].status, 'ACCEPTED');
+    const staleObs = { ...missingObs, clientEventId: randomUUID(), idempotencyKey: randomUUID() };
+    assert.equal((await signedAndroid('POST', push, { observations: [staleObs] })).json().data.results[0].errorCode, 'STALE_VERSION');
+
+    const stored = (await admin.query(`SELECT m.state,m.version,m."localOnly",m."keepForever",m."displayNameCiphertext",
+      l."locatorCiphertext",l.availability,l.version AS "locationVersion"
+      FROM "MediaItem" m JOIN "MediaLocation" l ON l."userId"=m."userId" AND l."mediaItemId"=m.id WHERE m.id=$1`, [itemId])).rows[0];
+    assert.deepEqual(stored, {
+      state: 'KEPT_FOREVER', version: 3, localOnly: true, keepForever: true,
+      displayNameCiphertext: null, locatorCiphertext: null, availability: 'MISSING', locationVersion: 2,
+    });
+
+    const pulled = (await signedAndroid('GET', `${feed}&cursor=${origin}`)).json().data;
+    assert.ok(pulled.observations.some((o) => o.itemId === itemId && o.version === 1));
+    assert.ok(pulled.observations.some((o) => o.itemId === itemId && o.version === 2));
+    assert.ok(pulled.events.some((e) => e.clientEventId === scheduleEvent.clientEventId));
+    assert.ok(pulled.events.some((e) => e.clientEventId === keepEvent.clientEventId));
+
+    // Cleanup safety gate: Android device cannot confirm cleanup even if capability is forged.
+    const batchId = randomUUID();
+    const expiredItemId = randomUUID();
+    await admin.query(`INSERT INTO "CleanupBatch" (id,"userId","deviceId","reviewDate","totalCount")
+      VALUES ($1,$2,$3,current_date,1)`, [batchId, owner.userId, androidDeviceId]);
+    await admin.query(`INSERT INTO "MediaItem" (id,"userId","mediaType","contentIdentity",state,version,"expiresAt")
+      VALUES ($1,$2,'IMAGE','observation:' || $1::uuid::text,'AWAITING_USER_REVIEW',3,clock_timestamp()-interval '1 minute')`,
+    [expiredItemId, owner.userId]);
+    await admin.query(`INSERT INTO "MediaLocation" ("userId","mediaItemId","deviceId","locatorType","identityToken",availability,version)
+      VALUES ($1,$2,$3,'OBSERVATION_ID',$2::uuid::text,'AVAILABLE',1)`, [owner.userId, expiredItemId, androidDeviceId]);
+    await admin.query(`INSERT INTO "CleanupItem" ("userId","batchId","mediaItemId","expectedVersion")
+      VALUES ($1,$2,$3,3)`, [owner.userId, batchId, expiredItemId]);
+    await admin.query(`UPDATE "Device" SET capabilities='["detection","WINDOWS_CLEANUP_V1"]' WHERE id=$1`, [androidDeviceId]);
+    const confirmAttempt = await signedAndroid('POST', `/v1/cleanup-batches/${batchId}/confirm`, {
+      selectedItems: [{ itemId: expiredItemId, expectedVersion: 3, expectedObservationVersion: 1 }],
+      confirmationText: 'MOVE_TO_RECOVERABLE_TRASH',
+    });
+    assert.equal(confirmAttempt.json().error.code, 'CLEANUP_UNSUPPORTED');
+    await admin.query(`UPDATE "Device" SET capabilities='["detection"]' WHERE id=$1`, [androidDeviceId]);
+
+    // Revoked Android device must reject further observation pushes.
+    assert.equal((await call(owner, 'POST', `/v1/devices/${androidDeviceId}/revoke`, { reason: 'REMOVED' })).statusCode, 200);
+    const revokedPush = await signedAndroid('POST', push, {
+      observations: [{ ...initial, itemId: randomUUID(), clientEventId: randomUUID(), idempotencyKey: randomUUID() }],
+    }, { principal: owner });
+    assert.equal(revokedPush.json().error.code, 'DEVICE_REVOKED');
+  });
+
   await t.test('command delivery, expiry, cancellation and concurrent acknowledgement preserve pending and terminal results', async () => {
     const path = `/v1/devices/${deviceId}/commands`;
     assert.equal((await call(owner, 'POST', path, {})).json().error.code, 'COMMAND_CONFIRMATION_UNAVAILABLE');

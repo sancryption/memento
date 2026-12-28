@@ -1,255 +1,287 @@
-# Memento — Unified Production Design System (`DESIGN.md`)
+# Memento — Production Design System (`DESIGN.md`)
 
-**Status:** **OWNER APPROVED — Authoritative Specification (v1.0.0)**  
-**Approved Date:** 2026-12-25  
-**Visual System:** **Balanced Synthesis (`Synth`)**, **Typography Option 4**  
-**Machine-readable tokens:** [design-tokens.json](./design-tokens.json) · [motion-tokens.json](./motion-tokens.json)  
-**Temporary Logo Status:** **Pending future owner replacement** (non-blocking for UI implementation — see §A.4 & §G.2).
+**Status:** **OWNER APPROVED — Authoritative Specification (v2.0.0)**
+**Approved Date:** 2026-12-27
+**Visual Direction:** Warm off-white canvas, soft warm-greige modules, charcoal structure, controlled warm-yellow accent (60 / 30 / 10)
+**Typography:** `Figtree` (headings & display) · `Atkinson Hyperlegible Next` (body & metadata)
+**Temporary Logo Status:** Pending future owner replacement (isolated behind §7.2; non-blocking for UI work)
+**Token File Sync Status:** Synchronized with [design-tokens.json](./design-tokens.json) v2.0.0 and [motion-tokens.json](./motion-tokens.json) v2.0.0 (2026-12-27). Where any ambiguity exists, **this document is authoritative**.
 
-> **Precedence:** This document is the single authoritative human-readable visual and motion specification for Memento across **Windows 11 (WPF / .NET 10)**, **Android 13+ (Kotlin / Jetpack Compose)**, and **Web (Next.js App Router / React / Tailwind CSS)**. Technical behavior, privacy, security, tenant isolation, and file-operation safety remain governed by [AGENTS.md](../../AGENTS.md) and the approved architecture docs.
-
----
-
-## A. Design Identity
-
-### A.1 Visual Philosophy
-Memento is a **calm, editorial, media-first temporary-media lifecycle manager** defined by:
-- **Functional interface restraint:** luminous warm-paper surfaces (`Warm Paper`), quiet obsidian dark mode (`Quiet Obsidian`), sticky 3-zone top navigation, media-first unboxed galleries, an animated collection index with inline thumbnail previews, and crisp optical blur-to-focus preview transitions.
-- **Editorial hierarchy and opening choreography:** high-contrast serif display page titles, architectural hairline dividers, rounded-top inverted `#000000` Cleanup Review bands, and an editorial opening sequence with animated stroke drawing, masked typography reveals, an expanding hairline rule, and a vertical curtain transition.
-
-### A.2 Brand Personality
-Sophisticated · Calm · Personal · Intentional · Editorial · Tactile · Honest · Restrained.  
-Memento must **never** feel like a generic SaaS admin dashboard, a neon "AI cleaner," or a cloud-storage upsell console.
-
-### A.3 Editorial Composition & Media-First Hierarchy
-- **Media dominates; chrome recedes.** No bordered card boxes wrapped around every thumbnail.
-- **Hierarchy via scale, serif/sans contrast, negative space, and 1px hairline rules** — never via rainbow status pills, decorative chips, or heavy drop shadows.
-- **Monochrome structural discipline.** Color appears *only* as a tiny `6px` dot, subtle text accent, or explicit destructive/safety cue when lifecycle meaning requires it.
-
-### A.4 Temporary Logo & Pending Replacement Rule
-The monochrome aperture/frame mark currently rendered in the opening sequence and app shell is a **temporary placeholder**.
-- **Do not** treat its exact geometry as Memento's permanent logo.
-- **Do not** hardcode its SVG path count or coordinates into opening-screen layout or unrelated components.
-- Replacement by the owner is tracked as a non-blocking branding decision and isolated behind the replaceable asset contract in **§G.2**.
+> **Precedence:** This document is the single authoritative visual, typographic, copy, and motion specification for **Memento** across **Android 13+ (Kotlin / Jetpack Compose)**, **Windows 11 (WPF / .NET 10)**, and **Web (Next.js App Router / React / Tailwind CSS)**. Technical behavior, privacy, security, tenant isolation, and file-operation safety remain governed by [AGENTS.md](../../AGENTS.md) and the approved architecture documentation.
 
 ---
 
-## B. Typography (Approved Option 4 — 100% SIL OFL-1.1)
+## 1. Visual Theme & Atmosphere
 
-| Role | Font Family | Weights | License | Local Bundling Source |
+Memento is a **calm, mature, media-first temporary-media lifecycle manager** designed for everyday clarity rather than dashboard spectacle.
+
+- **Quiet warmth, clear structure:** A warm off-white canvas carries soft warm-greige borderless content modules, anchored by charcoal structural areas and a floating charcoal navigation dock.
+- **Controlled color restraint:** Warm yellow highlights only the handful of moments that deserve immediate attention — approximately **10%** of the interface. Deep terracotta-red distinguishes expired, overdue, and review-required items from ordinary schedules without making the whole screen feel alarming.
+- **Human, unhurried craft:** Generous spacing, simple thin line icons, rounded modules of varied proportions, and direct product wording replace boxed SaaS card grids, decorative badges, and vague marketing copy.
+- **Always readable in grayscale:** Shape, position, typography, and explicit text carry lifecycle meaning independently of color.
+
+### 1.1 Product Naming & Brand Personality
+- Always write the product name exactly as **`Memento`** — capital `M`, lowercase remaining letters. Avoid all-lowercase (`memento`) or all-caps (`MEMENTO`) brand text in UI chrome.
+- Personality: Calm · Clear · Practical · Honest · Tactile · Restrained.
+
+### 1.2 Temporary Logo & Replacement Rule
+The monochrome rounded-frame aperture mark currently rendered in the opening sequence and app shell is a **temporary placeholder**. Do not treat its exact geometry as permanent branding or hardcode its path count/coordinates into surrounding layout. Future owner-supplied artwork plugs into the isolated contract in **§7.2**.
+
+---
+
+## 2. Color System (60 / 30 / 10 Strategy)
+
+Maintain an approximate visual balance of:
+- **60%** warm off-white and light neutral surfaces (dark graphite grounds in dark mode),
+- **30%** charcoal, black, and soft warm-greige structure,
+- **10%** warm-yellow accent.
+
+### 2.1 Light Mode (Default) & Dark Mode Core Tokens
+
+| Token | Light Mode | Dark Mode | Functional Role |
+| :--- | :--- | :--- | :--- |
+| `canvas` | `#F6F5EF` | `#141412` | Primary warm off-white / graphite background (~60%) |
+| `module` | `#E4E3DB` | `#21211E` | Borderless soft warm-greige content modules, calendar, grouped sections |
+| `moduleSoft` | `#ECEBE4` | `#1B1B18` | Quiet search wells and subtle secondary bands |
+| `modulePressed` | `#D9D7CE` | `#2C2C28` | Pressed/hover feedback on greige modules |
+| `controlSubtle` | `#F6F5EF` | `#2D2D29` | Soft circular icon controls resting on a module |
+| `highlightSpot` | `#FBFAF6` | `#292925` | Restrained near-white spot highlight only (avoid pure `#FFFFFF` UI cards) |
+| `ink` | `#191917` | `#F1F0EA` | Primary text, headings, charcoal buttons, strong structural ink |
+| `inkSecondary` | `#4B4A44` | `#C4C2B9` | Supporting prose (`8.14:1` canvas / `6.90:1` module light; `9.04:1` dark) |
+| `inkMetadata` | `#53514A` | `#ABA89E` | File sizes, dates, quiet captions (`7.27:1` / `6.17:1` light; `6.78:1` dark) |
+| `inkQuiet` | `#5D5B53` | `#9A978D` | Empty unselected calendar dates (`5.28:1` module light; `5.52:1` dark) |
+| `inkDisabled` | `#605E56` | `#959288` | Disabled text (`5.04:1` on light module) |
+| `disabledFill` | `#DAD8CF` | `#2A2A26` | Non-interactive disabled control fill (e.g., disabled cleanup bar) |
+| `inkInverse` | `#F6F5EF` | `#141412` | Text on solid `ink` buttons |
+| `chromeDark` | `#222220` | `#0D0D0C` | Floating charcoal navigation dock, dark preview stage, opening base wave |
+| `chromeDarkInk` | `#F6F5EF` | `#F1F0EA` | Primary icon/text on dark chrome |
+| `chromeDarkMuted` | `#BDBBB2` | `#B8B5AC` | Inactive nav labels on dark dock (`8.28:1` on `#222220`) |
+| `rule` | `rgba(25, 25, 23, 0.09)` | `rgba(241, 240, 234, 0.10)` | Thin hairline separators inside grouped sections and lists |
+| `ruleStrong` | `rgba(25, 25, 23, 0.20)` | `rgba(241, 240, 234, 0.22)` | Focused dividers, sheet handles, subtle interactive rules |
+| `scrim` | `rgba(25, 25, 23, 0.48)` | `rgba(0, 0, 0, 0.68)` | Bottom-sheet and modal backdrop |
+
+### 2.2 Warm Yellow Accent (~10% Maximum)
+
+| Token | Light Mode | Dark Mode | Usage |
+| :--- | :--- | :--- | :--- |
+| `accent` (Balanced — default) | `#F0CD26` | `#F2D540` | Selected calendar date circle, active nav icon pill, one key primary action |
+| `accentHover` | `#E4C118` | `#E6C934` | Pressed/hover state on yellow primary controls |
+| `accentDot` | `#C9A600` | `#F2D540` | Small scheduled-date dot and `Expires tonight` list dot |
+| `accentOnDark` | `#F2D540` | `#F2D540` | Active label/icon highlight on charcoal dock (`10.90:1` on `#222220`) |
+| `accentInk` | `#191917` | `#191917` | Text/icon placed on solid yellow fills (`11.29:1` light / `12.05:1` dark) |
+| `accentSubtle` *(optional setting)* | `#E3C65A` | `#E3C65A` | Lower-intensity yellow variant (`10.47:1` with `#191917`) |
+| `accentVivid` *(optional setting)* | `#F8D40F` | `#FBE03A` | Higher-intensity yellow variant (`12.09:1` with `#191917`) |
+
+**Strict Yellow Rules:**
+- **Use yellow only for:** selected calendar dates, small scheduled-date dots, active navigation, progress indicators, one important primary action on a focused screen (e.g., `Choose an expiration`, `Grant access`), and small opening-animation accents.
+- **Do not** make every button, card, tab, or status yellow.
+- **Do not** place yellow text on warm off-white or warm-greige backgrounds. Expiration labels such as `Expires tonight` pair **one small yellow circular dot** with **dark `ink` text** (`#191917` light / `#F1F0EA` dark).
+- **Do not** style disabled cleanup buttons or danger/review actions in yellow.
+
+### 2.3 Semantic Danger, Review & Lifecycle Colors
+
+Keep semantic colors restrained, refined, and distinct from accent yellow. **Never use bright screaming red buttons.**
+
+| Semantic Role | Light Mode | Dark Mode | Soft Tint (Light / Dark) | Memento Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| **Editorial Headings** | **`DM Serif Display`** | `400` (Regular, Italic) | SIL Open Font License 1.1 | Google Fonts / self-hosted `.woff2` (Web) & `.ttf` (WPF/Android) |
-| **Primary App UI** | **`Instrument Sans`** | `400`, `500`, `600` | SIL Open Font License 1.1 | Google Fonts / self-hosted `.woff2` (Web) & `.ttf` (WPF/Android) |
-| **Technical Metadata** | **`IBM Plex Mono`** | `400`, `500` (`tabular-nums`) | SIL Open Font License 1.1 | Google Fonts / self-hosted `.woff2` (Web) & `.ttf` (WPF/Android) |
+| `reviewWarning` | `#A32E1C` | `#F28D7D` | `#EADDD7` / `#2E211E` | Expired, overdue, `Review required`, `Conflict needs review` |
+| `reviewWarningOnAccent` | `#7A1E10` | `#7A1E10` | — | Review marker when placed inside a selected yellow circle (`6.66:1`) |
+| `danger` | `#8F2D27` | `#EA9A93` | `#EBE1DE` / `#2D2120` | Failed operation, sync error, permanent-delete re-auth |
+| `success` | `#1E5B3A` | `#88D4A8` | `#DCE4DC` / `#1B2720` | Verified platform receipt, active verified device dot |
+| `protected` | `#2B4452` | `#AEC6D4` | — | `Kept forever`, system-protected items |
+| `pending` | `#494B50` | `#C1C4CC` | — | `Offline`, `Waiting for sync`, scheduled future items |
+| `unavailable` | `#5A5851` | `#9E9B92` | `#DAD8CF` / `#2A2A26` | `Cleanup disabled`, unsupported capabilities |
 
-**Fallbacks:**
-- Display: `Georgia, "Times New Roman", serif`
-- Sans: `"Segoe UI", "Roboto", system-ui, sans-serif`
-- Mono: `"Cascadia Mono", "Roboto Mono", ui-monospace, monospace`
+---
 
-**Usage Rules:**
-- Use **`DM Serif Display`** *exclusively* for prominent page headings (`Your library, quietly ordered.`), opening eyebrow (`Keep what matters.`), modal/preview titles, Calendar month heading, and inverted-band headings.
-- Use **`Instrument Sans`** for navigation, header wordmark (`MEMENTO`), monumental index rows, body text, buttons, inputs, labels, gallery titles, settings, dialogs, and functional UI.
-- Use **`IBM Plex Mono`** with `font-variant-numeric: tabular-nums` selectively for dates, UTC instants, countdowns, file sizes, item counts, version numbers, and device/operation IDs.
-- **Production offline rule:** Bundle `.woff2`/`.ttf` font files plus their `OFL.txt` license notices locally inside each client. **Zero runtime external CDN font requests.**
+## 3. Typography Rules (100% Locally Bundled SIL OFL-1.1)
 
-### Approved Type Scale (Synchronized with `design-tokens.json`)
+| Role | Font Family | Weights | Fallbacks | Usage |
+| :--- | :--- | :--- | :--- | :--- |
+| **Headings & Display** | **`Figtree`** | `500`, `600`, `700` | `"Segoe UI", "Roboto", system-ui, sans-serif` | Opening wordmark, screen titles, date headings, section titles, calendar month, major labels |
+| **Body & Metadata** | **`Atkinson Hyperlegible Next`** | `400`, `500`, `600`, `700` (`tabular-nums`) | `"Atkinson Hyperlegible", "Segoe UI", "Roboto", system-ui, sans-serif` | Prose, lists, buttons, nav labels, file sizes, counts, timestamps, settings rows, disabled notices |
+
+**Rules:**
+- **Production offline rule:** Bundle `.ttf` (Android/WPF) and `.woff2` (Web) font files with their `OFL.txt` license notices locally inside each client. Zero external CDN font requests at runtime.
+- **Sentence case** across headings, labels, navigation, and controls.
+- **Avoid** oversized billboard headings, excessive letter spacing, decorative serif headings, and excessive monospace metadata. Use monospace *only* where character alignment is required for technical verification (e.g., Ed25519 fingerprints, operation IDs, or exact raw UTC strings).
+- Use `tabular-nums` on all dates, counts, byte sizes, times, and version numbers.
+
+### Grounded Type Scale
 
 | Token | Family | Size | Weight | Line Height | Tracking |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `openingWordmark` | `Instrument Sans` | `clamp(54px, 10vw, 118px)` | `600` | `0.94` | `-0.045em` |
-| `openingEyebrow` | `DM Serif Display` | `clamp(22px, 3vw, 32px)` | `400` | `1.05` | `-0.02em` |
-| `pageHeroTitle` | `DM Serif Display` | `clamp(46px, 6.5vw, 78px)` | `400` | `0.98` | `-0.02em` |
-| `pageTitle` | `DM Serif Display` | `clamp(44px, 6vw, 68px)` | `400` | `1.00` | `-0.02em` |
-| `invertedBandTitle` | `DM Serif Display` | `clamp(38px, 5vw, 60px)` | `400` | `1.02` | `-0.02em` |
-| `indexRow` | `Instrument Sans` | `clamp(30px, 4.4vw, 52px)` | `500` | `1.06` | `-0.035em` |
-| `modalTitle` | `DM Serif Display` | `32px` | `400` | `1.05` | `-0.02em` |
-| `headerWordmark` | `Instrument Sans` | `16px` (`uppercase`) | `600` | `1.00` | `0.14em` |
-| `bodyLarge` | `Instrument Sans` | `16px` | `400` | `1.50` | `-0.015em` |
-| `bodyBase` | `Instrument Sans` | `14.5px` | `400` | `1.46` | `-0.015em` |
-| `navLink` | `Instrument Sans` | `14px` | `500` | `1.30` | `-0.015em` |
-| `button` | `Instrument Sans` | `13.5px` | `500` | `1.20` | `-0.01em` |
-| `galleryTitle` | `Instrument Sans` | `13.5px` | `500` | `1.30` | `-0.01em` |
-| `metadataMono` | `IBM Plex Mono` | `12px` | `400` | `1.35` | `-0.01em` |
-| `metadataMonoSmall` | `IBM Plex Mono` | `11px` | `400` | `1.30` | `-0.01em` |
+| `openingWordmark` | `Figtree` | `38px` (desktop clamp `38–52px`) | `700` | `1.06` | `-0.025em` |
+| `screenTitle` | `Figtree` | `27px` (desktop `32px`) | `700` | `1.12` | `-0.016em` |
+| `stateTitle` | `Figtree` | `25px` | `700` | `1.12` | `-0.016em` |
+| `sheetTitle` | `Figtree` | `22px` | `700` | `1.15` | `-0.016em` |
+| `heroCount` | `Figtree` | `36px` (`tabular-nums`) | `600` | `0.95` | `-0.02em` |
+| `calendarMonth` | `Figtree` | `17.5px` | `700` | `1.20` | `-0.015em` |
+| `sectionTitle` | `Figtree` | `16.5px` | `600` | `1.25` | `-0.015em` |
+| `rowTitle` | `Atkinson Hyperlegible Next` | `14–14.5px` | `600` | `1.32` | `-0.005em` |
+| `bodyBase` | `Atkinson Hyperlegible Next` | `14–14.5px` | `400` | `1.46` | `0` |
+| `button` | `Atkinson Hyperlegible Next` | `14px` | `600` | `1.20` | `-0.005em` |
+| `metadata` | `Atkinson Hyperlegible Next` | `12.5–13px` (`tabular-nums`) | `400–500` | `1.35` | `0` |
+| `navLabel` | `Atkinson Hyperlegible Next` | `11.5px` | `500–600` | `1.00` | `0` |
 
 ---
 
-## C. Colour System (Exact Approved v2 Values)
+## 4. Surfaces, Geometry & Component Stylings
 
-### Warm Paper (Light — Default) & Quiet Obsidian (Dark)
-
-| Token | Light (`Warm Paper`) | Dark (`Quiet Obsidian`) | Role |
-| :--- | :--- | :--- | :--- |
-| `canvas` | `#F7F5F3` | `#141414` | Primary page canvas |
-| `surface` | `#FFFFFF` | `#1C1B1B` | Modals, preview inspector, elevated panels |
-| `surfaceAlt` | `#F2F1F0` | `#262524` | Media placeholders, subtle hover bands |
-| `surfaceHover` | `#EAE8E5` | `#302E2D` | Interactive hover wash |
-| `ink` | `#0D0D0D` | `#F5F3F0` | Primary text, active index rows, solid primary controls |
-| `inkPure` | `#000000` | `#FFFFFF` | Polarity emphasis |
-| `inkSecondary` | `#5C5857` | `#B8B4B1` | Secondary prose, inactive nav links |
-| `inkMuted` | `#7C7876` | `#8E8A87` | Captions, mono metadata |
-| `inkFaded` | `#D0CDCB` | `#3A3837` | Inactive monumental index rows |
-| `inkInverse` | `#FFFFFF` | `#0D0D0D` | Text on inverted surfaces/buttons |
-| `rule` | `rgba(13, 13, 13, 0.12)` | `rgba(245, 243, 240, 0.14)` | Primary 1px hairline dividers |
-| `ruleStrong` | `rgba(13, 13, 13, 0.28)` | `rgba(245, 243, 240, 0.32)` | Active underlines, button/focus dividers |
-| `scrim` | `rgba(13, 13, 13, 0.56)` | `rgba(0, 0, 0, 0.72)` | Lightbox/dialog backdrop |
-
-**Inverted Cleanup Band (Both Themes):** Background `#000000`, Heading `#FFFFFF`, Body `#C8C4C2`, Safety note `#A8A4A1`, Action pill `#FFFFFF` / `#0D0D0D`.
-
-### Restrained Semantic Safety Accents (Dot / Text / Icon Only — Never Rainbow Pills)
-
-| Semantic Role | Light | Dark | Memento Meaning |
-| :--- | :--- | :--- | :--- |
-| `attention` | `#A84110` | `#F49A6E` | `EXPIRED` / eligible for review |
-| `warning` | `#8A4D00` | `#F2B64E` | `EXPIRING_SOON` (≤ 24h), `UNCERTAIN` result |
-| `danger` | `#B42318` | `#F97F76` | `FAILED`, permanent-delete re-auth |
-| `protected` | `#2B3A42` | `#B8C7D1` | `KEPT_FOREVER` / system-protected |
-| `success` | `#0A6E3D` | `#47D691` | Verified receipt only (Trash/Restore success) |
-| `info` | `#1B3CCB` | `#8EA8FF` | In-progress operation |
-| `muted` | `#5C5857` | `#8E8A87` | `ACTIVE` scheduled, `MISSING`, `WAITING_FOR_PLATFORM_APPROVAL`, disabled |
-
-*WCAG note:* `inkMuted` (`#7C7876` on `#F7F5F3` is ~`4.06:1`). For small normal body/metadata text requiring strict **WCAG 2.2 AA (`≥ 4.5:1`)**, implementation must use `inkSecondary` (`#5C5857`, `6.46:1`) or darken muted text to `≤ #6E6A69` (`≥ 4.9:1`), reserving `#7C7876` only for decorative/large text or placeholder states.
+- **Surfaces & Depth:**
+  - Soft warm-greige rounded modules (`#E4E3DB` light / `#21211E` dark) sit directly on the warm off-white canvas (`#F6F5EF` / `#141412`) with **no harsh outlines and no drop shadows**.
+  - Pure `#FFFFFF` card fills are avoided so surfaces blend softly and calmly.
+  - Shadows are reserved for floating overlays only (the floating charcoal navigation dock and transient toast).
+  - **No nested rounded cards.** Group related rows inside one flat module divided by thin `1px` `rule` hairlines, or place flat rows directly on the canvas with hairline dividers.
+  - Vary module proportions to reflect hierarchy (e.g., one larger `Today` module above two smaller supporting modules on Library) rather than repeating identical SaaS card grids.
+- **Corner Radii:** `8px` (`xs`), `12px` (`sm`, thumbnails), `14px` (`btn`, buttons & search well), `18px` (`md`, media frames), `22px` (`lg`, content modules & grouped sections), `26px` (`xl`, calendar module & bottom sheets), `999px` (navigation dock, circular icon buttons, selected date circle, status dots).
+- **Icons:** Thin monochrome line icons (`1.65px–2.0px` stroke, rounded caps and joins). Use an icon only when it communicates real meaning or action. **Zero emoji as icons.** **Zero decorative diamonds or abstract geometric status symbols.**
+- **Buttons (`≥ 48dp` touch height on Android, `≥ 44px` web/desktop):**
+  - *Primary charcoal (`btnPrimary`):* `ink` fill, `inkInverse` text, `14px` rounded rectangle.
+  - *Focused emphasis (`btnAccent`):* `accent` yellow fill, `#191917` text, `14px` rounded rectangle — capped to **at most one** key primary action where appropriate (e.g., `Choose an expiration`, `Grant access`).
+  - *Secondary quiet (`btnQuiet`):* `module` fill, `ink` text, `14px` rounded rectangle.
+  - *Disabled (`btnDisabled`):* `disabledFill`, `inkDisabled` text, non-interactive semantics — never styled yellow or red.
+  - *Inline text action:* Underlined `ink` label with `44–48px` hit target.
+- **Floating Bottom Navigation Dock (Android & Compact Mobile):**
+  - Rounded pill charcoal bar (`#222220` light / `#0D0D0C` dark), `64dp` height, floating `16dp` from screen edges and `20dp` above bottom safe inset (`+ gesture inset`).
+  - Maximum 5 destinations: **`Library`**, **`Timeline`**, **`Review`**, **`Devices`**, **`Settings`**.
+  - Active item: compact yellow pill behind icon (`#F0CD26` / `#191917` icon) and yellow label (`#F2D540`).
+  - Optional dot on `Review`: shown **only** when real review-required items exist (`> 0`), in accessible terracotta (`#F28D7D`), and hidden when `Review` itself is active. No decorative notification dots.
+- **Forms & Text Inputs:** Flat `moduleSoft` background (`14px` radius), visible label above, clear focus ring, inline error icon + descriptive text below (never color alone).
+- **Navigation Tabs / Collection Filters:** Quiet horizontal text tabs with a slim `2.5px` yellow active underline — avoid rows of outlined pill chips.
+- **Media Modules & Thumbnails:** Rounded `12px` media frame inside soft greige container (`18px` radius). Keep thumbnails visually dominant; avoid overlaying large colored badges over images (only a tiny dark video-duration chip on videos). Support privacy masking (`Hide thumbnails`).
+- **Confirmation Dialogs & Bottom Sheets:** Rounded-top `26px` `canvas` sheet with drag handle, `scrim` backdrop, explicit close button, and `Cancel` focused by default in destructive confirmations.
 
 ---
 
-## D. Layout & Spatial System (Concept C — Balanced Synthesis)
+## 5. Status Language & Danger / Review States
 
-- **Sticky 3-Zone Top Header (`76px`, `padding: 0 32px` desktop / `0 18px` mobile):**
-  - Left: Minimal text navigation links (`Library`, `Timeline`, `Review`, `Devices`, `Settings`) with bottom-border active indicator.
-  - Center: Uppercase tracked wordmark **`MEMENTO`** (`16px`, `600`, `0.14em`). Hidden below `680px`.
-  - Right: Quiet text action (`Light`/`Dark` theme toggle, profile/search icon).
-  - Transparent over canvas at scroll `y=0`; hairline bottom border fades in on scroll (`y > 12px`) with `backdrop-filter: blur(12px)`.
-- **Content Container:** `max-width: 1400px`, centered, `padding: 48px 36px 140px` (`28px 18px 130px` on mobile).
-- **Monumental Collection Index:** Stacked full-width filter rows (`All`, `Review Queue`, `Expiring Soon`, `This Week`, `Kept Forever`). Active row renders in `ink` with an inline rounded square thumbnail (`56×44px`, `8px` radius) and `IBM Plex Mono` count; inactive rows recede to `inkFaded`.
-- **Unboxed Media Gallery Grid:** `grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))`, `gap: 28px 20px`. Supports natural visual cadence mixing `4:3` standard and `4:5` editorial tall frames. Each item sits unboxed with `10px` rounded corners and a single subtle caption row beneath (`title` left + `6px` dot & mono expiry right).
-- **Inline Hairline Search Row:** Borderless search input aligned left above the gallery, separated from the grid solely by a `1px` bottom `rule`, with quiet mono count/hint on the right.
-- **Inverted Rounded-Top Review Band:** Full-width `#000000` surface with `32px 32px 0 0` corners (`24px` mobile), `padding: 64px 48px 72px`, housing `DM Serif Display` headline, calm explanation, single inverted white pill button, and quiet mono safety note.
-- **Breakpoints:** Mobile `≤ 680px`, Tablet `681–960px`, Desktop `961–1280px`, Wide `≥ 1281px`.
+### 5.1 Quiet Inline Status Treatment (No Pill Soup)
+Do **not** use generic rounded status pills or badges for `Active`, `Offline`, `Off`, `Review only`, `Media access`, or `Expires tonight`. Use quiet inline text paired with a small dot or meaningful line icon:
 
----
-
-## E. Component System
-
-Every component inherits the monochrome editorial aesthetic, zero decorative pill clutter, hairline dividers, and full keyboard/screen-reader states (`default`, `hover`, `focused`, `selected`, `disabled`, `loading`):
-
-- **Navigation:** Sticky 3-zone header (desktop/tablet) + compact top bar / bottom tab strip (≤ 5 destinations on Android/narrow mobile).
-- **Search & Filters:** Inline hairline search row + monumental fading index rows (plus quiet text tabs/underlines where space is tight).
-- **Buttons:** Solid monochrome pill (`999px`, `44px` primary height) reserved for key primary/inverted actions; underlined text buttons (`border-bottom: 1px solid ruleStrong`) for secondary inline actions. Destructive permanent-delete buttons use `#B42318` (light) / `#E55A4E` (dark) with explicit text.
-- **Inputs & Dropdowns:** Clean `1px` hairline bottom-border or subtle `6px` radius `ruleStrong` outline; visible label above; inline error icon + descriptive text below (never red border alone).
-- **Media Thumbnails & Gallery Grid:** Unboxed `10px` radius image frame, subtle `scale(1.03)` hover, `2px solid ink` outline with `3px` offset when selected. Optional privacy blur toggle.
-- **Media Lists (Review / History / Trash):** Clean hairline-divided rows (`84×62px` thumb, title + mono metadata, dot + expiry, mono size, quiet `Inspect` / `Keep Forever` text action). No boxed card borders around individual rows.
-- **Selection & Bulk Actions:** `Shift+Click`, checkbox, or keyboard `Space` selection reveals a quiet bottom-right monochrome floating pill bar (`N selected · Clear · Keep Forever · Review`).
-- **Calendar & Date/Time Pickers:** Minimal 7-column hairline grid (`IBM Plex Mono` day numbers, subtle bottom inset rule for selected day, quiet `N items` mono label). Custom expiration picker explicitly displays resolved local date/time + IANA timezone + UTC instant.
-- **Preview Lightbox:** Centered two-column sheet (`max-width: 1040px`, `16px` radius, `310px` right inspector panel) with optical blur-to-focus entrance (`blur(10px) → 0`). Shows full metadata in `IBM Plex Mono`, expiration presets, `Keep Forever`, and honest safety note.
-- **Dialogs, Drawers & Context Menus:** Flat `surface` sheets with `1px ruleStrong` border and calm scrim. Confirmation dialogs default keyboard focus to `Cancel`.
-- **Notifications, Progress & States:** Quiet bottom toast (`aria-live="polite"`), hairline linear progress bars, honest inline text states for **Loading**, **Empty**, **Error**, **Offline (`Pending sync`)**, and **Disabled (`fail-closed`)**.
-- **Safety Confirmations:** Scoped strictly per account, device, and expiration date; displays exact count, size, recoverability, target device, and required platform approval.
-
----
-
-## F. Screen Specifications & Approval Status
-
-| Screen / Workflow | Visual Approval Status | Notes & Safety Rules |
+| State | Visual Treatment | Approved Text |
 | :--- | :--- | :--- |
-| **Opening Sequence** | Owner approved | Editorial opening sequence with animated stroke drawing, masked typography reveals, and vertical curtain transition; logo artwork is a temporary placeholder. |
-| **Media Library** | Visually approved (v2 Concept C) | Monumental fading index + unboxed gallery + inline search. |
-| **Expiration Timeline & Calendar** | Visually approved (v2 Concept C) | Virtual date projections only; never moves files into date folders. |
-| **Cleanup Review** | Visually approved (v2 Concept C) | Per-device grouping; **Windows native cleanup visibly disabled (Phase 6 fail-closed)**. |
-| **Media Preview Lightbox** | Visually approved (v2 Concept C) | Optical blur-to-focus; full mono metadata; expiration ≠ deletion. |
-| **Welcome & Onboarding** | Planned (inherits Concept C) | Editorial serif intro + plain-language local-first & permission explanation. |
-| **Authentication & Recovery** | Planned (inherits Concept C) | Focused monochrome form; paste/autofill allowed (WCAG 3.3.8); local dev adapter notice. |
-| **Home / Today** | Planned (inherits Concept C) | Calm summary + Review Queue preview + upcoming expirations. |
-| **Temporary / Permanent Views** | Planned (inherits Concept C) | Filtered projections of Library using monumental index. |
-| **Custom Expiration & Keep Forever** | Planned (inherits Concept C) | Shows exact local time, IANA zone, UTC instant; frozen items reject reschedule. |
-| **Cleanup Confirmation Dialog** | Planned (inherits Concept C) | Exact item list, count, size, recoverability; `Cancel` default focus; verified receipts only. |
-| **Trash, Restore & Operation History** | Planned (inherits Concept C) | Hairline-divided rows; immutable mono audit log. |
-| **Permanent-Deletion Auth** | Planned (inherits Concept C) | Separate explicit action requiring recent authentication; never substituted for trash. |
-| **Connected Devices & Sync** | Planned (inherits Concept C) | Ed25519 fingerprint, last sync, offline queue (`Pending sync` only). |
-| **Notifications** | Planned (inherits Concept C) | Calm inline feed; honors OS delivery realities. |
-| **Encrypted Local Vault** | Planned (Flag default: `false`) | Marked unavailable until Phase 11; separate Local vs Vault delete scopes. |
-| **Settings** | Planned (inherits Concept C) | Minimal underline tabs (General, Appearance, Privacy, Security, Accessibility, Storage). |
-| **Windows System Tray** | Planned (inherits Concept C) | Monochrome aperture icon (pending owner replacement), honest disabled cleanup status. |
-| **Android Permissions & Capture** | Planned (inherits Concept C) | Best-effort/approximate WorkManager wording; MediaStore/SAF & system trash approval. |
-| **Web Metadata Control Plane** | Planned (inherits Concept C) | Clearly metadata-only unless user opted into encrypted Vault. |
+| Expiring soon | Small yellow circular dot (`6px`) + dark `ink` text *(never yellow text on light surfaces)* | `Expires tonight` |
+| Review required / overdue / expired | Deep terracotta exclamation-circle icon (`14px`) + `#A32E1C` / `#F28D7D` text | `Review required` / `Expired` |
+| Sync conflict | Deep terracotta exclamation-circle icon (`14px`) + text | `Conflict needs review` |
+| Active device | Small muted green dot (`6px`, `#1E5B3A` / `#88D4A8`) + `ink` text | `Active` |
+| Offline | Small gray dot (`6px`, `#494B50` / `#C1C4CC`) + muted text | `Offline` |
+| Pending sync | Small neutral dot (`6px`) + muted text | `Waiting for sync` |
+| Media access / permission | Thin lock icon + concise text | `Permission required` · `Selected photos only` |
+| Cleanup unavailable | Lock icon beside heading (when section header) + plain text | `Cleanup disabled` · `Review only` · `No files will change` |
+| Protected | Plain muted text (or small lock icon) | `Kept forever` |
+| Empty schedule | Plain heading & quiet subtitle | `Nothing scheduled` · `Nothing due` |
+
+### 5.2 Danger & Review-Required Rules
+- Use **deep terracotta-red** (`#A32E1C` light / `#F28D7D` dark) strictly for expired, overdue, and review-required states, and `#8F2D27` / `#EA9A93` for failures and permanent-delete re-auth.
+- Always pair danger/review color with a crisp **exclamation-circle line icon** and explicit text — never rely on color alone.
+- Danger markers must be noticeably stronger than the yellow scheduled dot, without turning the whole calendar or screen red.
+- **Zero emoji. Zero decorative diamonds.**
 
 ---
 
-## G. Complete Motion Architecture
+## 6. Screen Specifications
 
-### G.1 Approved Opening Sequence (Exact v2 Extraction)
-Choreographed, expressive opening experience distinct from everyday micro-interactions. **Always skippable** (`Skip` button or `Esc`), replayable, and collapses cleanly under `prefers-reduced-motion: reduce`.
+All screens preserve Memento's core safety invariants from [AGENTS.md](../../AGENTS.md): **expiration only creates review eligibility — it never automatically deletes or trashes a file**.
 
-| Order | Element | Start Delay | Duration | Easing | Animated Properties |
+| Screen | Approved Composition & Key Rules |
+| :--- | :--- |
+| **Opening Sequence** | Warm canvas, subtle greige organic corner shape, isolated replaceable logo stroke draw, masked short reveal (`Review before cleanup` / `Memento`), expanding hairline rule, smooth charcoal bottom transition with `Open Library` yellow button. Always skippable (`Skip` / `Esc` / Back) and replayable from Settings. |
+| **Library** | `Memento` header with theme & permission round controls → date heading + compact 7-day strip (same yellow-circle date language as Timeline) → quiet review-required strip when items need review → asymmetric soft-greige modules (one large `Today` module + two smaller `Expiring soon` / `Kept forever` modules) → flat search well → text tabs with yellow underline → 2-column soft-greige media grid → calm bottom review module (`Cleanup disabled. No files will change.`). |
+| **Timeline & Calendar** | Strict vertical order: **(1) Soft-greige calendar module** → **(2) 2×2 legend** (`Selected` yellow circle, `Today` thin line, `Scheduled` yellow dot, `Review required` terracotta exclamation-circle icon) → **(3) Clear date heading and count** (`Today`, `Tomorrow`, `27 December` + `2 scheduled` / `1 review required` / `Nothing scheduled`) → **(4) Compact horizontal soft-greige media list** (`56×56px` rounded left thumbnail, title, short status line · quiet size/time, right chevron, `1px` hairline divider between rows). Never stack large images above text inside Timeline rows. |
+| **Media Preview** | Full-bleed dark media stage occupying the upper half (respecting privacy mask & mutually exclusive states: Loading, Available, PrivacyHidden, PermissionDenied, Missing, Unsupported, Failed) + rounded-top `canvas` sheet holding title, quiet status + size, `Choose an expiration` (yellow primary) & `Keep forever` (quiet greige), flat hairline metadata rows, and `No files will change`. |
+| **Cleanup Review** | Grouped strictly by account, device, and expiration date (no cross-device batching). When disabled (e.g., read-only phase or unverified platform adapter), show **one calm soft-greige module** with small lock icon, `Cleanup disabled`, `Review only. No files will change.`, and a flat non-interactive gray button (`Move to trash · Disabled`). No bright red button, no yellow button, no pill stack. Flat hairline item rows offer `Inspect` and `Keep forever`. When real cleanup execution is later enabled, require explicit item-scoped, versioned confirmation detailing count, size, device/location, recoverability, and native platform approval. |
+| **Devices & Sync** | One soft-greige sync summary module with a normal charcoal rounded-rect `Sync` button + grouped soft-greige sections with flat hairline rows: device rows (`Active` green dot / `Offline` gray dot — no pills), `Conflict needs review` (simple exclamation-circle icon), `Offline state preview`, and `Media access` (`Selected photos only` with lock icon). |
+| **Settings** | Warm off-white canvas with soft-greige grouped sections, flat rows, thin hairline dividers, small line icons, and one trailing value or switch per row. No nested cards, no status pills. `Cleanup execution — Off` stays quiet and explicit. Includes theme, yellow accent intensity (if enabled), `Hide thumbnails`, `Reduce motion`, `Replay opening`, and decision timezone (IANA zone; stored instants remain UTC). |
+| **Permission Required** | Calm monoline illustration, `Permission required`, concise explanation, rounded-rect yellow `Grant access`, quiet greige `Open photo picker` and `Choose a folder`, flat hairline notes (no `MANAGE_EXTERNAL_STORAGE`; access never enables automatic deletion). |
+| **Offline** | Calm monoline illustration, `Offline`, `Waiting for sync. Your local library keeps working.`, charcoal `Try again`, quiet greige `Open Library`, flat hairline notes confirming queued edits remain `Waiting for sync` and never appear synced or deleted. |
+| **Conflict Review** | Plain header `Review conflict` + `No file will change.` (no over-designed illustration). Two calm soft-greige comparison modules (`This phone` vs `Server`) with version numbers and a small yellow functional radio selection dot. Normal rounded-rectangle charcoal primary action (`Use server version`) + quiet greige secondary (`Keep this phone`) — no giant yellow full-width button. |
+| **Trash, History & Re-Auth** *(when phase authorized)* | Flat hairline rows showing verified client receipts only; permanent deletion remains a separate explicit action requiring recent authentication and never substitutes for recoverable trash or expiration. |
+| **Encrypted Vault** *(feature flag default `false`)* | Clearly unavailable until separately authorized; separate Local vs Vault delete scopes; client-side encryption disclosure. |
+
+### 6.1 Calendar Rules (Shared Across Library Strip & Timeline)
+- **Selected date:** Solid warm-yellow circle (`#F0CD26` / `#F2D540`) with high-contrast dark text (`#191917`, `11.29:1`).
+- **Today:** Thin `1.5px` ink underline beneath the numeral (never an outline circle — the **only** circle on the calendar is the selected date).
+- **Scheduled date:** Small yellow dot (`5–6px`) below the numeral (switches to `#191917` inside a selected yellow circle).
+- **Review-required / overdue date:** Deep terracotta numeral (`#A32E1C` / `#F28D7D`) plus crisp `12px` exclamation-circle icon (`#7A1E10` inside a selected yellow circle).
+- **Empty dates:** Quiet readable gray (`#5D5B53` light / `#9A978D` dark), no marker.
+- Virtual date projections only — never move user files into date-named folders.
+
+---
+
+## 7. Motion System & Opening Sequence
+
+Motion serves clarity, spatial continuity, and calm feedback.
+
+### 7.1 Approved Opening Sequence
+Executed once per cold onboarding or explicit Settings replay — never obstructing routine task launches. **Always skippable** (`Skip` button, `Esc` key, or Android Back) and settles instantly under reduced motion.
+
+| Order | Element | Start Delay | Duration | Easing | Effect |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | Logo primary SVG stroke | `0ms` | `1100ms` | `editorial` (`cubic-bezier(0.22, 1, 0.36, 1)`) | `stroke-dashoffset: 180 → 0` |
-| 2 | Logo secondary SVG stroke | `380ms` | `900ms` | `editorial` | `stroke-dashoffset: 90 → 0` |
-| 3 | Eyebrow (`DM Serif Display`) | `520ms` | `760ms` | `editorial` | `overflow:hidden` mask, `translateY(115%) → 0%` |
-| 4 | Wordmark (`Instrument Sans`) | `680ms` | `880ms` | `editorial` | `overflow:hidden` mask, `translateY(108%) → 0%` |
-| 5 | Hairline divider rule | `980ms` | `720ms` | `editorial` | `width: 0 → min(340px, 72vw)` |
-| 6 | Mono subtitle | `1220ms` | `500ms` | `editorial` | `opacity: 0 → 1` |
-| 7 | Enter button | `1420ms` | `500ms` | `editorial` | `opacity: 0 → 1`, `translateY(10px) → 0` |
-| 8 | Exit curtain (on Enter/Skip) | User trigger | `780ms` | `editorial` | `clip-path: inset(0 0 0 0) → inset(0 0 100% 0)` |
+| 1 | Logo primary stroke | `0ms` | `1050ms` | `editorial` (`0.22, 1, 0.36, 1`) | Stroke draw `100 → 0` |
+| 2 | Logo secondary stroke | `360ms` | `850ms` | `editorial` | Stroke draw `100 → 0` |
+| 3 | Logo center dot accent | `800ms` | `420ms` | `editorial` | Subtle yellow fade + settle scale |
+| 4 | Short tagline reveal | `500ms` | `680ms` | `editorial` | Masked `translateY(120%) → 0` |
+| 5 | `Memento` wordmark reveal | `640ms` | `800ms` | `editorial` | Masked `translateY(115%) → 0` |
+| 6 | Subtle organic shape & wave | `0–280ms` | `960–1300ms` | `editorial` | Gentle settle into rest position |
+| 7 | Hairline divider rule | `920ms` | `660ms` | `editorial` | `scaleX(0 → 1)` from center |
+| 8 | Subtitle & `Open Library` | `1120–1280ms` | `460–480ms` | `editorial` | Fade + short rise |
+| 9 | Curtain exit (on trigger) | User trigger | `620ms` | `editorial` | `clip-path: inset(0 0 0 0) → inset(0 0 100% 0)` |
 
-- **Total entrance choreography:** `1920ms` (with instant skip at any frame).
-- **Layering:** `z-index: 900`, opaque `canvas` ground (`#F7F5F3` light / `#141414` dark).
-- **Frequency rule:** Show once per cold session/onboarding or via explicit replay — never obstruct repeated daily workflow launches.
+### 7.2 Replaceable Animated Logo Asset Contract
+- Square SVG / vector coordinate system (`viewBox="0 0 64 64"`), rendered at `64dp` in opening overlay and scalable down to `16px`.
+- Uses `currentColor` monochrome strokes with an isolated optional accent node so light and dark themes adapt automatically.
+- Stroke-based marks expose normalized path lengths (`pathLength="100"`) or progress floats (`0f..1f`); filled marks fall back to a gentle opacity/clip reveal.
+- Asset geometry lives isolated from choreography timings, delays, layout, and exit transitions.
 
-### G.2 Replaceable Animated Logo Asset Contract
-Future owner-supplied logo artwork **must** plug into the opening experience without rewriting surrounding choreography, typography masks, hairline rule, or curtain exit:
-
-- **Coordinate system:** Square SVG `viewBox="0 0 64 64"`, rendered at `68×68px` in opening overlay (scalable `16px–128px`).
-- **Color tokens:** `currentColor` monochrome stroke/fill so Light (`#0D0D0D`) and Dark (`#F5F3F0`) adapt automatically.
-- **Animation modes supported:**
-  - *Stroke-based marks (preferred):* Expose normalized path lengths (`pathLength="100"`) or declared `data-stroke-order` attributes so the choreography component animates any number of paths identically.
-  - *Filled-shape marks (alternative):* Graceful `clip-path` wipe or `opacity + scale(0.96 → 1)` over `900ms` `editorial`.
-- **Separation of concerns:** Asset file holds **only** SVG geometry, accessible `role="img"` / `aria-label`, and optional static fallback. Animation timing, delays, easing, positioning, and curtain exit live strictly inside the opening-sequence host component.
-- **Minimum legibility:** Must remain recognizable at `16×16` (favicon / Windows tray) and `24×24` (UI lockup).
-- **Reduced motion:** Renders immediately at final settled frame with zero stroke animation.
-
-### G.3 Everyday Application Interactions
-- **Section enter:** `480ms` `editorial` (`opacity 0, translateY(14px) → 1, 0`).
-- **Index thumbnail expand:** `280ms` `editorial` (`width: 0 → 56px`, `opacity: 0 → 1`).
-- **Gallery hover:** `320ms` `editorial` (`scale(1) → scale(1.03)`).
-- **Nav underline & calendar hover:** `150ms` `uiStandard`.
-- **Lightbox optical reveal:** `420ms` `opticalExpo` (`scale(0.96), blur(10px) → scale(1), blur(0)`), backdrop `240ms` `uiStandard`.
-- **Selection bar:** `240ms` `editorial` (`translateY(16px) → 0`).
-- **Theme switch:** `240ms` `uiStandard` (`background-color`, `color`).
-- **Performance limits:** Max `12px` animated blur, max `4` simultaneous blurred nodes, compositor-only (`transform`, `opacity`, `clip-path`). No Locomotive Scroll hijacking, no continuous marquees.
+### 7.3 Everyday Motion & Prohibitions
+- Transitions: fast, quiet `140–240ms` `cubic-bezier(0.4, 0, 0.2, 1)` for presses, toggles, tabs, and color changes; `220–260ms` `editorial` for bottom sheets and dialog entrances (exits 20–30% faster).
+- Compositor-only properties (`transform`, `opacity`, `clip-path`). No heavy animated blurs required.
+- **Strictly rejected:** long preloaders, continuous marquees, exaggerated bounce springs, scroll hijacking, and animations that lock confirmation/Cancel actions or imply cleanup success before a verified client receipt.
+- **Reduced motion:** Honor `@media (prefers-reduced-motion: reduce)` (Web), `ValueAnimator.areAnimatorsEnabled()` (Android), `SystemParameters.ClientAreaAnimation` (Windows), and Memento's in-app `Reduce motion` override — collapse durations and transitions to immediate settled frames.
 
 ---
 
-## H. Accessibility, Privacy & Safety
+## 8. Copywriting Standards
 
-- **WCAG 2.2 AA:** `≥ 4.5:1` contrast for normal text (promote `inkSecondary` where `inkMuted` falls below `4.5:1` on `Warm Paper`), `≥ 3:1` for UI boundaries and `2px` focus rings.
-- **Keyboard & Focus:** Skip link, full `Tab` / `Enter` / `Space` / `Esc` support, `Cancel` focused by default in destructive dialogs, scroll margins clear the `76px` sticky header.
-- **Touch & Zoom:** `≥ 44×44px` touch targets on Android/mobile (`≥ 24×24px` web minimum); usable at `200%` zoom and Android `sp` scaling.
-- **Non-color semantics:** Every lifecycle state pairs a subtle dot/icon with concise text — never color alone.
-- **Safety invariants preserved:** Expiration ≠ deletion; preview before cleanup; explicit item-scoped versioned confirmation; recoverable trash distinct from permanent deletion (separate recent auth); verified receipts only; honest disabled/pending/uncertain/offline states; local-only media never uploaded by default.
+Use concise, human, practical language. Every control names its action; every error states the problem and next step.
 
----
-
-## I. Cross-Platform Implementation Guidelines
-
-- **Web (`apps/web` — Next.js App Router, React, TypeScript, Tailwind CSS):** Map `design-tokens.json` to CSS custom properties in Tailwind theme config. Bundle `.woff2` OFL-1.1 fonts via `next/font/local`. Virtualize large media galleries. Metadata-only unless encrypted Vault is enabled.
-- **Windows (`apps/windows` — C#, .NET 10 LTS, WPF):** Map tokens to XAML `ResourceDictionary` brushes, `CornerRadius`, and `FontFamily` packed resources (`.ttf`). Honor `SystemParameters.ClientAreaAnimation`, Windows High Contrast `SystemColors`, multi-DPI scaling (`100%–250%`), and skip animated `BlurEffect` on software renderers. Tray icon uses replaceable monochrome mark and reports honest disabled cleanup status.
-- **Android (`apps/android` — Kotlin, API 33+, Jetpack Compose):** Map tokens to Compose `ColorScheme`, `Typography`, and `Shapes` with bundled `.ttf` resources. Edge-to-edge `WindowInsets`, `48×48dp` touch targets, TalkBack `stateDescription`, `ValueAnimator.areAnimatorsEnabled()` reduced motion, honest best-effort WorkManager & native MediaStore/SAF approval states.
+- **Approved examples:** `Today`, `Tomorrow`, `This week`, `Expiring soon`, `Expires tonight`, `Review required`, `Conflict needs review`, `Cleanup disabled`, `Review only`, `No files will change`, `Offline`, `Waiting for sync`, `Permission required`, `Selected photos only`, `Kept forever`, `Choose an expiration`, `Nothing scheduled`, `Nothing due`, `Try again`.
+- **Rejected vague/marketing copy:** Never use phrases such as *"Your media, beautifully organized."*, *"A thoughtful space for your digital memories."*, *"Seamlessly manage your content."*, *"Designed for your everyday journey."*, *"Local-first identity."*, or *"Sync runs best effort."* (When technical background caveats must be disclosed in Settings/Devices documentation, write plain facts such as *"Background checks run when Android allows, not to the exact second."*).
 
 ---
 
-## J. Visual Acceptance Criteria
+## 9. Accessibility Requirements (WCAG 2.2 AA)
 
-Before approving any future production screen, verify:
-1. Fonts render **strictly** as `DM Serif Display` (headings), `Instrument Sans` (UI), `IBM Plex Mono` (`tabular-nums` metadata) — zero CDN calls, zero rejected fonts.
-2. Light (`Warm Paper` `#F7F5F3`) and Dark (`Quiet Obsidian` `#141414`) match exact approved hex values and contrast targets.
-3. Zero random yellow/orange/blue/green pill badges, zero nested boxed SaaS cards, zero decorative clutter.
-4. Opening sequence matches the exact 8-step v2 choreography (`stroke draw → masked eyebrow → masked wordmark → expanding rule → subtitle → enter → vertical clip-path curtain`) and is skippable via `Skip` / `Esc`.
-5. Animated logo is loaded through the isolated replaceable asset contract — zero hardcoded artwork dependency in layout.
-6. Concept C layout fidelity: sticky 3-zone header, monumental fading index with expanding inline thumbnail, unboxed gallery grid, and rounded-top inverted `#000000` review band.
-7. Safety invariants are visibly honored (Windows cleanup disabled until Phase 6 Shell gate resolves; expiration never presented as deletion).
+- **Contrast:** Minimum **`4.5:1`** for all normal text (including empty calendar numerals, disabled text, and metadata), **`3:1`** for large text and meaningful UI icons/focus rings. Every core pairing in §2 meets or exceeds `5.04:1` (yellow fills with `#191917` text reach `10.47:1–12.09:1`; terracotta `#A32E1C` reaches `5.50:1–6.48:1`; dark terracotta `#F28D7D` reaches `6.83:1–7.80:1`).
+- **Non-color semantics:** Selected, today, scheduled, review-required, active, offline, pending, and error states combine shape/icon and explicit text — never color alone.
+- **Focus & Keyboard:** Visible `2px` high-contrast focus indicator (`#191917` on light, `#F2D540` on dark chrome), logical tab order, `Esc` dismisses sheets and skips opening, `Cancel` receives default focus in destructive dialogs, scroll insets clear the floating navigation dock.
+- **TalkBack & Assistive Tech:** Descriptive `contentDescription` / `aria-label` on icon buttons, calendar cells (e.g., `"25 December, 1 scheduled, review required"`), switches, and navigation tabs (`selected` / `current`); announce `Cleanup disabled` and `disabled` state honestly; live regions announce sync/schedule updates without stealing focus.
+- **Touch Targets:** Minimum **`48×48dp`** on Android (`≥ 44×44px` on touch/mobile web, `≥ 24×24px` pointer minimum on desktop web).
+- **Large Text & Zoom:** Support Android `sp` scaling and web `200%` zoom without clipping labels, hiding actions behind the dock, or breaking calendar/row layout.
+- **Reduced Motion:** Full compliance across OS preferences and the in-app `Reduce motion` setting (§7.3).
+- **Safe Authentication:** Allow paste and password managers (WCAG 3.3.8) in sign-in and re-authentication flows.
 
 ---
 
-## K. Explicitly Rejected Patterns
+## 10. Cross-Platform Adaptation
 
-Do **not** reintroduce: unapproved font substitutions, generic SaaS sidebar dashboards, random colored status pills, excessive rounded labels, heavy nested cards, purple/neon accents, gratuitous gradients, excessive glassmorphism, scroll hijacking, continuous marquees, or generic fade-only opening animations.
+- **Android (`apps/android` — Kotlin, API 33+, Jetpack Compose):** Map §2 tokens to Compose theme colors, `Figtree` and `Atkinson Hyperlegible Next` bundled `.ttf` resources, edge-to-edge `WindowInsets`, `48dp` touch targets, floating charcoal `NavigationBar`/dock, and honest MediaStore/SAF permission & WorkManager timing states. Adaptive layouts use NavigationRail (`600–839dp`) and two-pane views (`≥ 840dp`).
+- **Windows (`apps/windows` — C#, .NET 10 LTS, WPF):** Map tokens to XAML `ResourceDictionary` brushes with bundled `.ttf` fonts; respect Windows High Contrast `SystemColors`, multi-DPI scaling (`100%–250%`), keyboard-first shortcuts (`Ctrl+K`, `Space`, `Esc`), and honest Recycle Bin / disabled-cleanup status in the window and system tray.
+- **Web (`apps/web` — Next.js App Router, React, TypeScript, Tailwind CSS):** Map tokens to CSS custom properties with locally bundled `.woff2` fonts (`next/font/local`). Clearly present metadata-only scope (no local filesystem scanning or direct local file deletion). Maintain responsive layouts across mobile, tablet, and desktop.
+
+---
+
+## 11. Explicitly Rejected Patterns
+
+Do **not** introduce:
+- Bright red buttons or aggressive neon warning banners.
+- Generic rounded status pill badges for `Active`, `Offline`, `Off`, `Review only`, or `Media access`.
+- Decorative diamond markers, floating decorative yellow dots, or emoji used as icons.
+- Over-designed abstract illustrations on Conflict Review or empty states.
+- Pure `#FFFFFF` card grids with harsh gray outlines or nested cards inside cards.
+- Oversized serif headings, excessive letter spacing, or decorative monospace across ordinary UI.
+- Yellow text on warm off-white or warm-greige backgrounds.
+- All-lowercase (`memento`) or all-uppercase (`MEMENTO`) brand wordmarks.
+- Vague marketing copy or simulated/optimistic cleanup success states.
+- Long preloaders, continuous marquees, exaggerated bounce, or scroll hijacking.

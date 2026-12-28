@@ -44,6 +44,7 @@ apps/windows/**/*.msixbundle
 
 # Android / Gradle
 apps/android/.gradle/
+apps/android/.kotlin/
 apps/android/**/build/
 apps/android/local.properties
 apps/android/.idea/
@@ -77,3 +78,5 @@ docs/design/COMPONENT_INVENTORY.md
 docs/design/MOTION.md
 docs/design/PLATFORM_GUIDELINES.md
 docs/design/SCREEN_SPECIFICATIONS.md
+
+/apps/web/next-env.d.ts

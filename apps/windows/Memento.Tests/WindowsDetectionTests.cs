@@ -14,7 +14,7 @@ namespace Memento.Tests;
 public sealed class WindowsDetectionTests : IAsyncLifetime
 {
     private static readonly TimeSpan Window = TimeSpan.FromSeconds(2);
-    private readonly string fixture = Path.Combine(AppContext.BaseDirectory, $"phase5-{Guid.NewGuid():N}");
+    private readonly string fixture = WindowsFixture.NewPath();
     private readonly TestClock clock = new();
     private readonly WindowsObservation windows = new();
     private string Root => Path.Combine(fixture, "selected");
@@ -209,10 +209,24 @@ public sealed class WindowsDetectionTests : IAsyncLifetime
         var original = security.GetSecurityDescriptorBinaryForm();
         using var identity = WindowsIdentity.GetCurrent();
         security.AddAccessRule(new FileSystemAccessRule(identity.User!, FileSystemRights.Delete, AccessControlType.Deny));
-        file.SetAccessControl(security);
-        try { Assert.Equal("PERMISSION_DENIED", await CheckAsync()); }
+        // NTFS can also authorize deletion via DELETE_CHILD on the parent.
+        // Deny both routes on this synthetic fixture regardless of inherited ACLs.
+        var parent = file.Directory!;
+        var directoryAcl = parent.GetAccessControl();
+        var originalDirectory = directoryAcl.GetSecurityDescriptorBinaryForm();
+        directoryAcl.AddAccessRule(new FileSystemAccessRule(identity.User!,
+            FileSystemRights.DeleteSubdirectoriesAndFiles, AccessControlType.Deny));
+        parent.SetAccessControl(directoryAcl);
+        try
+        {
+            file.SetAccessControl(security);
+            Assert.Equal("PERMISSION_DENIED", await CheckAsync());
+        }
         finally
         {
+            var restoredDirectory = new DirectorySecurity();
+            restoredDirectory.SetSecurityDescriptorBinaryForm(originalDirectory, AccessControlSections.Access);
+            parent.SetAccessControl(restoredDirectory);
             var restored = new FileSecurity();
             restored.SetSecurityDescriptorBinaryForm(original, AccessControlSections.Access);
             file.SetAccessControl(restored);

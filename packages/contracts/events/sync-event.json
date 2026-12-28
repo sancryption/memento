@@ -6,7 +6,7 @@
   "observationPushSchema": "../sync-dtos.json#/$defs/DeviceObservationEvent",
   "observationPullSchema": "../sync-dtos.json#/$defs/SyncObservationEvent",
   "deviceSignatureProtocol": "./device-signature-v1.json",
-  "dataScope": "Signed sync transports typed lifecycle decisions and nonsensitive Windows media observations. Derive account and device from authenticated context. A future ciphertext payload requires an approved versioned format.",
+  "dataScope": "Signed sync transports typed lifecycle decisions and nonsensitive Windows and Android media observations. Derive account and device from authenticated context. A future ciphertext payload requires an approved versioned format.",
   "signatureHeaders": [
     "X-Memento-Device-Id",
     "X-Memento-Key-Id",

@@ -52,7 +52,7 @@ async function apply(db: PoolClient, account: string, device: string, event: Dev
 export async function pushObservations(db: PoolClient, account: string, device: string,
   events: readonly DeviceObservationEvent[]): Promise<DeviceSyncPushResult[]> {
   const platform = await db.query(`SELECT 1 FROM "Device" WHERE "userId"=$1 AND id=$2
-    AND platform='WINDOWS' AND status='ACTIVE'`, [account, device]);
+    AND platform IN ('WINDOWS','ANDROID') AND status='ACTIVE'`, [account, device]);
   if (!platform.rowCount) throw new DeviceProtocolError('OBSERVATION_PLATFORM_UNSUPPORTED', 403);
   const results: DeviceSyncPushResult[] = [];
   for (const event of events) {

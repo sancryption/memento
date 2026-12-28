@@ -93,3 +93,8 @@ The owner approved `memento-device-signature-v1` and typed, nonsensitive lifecyc
 | Open item | Implementation impact |
 | --- | --- |
 | Verify an identity-safe Shell operation on the supported Windows filesystem when the source changes during the Shell call or recoverable trash is unavailable. | The Windows adapter must remain fail-closed until it can establish recoverable execution against the validated file. The confirmation API and preflight do not establish those guarantees. |
+
+## Phase 7 Android identity recovery decisions
+
+- The owner confirmed that unscoped Room v1 records without verifiable ownership remain quarantined. A fresh scan may run under current authorization in the current scoped library. Do not infer ownership from the active session, device singleton or preferences.
+- After a MediaStore provider reset, retain the prior decision separately. Matching filenames, row IDs or timestamps alone do not authorize linking. Require review before any uncertain association. A new identity starts awaiting a decision and cannot inherit cleanup eligibility.

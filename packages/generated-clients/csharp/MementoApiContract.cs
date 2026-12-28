@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: b7af9677ccbfd136
+// Contract hash: 3fbd7668c27e8c44
 namespace Memento.Generated;
 
 public enum Platform
@@ -447,7 +447,7 @@ public sealed class MementoAuthClient(IMementoAuthTransport transport) {
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "b7af9677ccbfd136";
+    public const string ContractHash = "3fbd7668c27e8c44";
     public const string DeviceSignatureProtocol = "memento-device-signature-v1";
     public const int DeviceClockSkewMs = 300000;
     public static readonly string[] Operations =

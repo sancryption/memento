@@ -1,10 +1,11 @@
-import { ShellNotice } from '@/components/shell-notice';
+import { PageHeader } from '@/components/page-primitives';
+import { SettingsView } from '@/components/settings-view';
 
-export default function Page() {
+export default function SettingsPage() {
   return (
-    <ShellNotice
-      title="Settings"
-      description="Locale, IANA timezone, and notification preferences (Phase 9)."
-    />
+    <>
+      <PageHeader title="Settings" />
+      <SettingsView />
+    </>
   );
 }
