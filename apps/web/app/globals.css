@@ -367,22 +367,35 @@ h1, h2, h3, .font-heading {
   inset: 0;
   z-index: 900;
   background-color: var(--canvas);
-  overflow: hidden;
+  overflow: auto;
+  padding: 0;
+  display: grid;
+  justify-items: center;
+}
+.opening-content {
+  position: relative;
+  width: 100%;
+  min-height: 100dvh;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 36px 24px;
+  padding: 112px 16px 184px;
+}
+.opening-skip {
+  top: clamp(30px, 6vmin, 68px);
+  right: clamp(24px, 6vmin, 68px);
 }
 .opening-overlay.exiting {
   animation: m-curtain-lift 620ms var(--ease-editorial) forwards;
 }
 .opening-blob {
   position: absolute;
-  top: -80px;
-  right: -90px;
-  width: 300px;
-  height: 280px;
+  top: clamp(16px, 3vmin, 36px);
+  right: clamp(16px, 3vmin, 36px);
+  width: clamp(94px, 22vmin, 210px);
+  aspect-ratio: 1.12;
   border-radius: 54% 46% 42% 58% / 60% 42% 58% 40%;
   background-color: var(--module);
   transform: scale(0.86) translate(12px, -12px);
@@ -391,6 +404,7 @@ h1, h2, h3, .font-heading {
 }
 .opening-wave {
   position: absolute;
+  width: 100%;
   left: 0;
   right: 0;
   bottom: 0;
@@ -514,3 +528,144 @@ h1, h2, h3, .font-heading {
 .product [role=option][aria-selected=true]{background:var(--accent);color:var(--accent-ink)}
 .product [role=alert]:not(:empty){color:var(--review-warning)}
 .product .panel a{text-decoration:underline}
+
+/* Compact layouts retain the existing stacked flow. */
+.empty-symbol, .calendar-key, .long-date, .review-lock { display: none; }
+
+@media (min-width: 60rem) {
+  .desktop-pair, .desktop-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+    max-width: none;
+    margin-top: 32px;
+  }
+  .desktop-split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 48px;
+    align-items: start;
+  }
+  .desktop-split header { padding-top: 24px; }
+  .desktop-split header p, .overview header p, .product h1 + p {
+    color: var(--ink-secondary);
+    max-width: 68ch;
+    line-height: 1.6;
+  }
+  .desktop-split header p { max-width: 36ch; }
+  .product .desktop-split .panel, .product .timeline > .panel { margin: 0 0 16px; }
+  .product .panel > h2 { margin-bottom: 8px; }
+  .product .panel > p + p { margin-top: 8px; }
+  .preferences > section, .preferences > p { margin-top: 0; }
+  .preferences > p { grid-column: 1 / -1; }
+  .product .preferences h2 { font-size: 16px; color: var(--ink); margin-bottom: 12px; }
+  .product .review > .panel { padding: 32px; }
+  .review-lock { display: inline-block; margin-right: 8px; vertical-align: text-bottom; }
+  .review strong, .review a { display: block; margin-top: 18px; }
+  .review strong { margin-bottom: 8px; }
+  .review .panel p { color: var(--ink-secondary); }
+  #main-content [role=status]:empty { min-height: 0; }
+  #main-content :is([role=status], [role=alert]):not(:empty) {
+    display: block;
+    padding: 12px 18px;
+    border-radius: var(--r-btn);
+    background: var(--module-soft);
+    margin-block: 12px;
+  }
+  .product .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 320px;
+    padding: 32px;
+    gap: 24px;
+    text-align: center;
+    background: transparent;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-lg);
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .empty-symbol {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    border-radius: var(--r-lg);
+    background: var(--module);
+  }
+  .empty-symbol::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--rule-strong);
+    border-radius: inherit;
+    transform: rotate(-12deg);
+  }
+  .history h2 { margin-bottom: 16px; }
+  .product .timeline > .panel {
+    max-width: none;
+    border-radius: var(--r-xl);
+    padding: 28px;
+    margin: 0;
+    align-self: start;
+  }
+  .timeline .panel > h2 { text-align: center; }
+  .month-controls { margin: 12px 0 20px; }
+  .weekdays { font-size: 14px; color: var(--ink-secondary); margin-bottom: 8px; }
+  .timeline [role=listbox] { row-gap: 6px; }
+  .product .timeline [role=option] {
+    position: relative;
+    justify-self: center;
+    width: 44px;
+    border-radius: 50%;
+    font-weight: 600;
+  }
+  .product .timeline [role=option]:hover { box-shadow: inset 0 0 0 1px currentColor; }
+  .product .timeline [aria-current=date] { box-shadow: none; }
+  .date-today, .timeline [aria-current=date]::after {
+    content: "";
+    width: 16px;
+    height: 2px;
+    background: currentColor;
+  }
+  .timeline [aria-current=date]::after { position: absolute; bottom: 8px; left: 14px; }
+  .compact-key { display: none; }
+  .calendar-key {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 20px;
+    border-top: 1px solid var(--rule-strong);
+    margin-top: 20px;
+    padding: 18px 12px 0;
+    font-size: 14px;
+  }
+  .calendar-key li { display: grid; grid-template-columns: 18px auto; align-items: center; justify-items: center; gap: 10px; justify-content: start; }
+  .date-selected, .date-review, .date-dot { border-radius: 50%; }
+  .date-selected { width: 18px; height: 18px; background: var(--accent); }
+  .date-review {
+    display: grid;
+    place-items: center;
+    background: var(--review-warning);
+    color: var(--canvas);
+    width: 16px;
+    height: 16px;
+    font: bold 13px/1 sans-serif;
+  }
+  .date-dot { width: 9px; height: 9px; background: var(--accent-dot); border: 1px solid var(--accent-ink); font-size: 0; }
+  [role=option] .date-dot, [role=option] .date-review { position: absolute; right: 0; top: 1px; }
+  .long-date { display: block; font-size: 24px; letter-spacing: -0.015em; }
+  .agenda { display: flex; flex-direction: column; gap: 20px; }
+  .agenda .empty-state { flex: 1; }
+  .product .agenda .panel { margin: 0; }
+}
+
+@media (min-width: 60rem) {
+  .preferences > button { grid-area: 1 / 2; justify-self: end; }
+  .preferences > p:first-of-type {
+    grid-area: 1 / 1;
+    align-self: center;
+    color: var(--ink-secondary);
+  }
+}

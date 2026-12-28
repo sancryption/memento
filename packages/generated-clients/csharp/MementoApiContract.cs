@@ -188,7 +188,7 @@ public sealed record LibraryItem(
 public sealed record HistoryEntry(
     string id,
     string recordedAt,
-    string event,
+    string @event,
     string? outcome = null
 );
 

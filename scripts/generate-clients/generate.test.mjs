@@ -26,6 +26,7 @@ test('client generation is identical for LF and CRLF checkouts and detects contr
     convert(root, '\n');
     run();
     const baseline = outputs.map((path) => readFileSync(path, 'utf8'));
+    assert.match(baseline[2], /string @event,/);
     convert(join(root, 'packages/contracts'), '\r\n');
     convert(join(root, 'scripts'), '\r\n');
     run('--check');

@@ -16,7 +16,7 @@ test('disposable PostgreSQL account, verification, reset, rotation and revocatio
       url.port = String(fixture.port);
       return route.continue({ url: url.href });
     });
-    await page.goto('http://localhost:3000/auth');
+    await page.goto('/auth');
     await click('Register');
     await fill('Email', email);
     await fill('New password (12 or more characters)', password);

@@ -49,7 +49,7 @@ export function SettingsView() {
   } = useUiPreferences();
 
   return (
-    <div className="max-w-2xl">
+    <div className="desktop-pair preferences max-w-2xl">
       <button onClick={() => void signOut()}>Sign out</button>
       <p>Appearance settings apply to this tab. Local media and thumbnails stay on your devices.</p>
       <GroupSection label="Appearance">

@@ -96,6 +96,7 @@ for (const width of [1280, 375, 320])
     await expect(page.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('option').nth(1)).toBeFocused();
     await go('Devices');
+    await expect(page.getByText(/No last-seen time reported/)).toBeVisible();
     await expect(page.getByText('Active · Stale')).toBeVisible();
     await go('Review');
     await expect(page.getByText('Review only · No files will change')).toBeVisible();
@@ -169,7 +170,7 @@ test('sign in stays readable during submission and recovers after failure', asyn
     await pending;
     await route.fulfill({ status: 503, json: {} });
   });
-  await page.goto('http://localhost:3000/auth');
+  await page.goto('/auth');
   await expect(page.getByText(/local API is running/)).toBeVisible();
   const submit = page.getByRole('button', { name: 'Sign in', exact: true });
   await expect(submit).toBeEnabled();
