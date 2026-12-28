@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: abffd900e81984c0
+// Contract hash: 818928132fdeafce
 package com.memento.generated
 
 enum class Platform {
@@ -156,6 +156,49 @@ data class EmailDto(
 data class SessionListDto(
     val data: List<SessionDto>
 )
+data class LibraryLocation(
+    val deviceId: String,
+    val availability: String
+)
+
+data class LibraryItem(
+    val itemId: String,
+    val state: String,
+    val version: Int,
+    val byteSize: String?,
+    val expiresAt: String?,
+    val decisionTimezone: String,
+    val keepForever: Boolean,
+    val locations: List<LibraryLocation>
+)
+
+data class HistoryEntry(
+    val id: String,
+    val recordedAt: String,
+    val event: String,
+    val outcome: String? = null
+)
+
+data class LibraryPage(
+    val items: List<LibraryItem>,
+    val nextCursor: String?
+)
+
+data class LibraryEnvelope(
+    val data: LibraryPage,
+    val requestId: String
+)
+
+data class HistoryPage(
+    val items: List<HistoryEntry>,
+    val nextCursor: String?
+)
+
+data class HistoryEnvelope(
+    val data: HistoryPage,
+    val requestId: String
+)
+
 data class AndroidStatusDto(
     val serverOrigin: String,
     val itemId: String,
@@ -496,7 +539,7 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "abffd900e81984c0"
+    const val CONTRACT_HASH = "818928132fdeafce"
     const val DEVICE_SIGNATURE_PROTOCOL = "memento-device-signature-v1"
     const val DEVICE_CLOCK_SKEW_MS = 300000
     val OPERATIONS: List<String> = listOf(
@@ -526,6 +569,8 @@ object MementoApiContract {
         "createExpirationRule",
         "updateExpirationRule",
         "deleteExpirationRule",
+        "listHistory",
+        "listLibrary",
         "registerMediaItem",
         "getMediaItem",
         "updateMediaExpiration",

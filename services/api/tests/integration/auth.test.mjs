@@ -17,7 +17,7 @@ test('real auth routes enforce origin, verification, cookies, recent proof and p
   assert.equal((await post('session',{email,password})).statusCode,401);
   const secret=JSON.parse(await readFile(join(directory,(await readdir(directory))[0]),'utf8'));
   assert.equal((await post('verify-email',{token:secret.token})).statusCode,204);
-  const login=await post('session',{email,password});assert.equal(login.statusCode,200);assert.match(login.headers['set-cookie'],/HttpOnly/);assert.match(login.headers['set-cookie'],/SameSite=Strict/);
+  const login=await post('session',{email,password});assert.equal(login.statusCode,200);assert.match(login.headers['set-cookie'],/Secure/);assert.match(login.headers['set-cookie'],/HttpOnly/);assert.match(login.headers['set-cookie'],/SameSite=Strict/);
   const access=login.json().accessToken;const current=await auth.authenticate(access);
   await pool.query('UPDATE "AuthSession" SET "recentAuthAt"=now()-interval \'10 minutes\' WHERE id=$1',[current.id]);
   assert.equal((await post(`sessions/${current.id}/revoke`,undefined,access)).statusCode,401);

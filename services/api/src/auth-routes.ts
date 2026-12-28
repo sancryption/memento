@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AuthService } from '@memento/auth';
 import { refreshCookie } from '@memento/auth/tokens';
 const credentials = z.object({email:z.string().email().max(320),password:z.string().min(1).max(1024)}).strict();
-export function registerAuthRoutes(app:FastifyInstance,auth:AuthService,origin:string,secure:boolean):void {
+export function registerAuthRoutes(app:FastifyInstance,auth:AuthService,origin:string):void {
  const once=<T>(req:FastifyRequest,work:()=>Promise<T>)=>auth.idempotent(z.string().uuid().parse(req.headers['idempotency-key']),req.url+':'+(req.headers.authorization??''),req.body,work);
  const attempts=new Map<string,{count:number;until:number}>();
  app.addHook('onRequest',async(request,reply)=>{
@@ -35,11 +35,11 @@ export function registerAuthRoutes(app:FastifyInstance,auth:AuthService,origin:s
    return reply.code(code==='INVALID_REQUEST'?400:code==='IDEMPOTENCY_CONFLICT'?409:allowed.includes(code)?401:503).send({error:{code:allowed.includes(code)?code:'AUTH_UNAVAILABLE',message:'Authentication request could not be completed.'},requestId:request.id});
   }
  });
- const respond=(reply:FastifyReply,result:{refreshToken:string;accessToken:string;expiresAt:string;userId:string})=>{reply.header('Set-Cookie',refreshCookie(result.refreshToken,secure));return {accessToken:result.accessToken,expiresAt:result.expiresAt,userId:result.userId};};
+ const respond=(reply:FastifyReply,result:{refreshToken:string;accessToken:string;expiresAt:string;userId:string})=>{reply.header('Set-Cookie',refreshCookie(result.refreshToken,true));return {accessToken:result.accessToken,expiresAt:result.expiresAt,userId:result.userId};};
  route('register',async(req,reply)=>{const b=credentials.parse(req.body);await once(req,()=>auth.register(b.email,b.password));return reply.code(202).send({accepted:true});});
  route('session',async(req,reply)=>{const b=credentials.parse(req.body);return respond(reply,await once(req,()=>auth.login(b.email,b.password)));});
  route('refresh',async(req,reply)=>{const token=(req.headers.cookie as string|undefined)?.split(';').map(v=>v.trim()).find(v=>v.startsWith('memento_refresh='))?.slice(16);if(!token)throw new Error('INVALID_REFRESH_TOKEN');return respond(reply,await auth.refresh(token));});
- route('logout',async(req,reply)=>{await auth.logout(await session(req));reply.header('Set-Cookie',`memento_refresh=; Path=/v1/auth; HttpOnly; SameSite=Strict; Max-Age=0${secure?'; Secure':''}`);return reply.code(204).send();});
+ route('logout',async(req,reply)=>{await auth.logout(await session(req));reply.header('Set-Cookie',`memento_refresh=; Path=/v1/auth; HttpOnly; SameSite=Strict; Max-Age=0; Secure`);return reply.code(204).send();});
  route('verify-email',async(req,reply)=>{const b=z.object({token:z.string().length(43)}).strict().parse(req.body);await once(req,()=>auth.consume(b.token));return reply.code(204).send();});
  route('password-reset/request',async(req,reply)=>{const b=z.object({email:z.string().email().max(320)}).strict().parse(req.body);await once(req,()=>auth.requestReset(b.email));return reply.code(202).send({accepted:true});});
  route('password-reset/complete',async(req,reply)=>{const b=z.object({token:z.string().length(43),newPassword:z.string().min(12).max(1024)}).strict().parse(req.body);await once(req,()=>auth.consume(b.token,b.newPassword));return reply.code(204).send();});

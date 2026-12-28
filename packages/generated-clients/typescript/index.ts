@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: abffd900e81984c0
+// Contract hash: 818928132fdeafce
 
 export type Platform = 'WINDOWS' | 'ANDROID' | 'WEB';
 
@@ -73,6 +73,49 @@ export interface EmailDto {
 export interface SessionListDto {
   readonly data: SessionDto[];
 }
+export interface LibraryLocation {
+  readonly deviceId: string;
+  readonly availability: string;
+}
+
+export interface LibraryItem {
+  readonly itemId: string;
+  readonly state: string;
+  readonly version: number;
+  readonly byteSize: string | null;
+  readonly expiresAt: string | null;
+  readonly decisionTimezone: string;
+  readonly keepForever: boolean;
+  readonly locations: LibraryLocation[];
+}
+
+export interface HistoryEntry {
+  readonly id: string;
+  readonly recordedAt: string;
+  readonly event: string;
+  readonly outcome?: string;
+}
+
+export interface LibraryPage {
+  readonly items: LibraryItem[];
+  readonly nextCursor: string | null;
+}
+
+export interface LibraryEnvelope {
+  readonly data: LibraryPage;
+  readonly requestId: string;
+}
+
+export interface HistoryPage {
+  readonly items: HistoryEntry[];
+  readonly nextCursor: string | null;
+}
+
+export interface HistoryEnvelope {
+  readonly data: HistoryPage;
+  readonly requestId: string;
+}
+
 export interface AndroidStatusDto {
   readonly serverOrigin: string;
   readonly itemId: string;
@@ -447,6 +490,8 @@ export const MEMENTO_API_OPERATIONS = [
   'createExpirationRule',
   'updateExpirationRule',
   'deleteExpirationRule',
+  'listHistory',
+  'listLibrary',
   'registerMediaItem',
   'getMediaItem',
   'updateMediaExpiration',

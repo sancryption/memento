@@ -57,6 +57,27 @@ test('authenticated lifecycle routes enforce origin, tenant ownership, versions,
     assert.equal((await patch(foreign.token, { 'idempotency-key': idempotencyKey })).statusCode, 404);
     const result = await patch(owner.token, { 'idempotency-key': idempotencyKey });
     assert.equal(result.statusCode, 200, result.body);
+    for (const url of ['/v1/media', '/v1/history','/v1/history?source=audit','/v1/calendar?from=2000-01-01&to=2100-01-01']) {
+      const list = token => app.inject({method:'GET', url, headers:{authorization:'Bearer '+token}});
+      assert.equal((await app.inject({method:'GET',url})).statusCode,401);
+      const response = await list(owner.token);
+      assert.equal(response.statusCode,200,response.body);
+      const audit = url.endsWith('source=audit');
+      assert.equal(response.json().data.items.length,audit ? 2 : 1);
+      if (audit) {
+        for (const principal of [owner,foreign]) {
+          const rows = (await list(principal.token)).json().data.items;
+          const expected = await admin.query('SELECT id FROM "AuditEvent" WHERE "userId"=$1 ORDER BY "createdAt" DESC,id DESC',[principal.userId]);
+          assert.deepEqual(rows.map(row=>row.id), expected.rows.map(row=>row.id));
+          assert.equal(rows.at(-1).event,'SESSION_CREATED');
+        }
+      }
+      assert.doesNotMatch(response.body,/ciphertext|locator|payload|contentIdentity/i);
+      if (!audit) assert.deepEqual((await list(foreign.token)).json().data.items,[]);
+    }
+    for (const column of ['"redactedPayload"','"actorId"','"userId"','"resourceId"']) {
+      await assert.rejects(lifecyclePool.query('SELECT '+column+' FROM "AuditEvent" LIMIT 0'), {code:'42501'});
+    }
     assert.equal(result.json().data.version, 2);
     assert.equal(result.json().data.state, 'ACTIVE');
     assert.deepEqual((await patch(owner.token, { 'idempotency-key': idempotencyKey })).json().data, result.json().data);

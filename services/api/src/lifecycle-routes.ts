@@ -114,6 +114,29 @@ export function registerLifecycleRoutes(
       },
     });
   }
+  for (const path of ['/v1/media', '/v1/history','/v1/calendar']) {
+    app.options(path, preflight('GET'));
+    app.get(path, async (request, reply) => {
+      const userId = await authorizedUser(request, reply);
+      if (!userId) return reply;
+      try {
+        if (path === '/v1/history') {
+          const query = pagination.extend({source:z.enum(['audit','sync']).optional()}).parse(request.query);
+          const data = query.source === 'audit'
+            ? await store.auditHistory(userId,query.cursor ?? null)
+            : await store.projection(userId,query.cursor ?? null,true);
+          return {data,requestId:request.id};
+        }
+        const calendar = path==='/v1/calendar' ? pagination.extend({from:z.string().date().optional(),to:z.string().date().optional()}).parse(request.query) : undefined;
+        if(calendar?.from && calendar.to && calendar.from>calendar.to) throw new LifecycleError('INVALID_DATE');
+        const { cursor } = calendar ?? pagination.parse(request.query);
+        return { data: await store.projection(userId, cursor ?? null, false,calendar), requestId: request.id };
+      } catch (error) {
+        return handleFailure(error, request, reply);
+      }
+    });
+  }
+
   const itemPath = '/v1/media/:id';
   app.options(itemPath, preflight('GET'));
   app.get(itemPath, async (request, reply) => {

@@ -82,7 +82,7 @@ export class AuthService {
  }
  async logout(session:{userId:string;tokenFamilyId:string}) { await this.transaction(async db=>{await db.query('SELECT id FROM "User" WHERE id=$1 FOR UPDATE',[session.userId]);await db.query('UPDATE "AuthSession" SET "revokedAt"=now() WHERE "userId"=$1 AND "tokenFamilyId"=$2',[session.userId,session.tokenFamilyId]);}); }
  async revoke(userId:string,id:string) { await this.transaction(async db=>{await db.query('SELECT id FROM "User" WHERE id=$1 FOR UPDATE',[userId]);await db.query('UPDATE "AuthSession" SET "revokedAt"=now() WHERE "userId"=$1 AND "tokenFamilyId" IN (SELECT "tokenFamilyId" FROM "AuthSession" WHERE id=$2 AND "userId"=$1)',[userId,id]);}); }
- async sessions(userId:string) { return (await this.pool.query('SELECT id,"createdAt","expiresAt","recentAuthAt" FROM "AuthSession" WHERE "userId"=$1 AND "rotatedAt" IS NULL AND "revokedAt" IS NULL',[userId])).rows; }
+ async sessions(userId:string) { return (await this.pool.query('SELECT id,"createdAt","expiresAt","recentAuthAt" FROM "AuthSession" WHERE "userId"=$1 AND "rotatedAt" IS NULL AND "revokedAt" IS NULL AND "expiresAt">now()',[userId])).rows; }
  async requestReset(email:string) { await this.transaction(async db=>{ const user=(await db.query('SELECT id FROM "User" WHERE email=$1 AND "deletedAt" IS NULL FOR UPDATE',[email.trim().toLowerCase()])).rows[0]; if(user) await this.secret(db,user.id,'PASSWORD_RESET'); }); }
  async consume(token:string,password?:string) {
   const hash=password===undefined ? undefined : await hashPassword(password,this.config.passwordPolicy);

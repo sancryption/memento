@@ -1,11 +1,4 @@
-import { CalendarModule } from '@/components/calendar-module';
-import { PageHeader } from '@/components/page-primitives';
-
-export default function CalendarPage() {
-  return (
-    <div className="max-w-3xl">
-      <PageHeader kicker="Calendar" title="Timeline" />
-      <CalendarModule />
-    </div>
-  );
+import { Library } from '@/components/metadata';
+export default function Page() {
+  return <Library timeline />;
 }

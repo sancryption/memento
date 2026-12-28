@@ -121,6 +121,65 @@ export class LifecycleStore {
     }
   }
 
+  async auditHistory(userId: string, cursor: string | null) {
+    return this.transaction(true, async (db) => {
+      await db.query("SELECT set_config('memento.user_id', $1, true)", [userId]);
+      // Forced RLS scopes both scans. The role cannot select userId or private payloads.
+      const { rows } = await db.query(`
+        SELECT id, "createdAt" AS "recordedAt",
+          CASE WHEN action='AuthSession_INSERT' THEN 'SESSION_CREATED'
+            WHEN action='AuthSession_UPDATE' THEN 'SESSION_UPDATED'
+            WHEN action IN ('AuthCredential_INSERT','AuthCredential_UPDATE') THEN 'CREDENTIAL_CHANGE'
+            WHEN action IN ('SCHEDULE_ABSOLUTE','EVALUATE_DUE','KEEP_EXPIRED','RESUME_SCHEDULE','SCHEDULE','RESCHEDULE','EXTEND_ABSOLUTE','EXTEND','KEEP_FOREVER',
+            'EXPIRE','OPEN_REVIEW','WARN','CLEANUP_CONFIRMED','RESTORE_REQUESTED',
+            'PERMANENT_DELETE_REQUESTED','COMMAND_DELIVERED','COMMAND_ACKNOWLEDGED',
+            'COMMAND_CANCELLED','COMMAND_FAILED','COMMAND_SUCCEEDED','DEVICE_REGISTERED',
+            'DEVICE_REVOKED','COMMAND_UNCERTAIN','ANDROID_RECEIPT_UNCERTAIN','ANDROID_RECEIPT_FAILED',
+            'ANDROID_RECEIPT_SUCCEEDED','CLEANUP_UNAVAILABLE','CONFLICT') THEN action
+            ELSE 'OTHER_ACTIVITY' END AS event,
+          CASE WHEN outcome IN ('RECORDED','COMMITTED','DENIED','FAILED','UNCERTAIN','CONFLICT','PENDING')
+            THEN outcome ELSE 'UNKNOWN' END AS outcome
+        FROM "AuditEvent"
+        WHERE $1::uuid IS NULL OR ("createdAt",id) <
+          (SELECT "createdAt",id FROM "AuditEvent" WHERE id=$1)
+        ORDER BY "createdAt" DESC,id DESC LIMIT 101
+      `, [cursor]);
+      return { items: rows.slice(0,100), nextCursor: rows.length > 100 ? rows[99]?.id : null };
+    });
+  }
+
+  async projection(userId: string, cursor: string | null, history: boolean, calendar?: {from?:string|undefined;to?:string|undefined}) {
+    return this.transaction(true, async (db) => {
+      await db.query("SELECT set_config('memento.user_id', $1, true)", [userId]);
+      const { rows } = await db.query(history ? `
+        SELECT id, "createdAt" AS "recordedAt",
+          CASE WHEN "eventType"='MEDIA_OBSERVATION' THEN 'MEDIA_OBSERVATION'
+               WHEN metadata->>'decision' IN ('SCHEDULE_ABSOLUTE','EVALUATE_DUE','KEEP_EXPIRED','RESUME_SCHEDULE','SCHEDULE','RESCHEDULE','EXTEND_ABSOLUTE','KEEP_FOREVER',
+                 'OPEN_REVIEW','MARK_EXPIRED','WARN','EXPIRE','EXTEND') THEN metadata->>'decision'
+               ELSE 'LIFECYCLE_TRANSITION' END AS event
+        FROM "SyncEvent" WHERE "userId"=$1 AND sequence IS NOT NULL
+          AND "eventType" IN ('LIFECYCLE_TRANSITION','MEDIA_OBSERVATION')
+          AND ($2::uuid IS NULL OR sequence < (SELECT sequence FROM "SyncEvent" WHERE "userId"=$1 AND id=$2))
+        ORDER BY sequence DESC LIMIT 101
+      ` : `
+        SELECT m.id AS "itemId", m.state, m.version, m."byteSize"::text, m."expiresAt",
+          m."decisionTimezone",m."keepForever",
+          COALESCE((SELECT json_agg(json_build_object('deviceId',l."deviceId",'availability',
+            CASE WHEN l.availability IN ('AVAILABLE','MISSING','DEVICE_OFFLINE','PERMISSION_REQUIRED',
+            'PENDING','CONFLICT','UNAVAILABLE') THEN l.availability ELSE 'UNKNOWN' END) ORDER BY l.id)
+            FROM "MediaLocation" l WHERE l."userId"=m."userId" AND l."mediaItemId"=m.id),'[]') AS locations
+        FROM "MediaItem" m WHERE m."userId"=$1 AND m."deletedAt" IS NULL
+          AND ($2::uuid IS NULL OR m.id>$2)
+          AND (NOT $3::boolean OR m."expiresAt" IS NOT NULL)
+          AND ($4::date IS NULL OR m."expiresAt" >= ($4::date::timestamp AT TIME ZONE 'UTC'))
+          AND ($5::date IS NULL OR m."expiresAt" < (($5::date+1)::timestamp AT TIME ZONE 'UTC'))
+        ORDER BY m.id LIMIT 101
+      `, history ? [userId,cursor] : [userId,cursor,!!calendar,calendar?.from,calendar?.to]);
+      const items = rows.slice(0,100);
+      return {items, nextCursor: rows.length>100 ? items.at(-1)?.[history?'id':'itemId'] : null};
+    });
+  }
+
   async listReviews(userId: string, cursor: string | null) {
     return this.transaction(true, async (db) => {
       await db.query("SELECT set_config('memento.user_id', $1, true)", [userId]);
