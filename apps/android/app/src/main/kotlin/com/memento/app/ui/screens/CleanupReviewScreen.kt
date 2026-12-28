@@ -46,6 +46,7 @@ import com.memento.domain.ExpirationStatus
 import com.memento.domain.MediaItem
 import com.memento.domain.SyncStatus
 import com.memento.media.ThumbnailLoader
+import com.memento.data.db.*
 
 /**
  * Approved v2.0.0 Read-only Cleanup Review screen:
@@ -92,6 +93,24 @@ fun CleanupReviewScreen(
             }
         }
 
+        items(state.cleanupResults, key = { "review-" + it.reviewId }) { row ->
+            val name = state.allItems.firstOrNull { it.id == row.itemId && it.identityToken == row.identityToken }
+                ?.displayName ?: "Item unavailable"
+            val result = when {
+                row.outcome == ReceiptOutcome.UNCERTAIN -> "Result uncertain. Do not repeat."
+                row.boundary == Boundary.HANDOFF && row.callback == CallbackEvidence.NONE -> "Awaiting Android approval"
+                row.boundary == Boundary.HANDOFF -> "Checking the result"
+                row.boundary == Boundary.CONFIRMING && row.confirmation == Confirmation.WAITING -> "Awaiting server confirmation"
+                row.boundary == Boundary.CONFIRMING -> "Confirmation uncertain. Reconnect to check."
+                row.outcome == ReceiptOutcome.CANCELLED -> "Cancelled"
+                row.outcome == ReceiptOutcome.DENIED -> "Permission required"
+                row.delivery == Delivery.BLOCKED -> "Receipt needs review"
+                else -> "Review required"
+            }
+            Text("$name · $result", style = MementoType.bodyBase, color = colors.ink,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+        }
+
         // Calm soft-greige read-only module
         item {
             Column(
@@ -121,6 +140,11 @@ fun CleanupReviewScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Review only. No files will change.",
+                    style = MementoType.bodyBase,
+                    color = colors.inkSecondary,
+                )
+                Text(
+                    text = "Trash and restore are unavailable. Android cannot verify the same item throughout approval. Offline review is available.",
                     style = MementoType.bodyBase,
                     color = colors.inkSecondary,
                 )

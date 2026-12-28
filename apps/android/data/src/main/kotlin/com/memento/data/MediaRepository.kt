@@ -68,6 +68,13 @@ class MediaRepository(private val db: MementoDatabase) {
     private val prefDao = db.appPreferenceDao()
     private val txDao = db.transactionalDao()
 
+    suspend fun cleanupSnapshot(id: String): MediaItem? {
+        val row = mediaDao.getById(id) ?: return null
+        if (row.owner != db.owner || row.availability != ObservationAvailability.AVAILABLE.name ||
+            outboxDao.hasUnresolved(id)) return null
+        return row.toDomain()
+    }
+
     fun observeMediaItems(): Flow<List<MediaItem>> =
         mediaDao.observeAll().map { rows -> rows.map { it.toDomain() } }
 

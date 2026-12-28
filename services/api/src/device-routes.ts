@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AuthService } from '@memento/auth';
-import { DeviceProtocolError, type CommandStore, type DeviceSession, type DeviceStore, type SignedDeviceRequest } from '@memento/devices';
+import { lookupAndroid, decideAndroid, recordAndroidReceipt, DeviceProtocolError, type CommandStore, type DeviceSession, type DeviceStore, type SignedDeviceRequest } from '@memento/devices';
 import { z } from 'zod';
 import type { SyncStore } from '@memento/sync';
 
@@ -25,6 +25,15 @@ const signedHeaders = z.object({
   'x-memento-nonce': z.string().regex(/^[A-Za-z0-9_-]{43}$/), 'x-memento-signature': signature,
 });
 const eventVersion = z.number().int().min(1).max(2147483647);
+const qualifiedAndroidDevices: ReadonlySet<string> = new Set();
+const androidBase = z.object({
+  serverOrigin: z.string().url().max(512), itemId: uuid, operation: z.enum(['TRASH', 'RESTORE']),
+  expectedVersion: eventVersion,
+}).strict();
+const androidConfirmation = androidBase.extend({ reviewId: uuid, referenceId: uuid, expectedObservationVersion: eventVersion });
+const androidReceipt = androidBase.extend({ operationId: uuid, receiptId: uuid,
+  outcome: z.enum(['UNCERTAIN', 'CANCELLED', 'DENIED', 'UNAVAILABLE', 'STALE']) });
+
 const cleanupConfirmation = z.object({
   selectedItems: z.array(z.object({ itemId: uuid, expectedVersion: eventVersion,
     expectedObservationVersion: eventVersion }).strict()).min(1).max(50),
@@ -169,6 +178,45 @@ export function registerDeviceRoutes(app: FastifyInstance, auth: AuthService, st
         return store.rotate(db, principal, authorization, key, input, request.id);
       });
       return { data, requestId: request.id };
+    });
+    const validateAndroid = (request: FastifyRequest, server: string, key: string) => {
+      if (!process.env.AUTH_ISSUER || new URL(process.env.AUTH_ISSUER).origin !== server)
+        throw new DeviceProtocolError('ORIGIN_DENIED', 403);
+      if (idempotency.parse(request.headers['idempotency-key']) !== key)
+        throw new DeviceProtocolError('IDEMPOTENCY_CONFLICT', 409);
+    };
+    router.post('/v1/android/cleanup/status', async (request, reply) => {
+      const principal = await session(request);
+      const authorization = signed(request);
+      const input = androidConfirmation.parse(request.body);
+      const data = await store.signed(principal, authorization, (db) => {
+        validateAndroid(request, input.serverOrigin, input.reviewId);
+        return lookupAndroid(db, principal.userId, authorization.deviceId, input);
+      });
+      return reply.code(202).send({ data, requestId: request.id });
+    });
+    router.post('/v1/android/cleanup/confirm', async (request, reply) => {
+      const principal = await session(request);
+      const authorization = signed(request);
+      const input = androidConfirmation.parse(request.body);
+      const data = await store.signed(principal, authorization, (db) => {
+        validateAndroid(request, input.serverOrigin, input.reviewId);
+        // Empty qualification set. Never infer approval from client-advertised capabilities.
+        return decideAndroid(db, principal.userId, authorization.deviceId, request.id, input,
+          qualifiedAndroidDevices.has(authorization.deviceId));
+      });
+      if ('rejected' in data) throw new DeviceProtocolError(data.rejected, 409);
+      return reply.code(202).send({ data, requestId: request.id });
+    });
+    router.post('/v1/android/cleanup/receipt', async (request, reply) => {
+      const principal = await session(request);
+      const authorization = signed(request);
+      const input = androidReceipt.parse(request.body);
+      const data = await store.signed(principal, authorization, (db) => {
+        validateAndroid(request, input.serverOrigin, input.receiptId);
+        return recordAndroidReceipt(db, principal.userId, authorization.deviceId, request.id, input);
+      });
+      return reply.code(202).send({ data, requestId: request.id });
     });
     const commandPath = '/v1/devices/:id/commands';
     preflight(commandPath, 'POST, OPTIONS');

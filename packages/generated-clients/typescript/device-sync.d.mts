@@ -1,5 +1,68 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 3fbd7668c27e8c44
+// Contract hash: abffd900e81984c0
+
+export interface AndroidStatusDto {
+  readonly serverOrigin: string;
+  readonly itemId: string;
+  readonly operation: "TRASH" | "RESTORE";
+  readonly expectedVersion: number;
+  readonly operationId?: string;
+  readonly deviceId: string;
+  readonly reviewId: string;
+  readonly expiresAt?: string;
+  readonly status: "UNKNOWN" | "ACCEPTED" | "EXPIRED" | "REJECTED" | "UNCERTAIN" | "CLOSED";
+}
+
+export interface AndroidStatusEnvelope {
+  readonly data: AndroidStatusDto;
+  readonly requestId: string;
+}
+
+export interface AndroidConfirmationRequest {
+  readonly serverOrigin: string;
+  readonly itemId: string;
+  readonly operation: "TRASH" | "RESTORE";
+  readonly expectedVersion: number;
+  readonly referenceId: string;
+  readonly expectedObservationVersion: number;
+  readonly reviewId: string;
+}
+
+export interface AndroidFreezeDto {
+  readonly serverOrigin: string;
+  readonly itemId: string;
+  readonly operation: "TRASH" | "RESTORE";
+  readonly expectedVersion: number;
+  readonly operationId: string;
+  readonly deviceId: string;
+  readonly reviewId: string;
+  readonly expiresAt: string;
+}
+
+export interface AndroidReceiptRequest {
+  readonly serverOrigin: string;
+  readonly itemId: string;
+  readonly operation: "TRASH" | "RESTORE";
+  readonly expectedVersion: number;
+  readonly operationId: string;
+  readonly receiptId: string;
+  readonly outcome: "UNCERTAIN" | "DENIED" | "CANCELLED" | "UNAVAILABLE" | "STALE";
+}
+
+export interface AndroidDeliveryDto {
+  readonly operationId: string;
+  readonly receiptId: string;
+}
+
+export interface AndroidFreezeEnvelope {
+  readonly data: AndroidFreezeDto;
+  readonly requestId: string;
+}
+
+export interface AndroidDeliveryEnvelope {
+  readonly data: AndroidDeliveryDto;
+  readonly requestId: string;
+}
 
 export interface LifecycleItemDto {
   readonly itemId: string;

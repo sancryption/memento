@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries><package android:name="com.memento.app.verification" /></queries>
-    <application>
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:networkSecurityConfig="@xml/interop_network">
         <receiver android:name="com.memento.data.FixtureGrantReceiver" android:exported="true" />
         <provider android:name="com.memento.data.SyntheticMediaProvider"
             android:authorities="com.memento.data.test.synthetic"

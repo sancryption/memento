@@ -4,7 +4,8 @@ import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.memento.data.db.MementoDatabase
+import com.memento.data.db.*
+import com.memento.domain.LocalAction
 import com.memento.domain.ExpirationPreset
 import com.memento.domain.LifecycleState
 import com.memento.domain.MediaType
@@ -37,6 +38,68 @@ class RoomPersistenceIntegrationTest {
 
     private lateinit var db: MementoDatabase
     private lateinit var repository: MediaRepository
+
+    @Test
+    fun migrationFromThreeKeepsExistingUncertainReceipt() = runBlocking {
+        val name = "journal-${UUID.randomUUID()}.db"
+        migrationHelper.createDatabase(name, 3).use { old ->
+            old.execSQL("""INSERT INTO cleanup_journal
+                (operationId,scopeAccount,scopeOrigin,scopeDevice,reviewId,referenceId,itemId,action,
+                reviewedVersion,frozenVersion,observationVersion,identityToken,evidenceDigest,acceptedUntil,
+                createdAt,activeItem,activeIdentity,boundary,callback,handedAt,reconciledAt,receiptId,outcome,delivery,attempts)
+                VALUES ('op','a','o','d','review','batch','item','TRASH',3,4,1,'token','digest',50,1,
+                'item','token','RECONCILED','LOST',2,51,'receipt','UNCERTAIN','QUEUED',1)""")
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val upgraded = Room.databaseBuilder(context, MementoDatabase::class.java, name).build()
+        try {
+            val entry = upgraded.cleanupJournal().queued().single()
+            assertEquals("receipt", entry.receiptId)
+            assertNull(entry.confirmation)
+            assertEquals("token", entry.activeIdentity)
+        } finally {
+            upgraded.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun lostConfirmationAndMixedDeliveryRemainScoped() = runBlocking {
+        val journal = db.cleanupJournal()
+        val pending = CleanupEntry("review", db.owner, "review", "batch", "item", LocalAction.TRASH,
+            3, 4, 1, "identity", "digest", 0, 1)
+        journal.begin(pending)
+        journal.recoverExpired(500)
+        assertTrue(journal.busy("item", "identity"))
+        assertTrue(journal.queued().isEmpty())
+        val other = CleanupEntry("other", db.owner, "second", "batch", "two", LocalAction.TRASH,
+            3, 4, 1, "other-token", "digest", 50, 1)
+        journal.prepare(other)
+        journal.markHandoff("other", 2)
+        var online = false
+        val recovery = CleanupRecovery(journal, db.owner, {
+            if (!online) throw java.io.IOException()
+            ReviewStatus(Confirmation.EXPIRED, if (it.itemId == "two") "other" else "server", 50)
+        }, { LocalCheck.IDENTITY_CHANGED }, {
+            if (!online) throw java.io.IOException()
+            if (it.itemId == "two") throw ApiError(409, "STALE_VERSION", "fixture")
+        })
+        assertTrue(recovery.run(501))
+        val receipt = journal.find("other")!!.receiptId
+        assertEquals(Confirmation.UNKNOWN, journal.byReview("review")!!.confirmation)
+        online = true
+        assertFalse(recovery.run(502))
+        journal.resolve("review", Confirmation.ACCEPTED, "server", 50, null, 503)
+        assertEquals(Delivery.ACKNOWLEDGED, journal.find("server")!!.delivery)
+        assertEquals(ReceiptOutcome.UNAVAILABLE, journal.find("server")!!.outcome)
+        assertEquals(0, journal.markHandoff("server", 3))
+        val uncertain = journal.find("other")!!
+        assertEquals(receipt, uncertain.receiptId)
+        assertEquals(LocalCheck.IDENTITY_CHANGED, uncertain.localCheck)
+        assertEquals(Delivery.BLOCKED, uncertain.delivery)
+        assertTrue(journal.busy("two", "other-token"))
+        assertEquals(ReceiptOutcome.UNCERTAIN, uncertain.outcome)
+    }
 
     @Test
     fun conflictBlocksDependentEventsButAllowsUnrelatedItems() = runBlocking {
@@ -156,6 +219,60 @@ class RoomPersistenceIntegrationTest {
             assertTrue(it.moveToFirst())
             assertEquals(2, it.getInt(0))
         }
+    }
+
+    @Test fun migrationAndInterruptedHandoff() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "cleanup-${UUID.randomUUID()}.db"
+        migrationHelper.createDatabase(name, 2).close()
+        fun open() = Room.databaseBuilder(context, MementoDatabase::class.java, name).build()
+        suspend fun withOpenDatabase(block: suspend (MementoDatabase) -> Unit) {
+            val database = open()
+            try { block(database) } finally { database.close() }
+        }
+        val row = CleanupEntry("op", db.owner, "review", "batch", "item", LocalAction.TRASH,
+            3, 4, 2, "token", "digest", 100, 1)
+        withOpenDatabase { database ->
+            val journal = database.cleanupJournal()
+            assertTrue(journal.queued().isEmpty())
+            journal.prepare(row)
+            journal.prepare(row)
+            assertTrue(runCatching { journal.prepare(row.copy(operationId = "other", reviewId = "other")) }.isFailure)
+            assertEquals(1, journal.markHandoff("op", 20))
+            assertEquals(0, journal.markHandoff("op", 21))
+        }
+        withOpenDatabase { database ->
+            val journal = database.cleanupJournal()
+            journal.recoverExpired(101)
+            val receipt = journal.queued().single()
+            assertEquals(ReceiptOutcome.UNCERTAIN, receipt.outcome)
+            assertEquals(CallbackEvidence.LOST, receipt.callback)
+            assertEquals(0, journal.callback("op", CallbackEvidence.APPROVED))
+            journal.reconcile("op", 102)
+            assertEquals(receipt, journal.queued().single())
+            journal.delivered(requireNotNull(receipt.receiptId), Delivery.ACKNOWLEDGED)
+            assertTrue(journal.queued().isEmpty())
+            assertEquals("item", journal.find("op")?.activeItem)
+        }
+        context.deleteDatabase(name)
+        Unit
+    }
+
+    @Test fun independentCallbacksCannotClaimBatchSuccess() = runBlocking {
+        val journal = db.cleanupJournal()
+        for (signal in CallbackEvidence.entries) {
+            val id = signal.name
+            journal.prepare(CleanupEntry(id, db.owner, id, "batch", id, LocalAction.RESTORE,
+                3, 3, 2, id, "digest", 100, 1))
+            if (signal != CallbackEvidence.NONE) {
+                journal.markHandoff(id, 5)
+                repeat(2) { journal.callback(id, signal) }
+            }
+        }
+        journal.recoverExpired(101)
+        assertEquals(CallbackEvidence.entries.size, journal.queued().size)
+        assertEquals(1, journal.queued().count { it.outcome == ReceiptOutcome.UNAVAILABLE })
+        assertTrue(journal.queued().filter { it.handedAt != null }.all { it.outcome == ReceiptOutcome.UNCERTAIN })
     }
 
     @Before
