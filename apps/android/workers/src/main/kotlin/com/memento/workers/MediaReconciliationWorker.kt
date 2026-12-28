@@ -21,6 +21,7 @@ class MediaReconciliationWorker(
     override suspend fun doWork(): Result {
         return try {
             val db = MementoDatabase.getInstance(applicationContext)
+            db.cleanupJournal().recoverExpired(System.currentTimeMillis())
             val repository = MediaRepository(db)
             val observer = MediaStoreObserver(applicationContext)
             val prefs = repository.getPreferences()

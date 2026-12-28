@@ -1,6 +1,13 @@
 package com.memento.data
 
 import android.os.Build
+import com.memento.data.db.CleanupEntry
+import com.memento.data.db.LibraryScope
+import com.memento.data.db.Delivery
+import com.memento.domain.CleanupReview
+import com.memento.domain.OnlineFreeze
+import com.memento.data.db.Confirmation
+import java.time.Instant
 import com.memento.core.DeviceSignatureProtocol
 import com.memento.core.SecureCredentialStore
 import com.memento.domain.AndroidDeviceCapabilities
@@ -84,6 +91,71 @@ class MementoBackendClient(
         .readTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
+
+    private suspend fun cleanupPost(scope: LibraryScope, path: String, key: String, body: JSONObject): JSONObject =
+        withContext(Dispatchers.IO) {
+            val (tokens, identity) = credentialStore.libraryIdentity()
+            check(tokens != null && scope == LibraryScope(tokens.userId, tokens.origin, identity.deviceId))
+            val origin = normalizeBaseUrl(tokens.origin)
+            check(origin == scope.scopeOrigin)
+            val bytes = body.put("serverOrigin", origin).toString().toByteArray(StandardCharsets.UTF_8)
+            val headers = DeviceSignatureProtocol.signRequest(seed = identity.seed, method = "POST",
+                target = path, body = bytes, deviceId = identity.deviceId, keyId = identity.keyId)
+            val request = Request.Builder().url(origin + path)
+                .header("Authorization", "Bearer ${tokens.accessToken}")
+                .header("Idempotency-Key", key)
+                .header("x-memento-device-id", headers.deviceId)
+                .header("x-memento-key-id", headers.keyId)
+                .header("x-memento-timestamp", headers.timestamp)
+                .header("x-memento-nonce", headers.nonce)
+                .header("x-memento-signature", headers.signature)
+                .post(bytes.toRequestBody(jsonMediaType)).build()
+            check(credentialStore.loadAuthTokens() == tokens && credentialStore.isDeviceRegistered())
+            httpClient.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (response.code != 202) throw parseError(response.code, raw)
+                check(credentialStore.loadAuthTokens() == tokens && credentialStore.isDeviceRegistered())
+                JSONObject(raw).getJSONObject("data")
+            }
+        }
+
+    suspend fun confirmReview(review: CleanupReview): OnlineFreeze {
+        check(com.memento.core.MementoFeatureFlags.ANDROID_CLEANUP_ENABLED)
+        val scope = with(review.scope) { LibraryScope(account, origin, device) }
+        val data = cleanupPost(scope, "/v1/android/cleanup/confirm", review.reviewId,
+            JSONObject().put("reviewId", review.reviewId).put("itemId", review.itemId)
+                .put("referenceId", review.referenceId).put("operation", review.action.name)
+                .put("expectedVersion", review.version).put("expectedObservationVersion", review.observationVersion))
+        check(data.getString("deviceId") == scope.scopeDevice && data.getString("reviewId") == review.reviewId &&
+            data.getString("serverOrigin") == scope.scopeOrigin && data.getString("itemId") == review.itemId &&
+            data.getString("operation") == review.action.name)
+        return OnlineFreeze(review, UUID.fromString(data.getString("operationId")).toString(),
+            data.getInt("expectedVersion"), Instant.parse(data.getString("expiresAt")))
+    }
+
+    suspend fun lookupReview(row: CleanupEntry): ReviewStatus {
+        val data = cleanupPost(row.owner, "/v1/android/cleanup/status", row.reviewId,
+            JSONObject().put("reviewId", row.reviewId).put("itemId", row.itemId)
+                .put("referenceId", row.referenceId).put("operation", row.action.name)
+                .put("expectedVersion", row.reviewedVersion).put("expectedObservationVersion", row.observationVersion))
+        val status = Confirmation.valueOf(data.getString("status"))
+        val id = if (data.has("operationId")) UUID.fromString(data.getString("operationId")).toString() else null
+        check(data.getString("deviceId") == row.owner.scopeDevice && data.getString("reviewId") == row.reviewId &&
+            data.getString("serverOrigin") == row.owner.scopeOrigin && data.getString("itemId") == row.itemId &&
+            data.getString("operation") == row.action.name && status != Confirmation.WAITING &&
+            data.getInt("expectedVersion") == if (id == null) row.reviewedVersion else row.frozenVersion)
+        return ReviewStatus(status, id, if (data.has("expiresAt")) Instant.parse(data.getString("expiresAt")).toEpochMilli() else null)
+    }
+
+    suspend fun uploadReceipt(entry: CleanupEntry) {
+        check(entry.delivery == Delivery.QUEUED)
+        val id = requireNotNull(entry.receiptId)
+        val data = cleanupPost(entry.owner, "/v1/android/cleanup/receipt", id,
+            JSONObject().put("operationId", entry.operationId).put("receiptId", id)
+                .put("itemId", entry.itemId).put("operation", entry.action.name)
+                .put("expectedVersion", entry.frozenVersion).put("outcome", requireNotNull(entry.outcome).name))
+        check(data.getString("operationId") == entry.operationId && data.getString("receiptId") == id)
+    }
 
     suspend fun login(baseUrl: String, email: String, password: String): Result<AuthLoginResponse> =
         withContext(Dispatchers.IO) {

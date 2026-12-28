@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 3fbd7668c27e8c44
+// Contract hash: abffd900e81984c0
 namespace Memento.Generated;
 
 public enum Platform
@@ -169,6 +169,69 @@ public sealed record EmailDto(
 public sealed record SessionListDto(
     SessionDto[] data
 );
+public sealed record AndroidStatusDto(
+    string serverOrigin,
+    string itemId,
+    string operation,
+    int expectedVersion,
+    string deviceId,
+    string reviewId,
+    string status,
+    string? operationId = null,
+    string? expiresAt = null
+);
+
+public sealed record AndroidStatusEnvelope(
+    AndroidStatusDto data,
+    string requestId
+);
+
+public sealed record AndroidConfirmationRequest(
+    string serverOrigin,
+    string itemId,
+    string operation,
+    int expectedVersion,
+    string referenceId,
+    int expectedObservationVersion,
+    string reviewId
+);
+
+public sealed record AndroidFreezeDto(
+    string serverOrigin,
+    string itemId,
+    string operation,
+    int expectedVersion,
+    string operationId,
+    string deviceId,
+    string reviewId,
+    string expiresAt
+);
+
+public sealed record AndroidReceiptRequest(
+    string serverOrigin,
+    string itemId,
+    string operation,
+    int expectedVersion,
+    string operationId,
+    string receiptId,
+    string outcome
+);
+
+public sealed record AndroidDeliveryDto(
+    string operationId,
+    string receiptId
+);
+
+public sealed record AndroidFreezeEnvelope(
+    AndroidFreezeDto data,
+    string requestId
+);
+
+public sealed record AndroidDeliveryEnvelope(
+    AndroidDeliveryDto data,
+    string requestId
+);
+
 public sealed record LifecycleItemDto(
     string itemId,
     int version,
@@ -447,7 +510,7 @@ public sealed class MementoAuthClient(IMementoAuthTransport transport) {
 
 public static class MementoApiContract
 {
-    public const string ContractHash = "3fbd7668c27e8c44";
+    public const string ContractHash = "abffd900e81984c0";
     public const string DeviceSignatureProtocol = "memento-device-signature-v1";
     public const int DeviceClockSkewMs = 300000;
     public static readonly string[] Operations =
@@ -488,6 +551,9 @@ public static class MementoApiContract
         "listOpenLifecycleReviews",
         "createCleanupBatch",
         "getCleanupBatch",
+        "lookupAndroidCleanup",
+        "confirmAndroidCleanup",
+        "recordAndroidReceipt",
         "confirmCleanup",
         "skipCleanupItem",
         "restoreOperation",

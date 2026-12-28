@@ -47,6 +47,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 
 data class MementoUiState(
+    val cleanupResults: List<com.memento.data.db.CleanupEntry> = emptyList(),
     val isLoading: Boolean = true,
     val showOpeningOverlay: Boolean = true,
     val openingReplayKey: Int = 0,
@@ -97,6 +98,7 @@ class MementoViewModel(
     val repository = MediaRepository(db)
     val credentials = SecureCredentialStore(application)
     val backendClient = MementoBackendClient(credentials)
+    internal val cleanup = CleanupReviewCoordinator(application, db, repository, credentials, backendClient)
     val syncCoordinator = SyncCoordinator(db, credentials, backendClient)
     private val selected = com.memento.media.SelectedMediaSource(application, checkNotNull(db.storageName))
 
@@ -133,6 +135,11 @@ class MementoViewModel(
     )
 
     init {
+        viewModelScope.launch {
+            db.cleanupJournal().observe().collect { rows ->
+                _uiState.update { it.copy(cleanupResults = rows.distinctBy { row -> row.itemId }) }
+            }
+        }
         viewModelScope.launch {
             val savedTokens = credentials.loadAuthTokens()
             if (savedTokens != null && !credentials.isDeviceRegistered()) {

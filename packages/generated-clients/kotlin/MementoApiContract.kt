@@ -1,5 +1,5 @@
 // AUTO-GENERATED FROM packages/contracts — DO NOT EDIT BY HAND.
-// Contract hash: 3fbd7668c27e8c44
+// Contract hash: abffd900e81984c0
 package com.memento.generated
 
 enum class Platform {
@@ -156,6 +156,69 @@ data class EmailDto(
 data class SessionListDto(
     val data: List<SessionDto>
 )
+data class AndroidStatusDto(
+    val serverOrigin: String,
+    val itemId: String,
+    val operation: String,
+    val expectedVersion: Int,
+    val operationId: String? = null,
+    val deviceId: String,
+    val reviewId: String,
+    val expiresAt: String? = null,
+    val status: String
+)
+
+data class AndroidStatusEnvelope(
+    val data: AndroidStatusDto,
+    val requestId: String
+)
+
+data class AndroidConfirmationRequest(
+    val serverOrigin: String,
+    val itemId: String,
+    val operation: String,
+    val expectedVersion: Int,
+    val referenceId: String,
+    val expectedObservationVersion: Int,
+    val reviewId: String
+)
+
+data class AndroidFreezeDto(
+    val serverOrigin: String,
+    val itemId: String,
+    val operation: String,
+    val expectedVersion: Int,
+    val operationId: String,
+    val deviceId: String,
+    val reviewId: String,
+    val expiresAt: String
+)
+
+data class AndroidReceiptRequest(
+    val serverOrigin: String,
+    val itemId: String,
+    val operation: String,
+    val expectedVersion: Int,
+    val operationId: String,
+    val receiptId: String,
+    val outcome: String
+)
+
+data class AndroidDeliveryDto(
+    val operationId: String,
+    val receiptId: String
+)
+
+data class AndroidFreezeEnvelope(
+    val data: AndroidFreezeDto,
+    val requestId: String
+)
+
+data class AndroidDeliveryEnvelope(
+    val data: AndroidDeliveryDto,
+    val requestId: String
+)
+
 data class LifecycleItemDto(
     val itemId: String,
     val version: Int,
@@ -433,7 +496,7 @@ class MementoAuthClient(private val transport: MementoAuthTransport) {
 }
 
 object MementoApiContract {
-    const val CONTRACT_HASH = "3fbd7668c27e8c44"
+    const val CONTRACT_HASH = "abffd900e81984c0"
     const val DEVICE_SIGNATURE_PROTOCOL = "memento-device-signature-v1"
     const val DEVICE_CLOCK_SKEW_MS = 300000
     val OPERATIONS: List<String> = listOf(
@@ -473,6 +536,9 @@ object MementoApiContract {
         "listOpenLifecycleReviews",
         "createCleanupBatch",
         "getCleanupBatch",
+        "lookupAndroidCleanup",
+        "confirmAndroidCleanup",
+        "recordAndroidReceipt",
         "confirmCleanup",
         "skipCleanupItem",
         "restoreOperation",

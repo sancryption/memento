@@ -120,17 +120,21 @@ export function confirmWindowsCleanup(db: PoolClient, userId: string, batchId: s
       operations.push({ operationId: commandId, commandId, itemId: item.itemId, deviceId: sessionDeviceId,
         expectedVersion: version, expiresAt, status: 'CREATED' });
     }
-    await db.query(`UPDATE "CleanupBatch" b SET "confirmedAt"=coalesce("confirmedAt",clock_timestamp()),
-      ("totalCount","totalBytes","unknownSizeCount")=(
-        SELECT count(*)::int,coalesce(sum(m."byteSize"),0)::bigint,
-          count(*) FILTER (WHERE m."byteSize" IS NULL)::int
-        FROM "CleanupItem" i JOIN "MediaItem" m ON m."userId"=i."userId" AND m.id=i."mediaItemId"
-        WHERE i."userId"=b."userId" AND i."batchId"=b.id AND i.decision IS NULL AND i."expectedVersion"=m.version)
-      WHERE b."userId"=$1 AND b.id=$2`, [userId, batchId]);
-    await db.query(`UPDATE "CleanupBatch" SET status='CONFIRMED'
-      WHERE "userId"=$1 AND id=$2 AND status='OPEN' AND "totalCount"=0`, [userId, batchId]);
+    await refreshConfirmedBatch(db, userId, batchId);
     return { confirmationId, batchId, operations };
   });
+}
+
+export async function refreshConfirmedBatch(db: PoolClient, userId: string, batchId: string) {
+  await db.query(`UPDATE "CleanupBatch" b SET "confirmedAt"=coalesce("confirmedAt",clock_timestamp()),
+    ("totalCount","totalBytes","unknownSizeCount")=(
+      SELECT count(*)::int,coalesce(sum(m."byteSize"),0)::bigint,
+        count(*) FILTER (WHERE m."byteSize" IS NULL)::int
+      FROM "CleanupItem" i JOIN "MediaItem" m ON m."userId"=i."userId" AND m.id=i."mediaItemId"
+      WHERE i."userId"=b."userId" AND i."batchId"=b.id AND i.decision IS NULL AND i."expectedVersion"=m.version)
+    WHERE b."userId"=$1 AND b.id=$2`, [userId, batchId]);
+  await db.query(`UPDATE "CleanupBatch" SET status='CONFIRMED'
+    WHERE "userId"=$1 AND id=$2 AND status='OPEN' AND "totalCount"=0`, [userId, batchId]);
 }
 
 export async function applyWindowsTrashResult(db: PoolClient, userId: string, itemId: string,

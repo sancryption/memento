@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { AuthService } from '@memento/auth';
 import { LocalSecretDelivery } from '@memento/auth/delivery';
 import { issueAccessToken, tokenHash } from '@memento/auth/tokens';
-import { CommandStore, DeviceStore, canonicalCommand, canonicalDeviceRequest, registrationProof } from '@memento/devices';
+import { freezeAndroid, CommandStore, DeviceStore, canonicalCommand, canonicalDeviceRequest, registrationProof } from '@memento/devices';
 import { LifecycleStore } from '@memento/scheduler';
 import { SyncCursor, SyncStore } from '@memento/sync';
 import { buildApp } from '../../dist/app.js';
@@ -216,6 +216,94 @@ test('device identity and reconnect are transactional and tenant scoped', { skip
     assert.equal((await signed('GET', `${pull}?cursor=${origin}`)).json().data.observations, undefined);
   });
 
+  if (process.env.MEMENTO_INTEROP_EMULATOR === 'emulator-5580') {
+    await t.test('Android Room signs, retries and acknowledges through the API', async () => {
+      const { createServer } = await import('node:http');
+      const { execFile } = await import('node:child_process');
+      const { promisify } = await import('node:util');
+      const adb = (...args) => promisify(execFile)('adb', ['-s', 'emulator-5580', ...args], { timeout: 90000 });
+      const principal = await session();
+      const run = randomUUID();
+      const previous = process.env.AUTH_ISSUER;
+      const serverOrigin = 'http://127.0.0.1:19583';
+      const receipts = [];
+      const seed = async (androidDeviceId) => {
+        const owner = principal;
+        const batchId = randomUUID();
+        const expiredItemId = randomUUID();
+        await admin.query(`INSERT INTO "CleanupBatch" (id,"userId","deviceId","reviewDate","totalCount")
+          VALUES ($1,$2,$3,current_date,1)`, [batchId, owner.userId, androidDeviceId]);
+        await admin.query(`INSERT INTO "MediaItem" (id,"userId","mediaType","contentIdentity",state,version,"expiresAt")
+          VALUES ($1,$2,'IMAGE','observation:' || $1::uuid::text,'AWAITING_USER_REVIEW',3,clock_timestamp()-interval '1 minute')`,
+        [expiredItemId, owner.userId]);
+        await admin.query(`INSERT INTO "MediaLocation" ("userId","mediaItemId","deviceId","locatorType","identityToken",availability,version)
+          VALUES ($1,$2,$3,'OBSERVATION_ID',$2::uuid::text,'AVAILABLE',1)`, [owner.userId, expiredItemId, androidDeviceId]);
+        await admin.query(`INSERT INTO "CleanupItem" ("userId","batchId","mediaItemId","expectedVersion")
+          VALUES ($1,$2,$3,3)`, [owner.userId, batchId, expiredItemId]);
+        const review = { serverOrigin, reviewId: randomUUID(), referenceId: batchId, itemId: expiredItemId,
+          operation: 'TRASH', expectedVersion: 3, expectedObservationVersion: 1 };
+        await devices.transaction(owner.userId,
+          (db) => freezeAndroid(db, owner.userId, androidDeviceId, randomUUID(), review));
+        return review;
+      };
+      const bridge = createServer(async (req, res) => {
+        try {
+          if (req.url === `/${run}/session`) {
+            const { exp } = JSON.parse(Buffer.from(principal.token.split('.')[1], 'base64url'));
+            res.end(JSON.stringify({ token: principal.token, userId: principal.userId,
+              refreshToken: principal.refreshToken, expiresAt: new Date(exp * 1000).toISOString() }));
+            return;
+          }
+          if (req.url.startsWith(`/${run}/`)) {
+            res.end(JSON.stringify(await seed(req.url.split('/').at(-1))));
+            return;
+          }
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          const payload = chunks.length ? Buffer.concat(chunks) : undefined;
+          const response = await app.inject({ method: req.method, url: req.url, headers: req.headers, payload });
+          if (req.url === '/v1/android/cleanup/receipt' && response.statusCode === 202) {
+            receipts.push({ body: JSON.parse(payload), nonce: req.headers['x-memento-nonce'] });
+            if (receipts.length === 1) return res.destroy();
+          }
+          res.writeHead(response.statusCode, { 'content-type': 'application/json' });
+          res.end(response.body);
+        } catch { res.writeHead(500).end(); }
+      });
+      await new Promise((resolve, reject) => bridge.once('error', reject).listen(19583, '127.0.0.1', resolve));
+      try {
+        process.env.AUTH_ISSUER = serverOrigin;
+        await adb('reverse', '--no-rebind', 'tcp:19583', 'tcp:19583');
+        try {
+          const { stdout } = await adb('shell', 'am', 'instrument', '-w', '-e', 'interop', run, '-e', 'class',
+            'com.memento.data.ReceiptInteropTest', 'com.memento.data.test/androidx.test.runner.AndroidJUnitRunner');
+          assert.match(stdout, /OK \(1 test\)/, stdout);
+        } finally {
+          await adb('reverse', '--remove', 'tcp:19583');
+        }
+        assert.equal(receipts.length, 2);
+        assert.deepEqual(receipts[0].body, receipts[1].body);
+        assert.notEqual(receipts[0].nonce, receipts[1].nonce);
+        assert.deepEqual(Object.keys(receipts[0].body).sort(),
+          ['expectedVersion', 'itemId', 'operation', 'operationId', 'outcome', 'receiptId', 'serverOrigin']);
+        const { operationId, receiptId } = receipts[0].body;
+        const result = await admin.query(`SELECT o.status, o."failureCode", r.result
+          FROM "CleanupOperation" o JOIN "DeviceRequestReceipt" r
+            ON r."userId"=o."userId" AND r.scope='android-receipt:' || o."deviceId"::text
+          WHERE o."userId"=$1 AND o.id=$2 AND r."idempotencyKey"=$3`,
+        [principal.userId, operationId, receiptId]);
+        assert.deepEqual(result.rows, [{ status: 'FAILED', failureCode: 'UNAVAILABLE',
+          result: { operationId, receiptId } }]);
+        assert.equal((await admin.query('SELECT 1 FROM "DeviceCommand" WHERE "userId"=$1',
+          [principal.userId])).rowCount, 0);
+      } finally {
+        bridge.close();
+        if (previous === undefined) delete process.env.AUTH_ISSUER;
+        else process.env.AUTH_ISSUER = previous;
+      }
+    });
+  }
+
   await t.test('Android observations enforce auth, signatures, tenant isolation, idempotency, lifecycle sync and cleanup safety gates', async () => {
     const androidPair = generateKeyPairSync('ed25519');
     const androidKeyId = 'android-1';
@@ -338,8 +426,103 @@ test('device identity and reconnect are transactional and tenant scoped', { skip
     assert.equal(confirmAttempt.json().error.code, 'CLEANUP_UNSUPPORTED');
     await admin.query(`UPDATE "Device" SET capabilities='["detection"]' WHERE id=$1`, [androidDeviceId]);
 
+    const serverOrigin = 'https://android-test.invalid';
+    const review = { serverOrigin, reviewId: randomUUID(), referenceId: batchId, itemId: expiredItemId,
+      operation: 'TRASH', expectedVersion: 3, expectedObservationVersion: 1 };
+    const confirmPath = '/v1/android/cleanup/confirm';
+    const savedIssuer = process.env.AUTH_ISSUER;
+    process.env.AUTH_ISSUER = serverOrigin;
+    try {
+      const unsupported = { ...review, reviewId: randomUUID() };
+      assert.equal((await signedAndroid('POST', confirmPath, unsupported, { key: unsupported.reviewId })).json().error.code,
+        'CLEANUP_UNSUPPORTED');
+      assert.equal((await signedAndroid('POST', confirmPath, { ...review, serverOrigin: 'https://other.invalid' },
+        { key: review.reviewId })).statusCode, 403);
+      const freeze = (input, account = owner.userId, phone = androidDeviceId) => devices.transaction(account,
+        (db) => freezeAndroid(db, account, phone, randomUUID(), input));
+      await assert.rejects(freeze(review, foreign.userId));
+      await assert.rejects(freeze(review, owner.userId, deviceId));
+      await assert.rejects(freeze({ ...review, expectedVersion: 2 }));
+      await assert.rejects(freeze({ ...review, expectedObservationVersion: 2 }));
+      await assert.rejects(freeze({ ...review, operation: 'RESTORE' }));
+      await admin.query('UPDATE "MediaItem" SET protected=true WHERE id=$1', [expiredItemId]);
+      await assert.rejects(freeze(review), { code: 'STALE_VERSION' });
+      await admin.query('UPDATE "MediaItem" SET protected=false WHERE id=$1', [expiredItemId]);
+      const lookup = (body = review) => signedAndroid('POST', '/v1/android/cleanup/status', body, { key: body.reviewId });
+      assert.equal((await lookup(unsupported)).json().data.status, 'REJECTED');
+      assert.equal((await lookup()).json().data.status, 'UNKNOWN');
+      const frozen = await freeze(review);
+      const replay = await signedAndroid('POST', confirmPath, review, { key: review.reviewId });
+      assert.deepEqual(replay.json().data, frozen);
+      assert.equal((await signedAndroid('POST', '/v1/android/cleanup/status', review,
+        { principal: foreign, key: review.reviewId })).statusCode, 404);
+      assert.deepEqual((await lookup()).json().data, { ...frozen, status: 'ACCEPTED' });
+      assert.equal((await lookup({ ...review, referenceId: randomUUID() })).statusCode, 409);
+      assert.equal((await lookup()).json().data.operationId, frozen.operationId);
+      assert.deepEqual(await freeze(review), frozen);
+      await admin.query(`UPDATE "DeviceRequestReceipt" SET result=jsonb_set(result,'{expiresAt}',to_jsonb(now()-interval '1 minute'))
+        WHERE "userId"=$1 AND "idempotencyKey"=$2`, [owner.userId, review.reviewId]);
+      assert.equal((await lookup()).json().data.status, 'EXPIRED');
+      assert.equal(frozen.expectedVersion, 4);
+      await assert.rejects(freeze({ ...review, reviewId: randomUUID() }));
+      assert.equal((await admin.query('SELECT state FROM "MediaItem" WHERE id=$1', [expiredItemId])).rows[0].state,
+        'USER_CONFIRMED');
+      assert.equal((await admin.query('SELECT 1 FROM "DeviceCommand" WHERE "deviceId"=$1', [androidDeviceId])).rowCount, 0);
+      const receipt = { serverOrigin, operationId: frozen.operationId, receiptId: randomUUID(), itemId: expiredItemId,
+        operation: 'TRASH', expectedVersion: 4, outcome: 'UNCERTAIN' };
+      const send = (input) => signedAndroid('POST', '/v1/android/cleanup/receipt', input, { key: input.receiptId });
+      assert.equal((await signedAndroid('POST', '/v1/android/cleanup/receipt', receipt,
+        { key: receipt.receiptId, signature: randomBytes(64).toString('base64url') })).json().error.code, 'INVALID_SIGNATURE');
+      assert.equal((await send({ ...receipt, outcome: 'SUCCEEDED' })).statusCode, 400);
+      assert.equal((await send({ ...receipt, expectedVersion: 3 })).statusCode, 409);
+      assert.equal((await send({ ...receipt, uri: 'content://synthetic' })).statusCode, 400);
+      assert.equal((await send(receipt)).statusCode, 202);
+      assert.equal((await lookup()).json().data.status, 'UNCERTAIN');
+      assert.equal((await send(receipt)).json().data.receiptId, receipt.receiptId);
+      assert.equal((await send({ ...receipt, outcome: 'CANCELLED' })).statusCode, 409);
+      assert.equal((await admin.query('SELECT "failureCode" FROM "CleanupOperation" WHERE id=$1',
+        [frozen.operationId])).rows[0].failureCode, 'UNCERTAIN');
+      // Synthetic metadata only. An existing trash receipt is a prerequisite for a new restore freeze.
+      const source = randomUUID();
+      const trashed = randomUUID();
+      await admin.query(`INSERT INTO "MediaItem" (id,"userId","mediaType","contentIdentity",state,version)
+        VALUES ($1,$2,'IMAGE','observation:' || $1::uuid::text,'TRASHED',6)`, [trashed, owner.userId]);
+      await admin.query(`INSERT INTO "MediaLocation"
+        ("userId","mediaItemId","deviceId","locatorType","identityToken",availability,version)
+        VALUES ($1,$2,$3,'OBSERVATION_ID',$2::uuid::text,'AVAILABLE',1)`, [owner.userId, trashed, androidDeviceId]);
+      await admin.query(`INSERT INTO "CleanupOperation"
+        (id,"userId","mediaItemId","deviceId",type,status,"idempotencyKey","expectedVersion")
+        VALUES ($1,$2,$3,$4,'TRASH','SUCCEEDED',$1::uuid::text,4)`, [source, owner.userId, trashed, androidDeviceId]);
+      const restore = { ...review, reviewId: randomUUID(), operation: 'RESTORE', itemId: trashed,
+        expectedVersion: 6, referenceId: source };
+      await assert.rejects(freeze(restore), { code: 'STALE_VERSION' });
+      await admin.query(`INSERT INTO "TrashItem" ("userId","deviceId","operationId","trashedAt","restoreAvailable")
+        VALUES ($1,$2,$3,clock_timestamp(),true)`, [owner.userId, androidDeviceId, source]);
+      const restoring = await freeze(restore);
+      assert.equal(restoring.expectedVersion, 6);
+      assert.deepEqual(await freeze(restore), restoring);
+      await assert.rejects(freeze({ ...restore, reviewId: randomUUID() }), { code: 'STALE_VERSION' });
+      assert.equal((await send({ ...receipt, receiptId: randomUUID(), operationId: restoring.operationId,
+        itemId: trashed, operation: 'RESTORE', expectedVersion: 6, outcome: 'UNAVAILABLE' })).statusCode, 202);
+      assert.equal((await lookup(restore)).json().data.status, 'CLOSED');
+      assert.equal((await admin.query('SELECT state FROM "MediaItem" WHERE id=$1', [trashed])).rows[0].state,
+        'TRASHED');
+      assert.equal((await admin.query('SELECT 1 FROM "DeviceCommand" WHERE "deviceId"=$1', [androidDeviceId])).rowCount, 0);
+    } finally {
+      if (savedIssuer === undefined) delete process.env.AUTH_ISSUER;
+      else process.env.AUTH_ISSUER = savedIssuer;
+    }
+
     // Revoked Android device must reject further observation pushes.
     assert.equal((await call(owner, 'POST', `/v1/devices/${androidDeviceId}/revoke`, { reason: 'REMOVED' })).statusCode, 200);
+    assert.equal((await signedAndroid('POST', confirmPath, review, { principal: owner, key: review.reviewId }))
+      .json().error.code, 'DEVICE_REVOKED');
+    assert.equal((await signedAndroid('POST', '/v1/android/cleanup/status', review,
+      { principal: owner, key: review.reviewId })).json().error.code, 'DEVICE_REVOKED');
+    const revokedReceipt = { serverOrigin, operationId: randomUUID(), receiptId: randomUUID(),
+      itemId: expiredItemId, operation: 'TRASH', expectedVersion: 4, outcome: 'UNCERTAIN' };
+    assert.equal((await signedAndroid('POST', '/v1/android/cleanup/receipt', revokedReceipt,
+      { principal: owner, key: revokedReceipt.receiptId })).json().error.code, 'DEVICE_REVOKED');
     const revokedPush = await signedAndroid('POST', push, {
       observations: [{ ...initial, itemId: randomUUID(), clientEventId: randomUUID(), idempotencyKey: randomUUID() }],
     }, { principal: owner });

@@ -507,6 +507,84 @@ paths:
                 $ref: './lifecycle-dtos.json#/$defs/LifecycleReviewEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
+  /android/cleanup/status:
+    post:
+      operationId: lookupAndroidCleanup
+      description: Signed read by immutable confirmation key. Returns frozen version when known and reviewed version otherwise. No freeze or deadline renewal.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SigningDeviceId'
+        - $ref: '#/components/parameters/DeviceKeyId'
+        - $ref: '#/components/parameters/DeviceTimestamp'
+        - $ref: '#/components/parameters/DeviceNonce'
+        - $ref: '#/components/parameters/DeviceSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './lifecycle-dtos.json#/$defs/AndroidConfirmationRequest'
+      responses:
+        '202':
+          description: Current metadata only. Never grants approval.
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/AndroidStatusEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /android/cleanup/confirm:
+    post:
+      operationId: confirmAndroidCleanup
+      description: Signed single-item metadata freeze only. referenceId identifies the review batch for TRASH or verified trash operation for RESTORE. reviewId binds the immutable local evidence. Disabled until qualification. Replays never renew acceptance.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SigningDeviceId'
+        - $ref: '#/components/parameters/DeviceKeyId'
+        - $ref: '#/components/parameters/DeviceTimestamp'
+        - $ref: '#/components/parameters/DeviceNonce'
+        - $ref: '#/components/parameters/DeviceSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './lifecycle-dtos.json#/$defs/AndroidConfirmationRequest'
+      responses:
+        '202':
+          description: Metadata persisted.
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/AndroidFreezeEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /android/cleanup/receipt:
+    post:
+      operationId: recordAndroidReceipt
+      description: Signed non-success evidence only. Delivery never authorizes execution or proves a file change.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/SigningDeviceId'
+        - $ref: '#/components/parameters/DeviceKeyId'
+        - $ref: '#/components/parameters/DeviceTimestamp'
+        - $ref: '#/components/parameters/DeviceNonce'
+        - $ref: '#/components/parameters/DeviceSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './lifecycle-dtos.json#/$defs/AndroidReceiptRequest'
+      responses:
+        '202':
+          description: Metadata persisted.
+          content:
+            application/json:
+              schema:
+                $ref: './lifecycle-dtos.json#/$defs/AndroidDeliveryEnvelope'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /cleanup-batches/{id}/confirm:
     post:
       operationId: confirmCleanup

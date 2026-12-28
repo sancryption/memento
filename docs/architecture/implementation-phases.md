@@ -11,7 +11,7 @@ The 20 December 2026 production architecture defines product behavior. The owner
 | 5 | Windows detection, stable identity, protected paths, local persistence and scheduler | Implementation verified. Release sign-off is open for the [Windows release matrix](phase-5-windows-release-readiness.md). |
 | 6 | Windows calendar, explicit cleanup review, Recycle Bin trash and restore, receipts | Technical implementation complete with documented verification conditions (live cleanup remains disabled; UI, live activation, and OS-setting/environmental checks open) |
 | 7 | Android MediaStore/SAF observation, Room and WorkManager, permission and delay states | Planned |
-| 8 | Android review, system approval, recoverable trash and restore, receipts | Planned |
+| 8 | Android review, system approval, recoverable trash and restore, receipts | [Fail-closed safety foundation implemented](phase-8-android-cleanup-plan.md). Platform trash and restore unavailable. Qualification and rollout approval remain open. |
 | 9 | Web metadata dashboard, authentication, review, device and audit journeys | Planned |
 | 10 | In-app, Windows and Android local notifications; durable delivery records, SSE while connected; command hardening | Planned |
 | 11 | Optional client-encrypted local vault in an operator or user-provided directory; backup, recovery and deletion scopes | Planned |

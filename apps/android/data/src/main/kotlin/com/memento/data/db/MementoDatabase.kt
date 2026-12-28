@@ -8,7 +8,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 /**
- * Authoritative local Room persistence for Memento Android (Phase 7).
+ * Authoritative local Room persistence for Memento Android.
  * Schema is exported (`exportSchema = true`) for explicit reviewed migrations.
  * Destructive migration fallback is intentionally forbidden in production to preserve user data.
  */
@@ -20,11 +20,14 @@ import androidx.room.RoomDatabase
         InboxEventEntity::class,
         ObservationCheckpointEntity::class,
         AppPreferenceEntity::class,
+        CleanupEntry::class,
     ],
-    version = 2,
+    version = 4,
+    autoMigrations = [androidx.room.AutoMigration(from = 2, to = 3), androidx.room.AutoMigration(from = 3, to = 4)],
     exportSchema = true,
 )
 abstract class MementoDatabase : RoomDatabase() {
+    abstract fun cleanupJournal(): CleanupJournal
     abstract fun observedMediaDao(): ObservedMediaDao
     abstract fun deviceStateDao(): DeviceStateDao
     abstract fun syncOutboxDao(): SyncOutboxDao
@@ -74,7 +77,7 @@ abstract class MementoDatabase : RoomDatabase() {
                 "$prefix$column IS NOT ${android.database.DatabaseUtils.sqlEscapeString(value)}"
             }
             for (table in listOf("observed_media", "device_state", "sync_outbox", "inbox_events",
-                "observation_checkpoints", "app_preferences")) {
+                "observation_checkpoints", "app_preferences", "cleanup_journal")) {
                 db.query("SELECT 1 FROM $table WHERE ${mismatch("")} LIMIT 1").use {
                     check(!it.moveToFirst()) { "Library ownership mismatch. Access blocked." }
                 }
