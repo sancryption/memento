@@ -106,8 +106,12 @@ export function registerDeviceRoutes(app: FastifyInstance, auth: AuthService, st
         done(Object.assign(new Error('INVALID_REQUEST'), { statusCode: 400 }));
       }
     });
-    router.setErrorHandler((error, request, reply) => deviceError(request, reply,
-      error.statusCode && error.statusCode < 500 ? new DeviceProtocolError('INVALID_REQUEST', error.statusCode) : error));
+    router.setErrorHandler((error, request, reply) => {
+      const statusCode = error instanceof Error && 'statusCode' in error ? error.statusCode : undefined;
+      return deviceError(request, reply,
+        typeof statusCode === 'number' && statusCode > 0 && statusCode < 500
+          ? new DeviceProtocolError('INVALID_REQUEST', statusCode) : error);
+    });
 
     router.addHook('onRequest', async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
