@@ -25,6 +25,7 @@ data class DiscoveredMediaRecord(
     val dateAddedEpochMs: Long,
     val dateModifiedEpochMs: Long,
     val generationModified: Long?,
+    val generationAdded: Long? = null,
 )
 
 data class VolumeDiscoveryResult(
@@ -34,6 +35,7 @@ data class VolumeDiscoveryResult(
     val highestDateModifiedSeconds: Long,
     val available: Boolean,
     val errorCode: String? = null,
+    val providerVersion: String? = null,
 )
 
 data class MediaDiscoveryBatch(
@@ -56,6 +58,7 @@ class MediaStoreObserver(private val context: Context) {
     suspend fun discover(
         volumeCheckpoints: Map<String, Pair<Long, Long>>, // volumeName -> (lastGen, lastDateModSec)
         forceFullReconciliation: Boolean = false,
+        versions: Map<String, String?> = emptyMap(),
     ): MediaDiscoveryBatch = withContext(Dispatchers.IO) {
         val permissions = MediaPermissionInspector.inspect(context)
         if (!permissions.canQueryImages && !permissions.canQueryVideos) {
@@ -88,7 +91,7 @@ class MediaStoreObserver(private val context: Context) {
             val before = runCatching {
                 MediaStore.getVersion(context, volume) to MediaStore.getGeneration(context, volume)
             }.getOrNull()
-            val checkpoint = if (forceFullReconciliation || before == null || before.second < previous.first)
+            val checkpoint = if (forceFullReconciliation || before == null || before.first != versions[volume] || before.second < previous.first)
                 0L to 0L else previous
             val volumeRecords = mutableListOf<DiscoveredMediaRecord>()
             var highestGen = checkpoint.first
@@ -144,7 +147,8 @@ class MediaStoreObserver(private val context: Context) {
                 VolumeDiscoveryResult(
                     volumeName = volume,
                     records = volumeRecords,
-                    highestGenerationModified = highestGen,
+                    highestGenerationModified = before?.second ?: highestGen,
+                    providerVersion = before?.first,
                     highestDateModifiedSeconds = highestDateMod,
                     available = volumeAvailable,
                     errorCode = errorCode,
@@ -180,7 +184,7 @@ class MediaStoreObserver(private val context: Context) {
         }
     }
 
-    private fun queryCollection(
+    internal fun queryCollection(
         collectionUri: Uri,
         volumeName: String,
         mediaType: MediaType,
@@ -219,7 +223,11 @@ class MediaStoreObserver(private val context: Context) {
             resolver.query(
                 collectionUri,
                 projection,
-                selection,
+                listOfNotNull(
+                    selection,
+                    "${MediaStore.MediaColumns.IS_PENDING} = 0",
+                    "${MediaStore.MediaColumns.IS_TRASHED} = 0",
+                ).joinToString(" AND "),
                 selectionArgs,
                 "${MediaStore.MediaColumns.DATE_ADDED} DESC",
             )?.use { cursor ->
@@ -300,6 +308,7 @@ class MediaStoreObserver(private val context: Context) {
                             dateAddedEpochMs = dateAddedSec * 1000L,
                             dateModifiedEpochMs = dateModifiedSec * 1000L,
                             generationModified = genMod,
+                            generationAdded = cursor.getLong(addedGeneration),
                         ),
                     )
                 }

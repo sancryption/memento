@@ -40,6 +40,56 @@ class RoomPersistenceIntegrationTest {
     private lateinit var repository: MediaRepository
 
     @Test
+    fun captureBaselineBurstAndOfflineDecisionSurviveReopen() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "capture-${UUID.randomUUID()}.db"
+        migrationHelper.createDatabase(name, 4).close()
+        fun open() = Room.databaseBuilder(context, MementoDatabase::class.java, name).build()
+        suspend fun withStore(block: suspend (MementoDatabase) -> Unit) {
+            val store = open()
+            try { block(store) } finally { store.close() }
+        }
+        fun row(n: Long) = IncomingObservation(UUID.randomUUID().toString(), "token-$n",
+            "content://test/$n", "test", n, "fixture.png", "image/png", MediaType.IMAGE,
+            1, 1, 1, null, null, n * 1000, n * 1000, n, n)
+        val old = row(1)
+        val burst = listOf(row(2), row(3))
+        val cp = VolumeCheckpointInput("test", 1, 1, PermissionAccessLevel.FULL_ACCESS, true, null, "v1")
+        suspend fun MediaRepository.pending() =
+            com.memento.domain.LibraryProjector.intakeQueue(observeMediaItems().first())
+        try {
+            withStore { store ->
+                val repo = MediaRepository(store)
+                repo.applyReconciliation(listOf(old), listOf(cp), null, "UTC")
+                assertTrue(repo.pending().isEmpty())
+                repeat(2) {
+                    repo.applyReconciliation(burst + old, listOf(cp.copy(lastGenerationModified = 3)), null, "UTC")
+                }
+                assertEquals(burst.map { it.itemId }, repo.pending().map { it.id })
+                val first = repo.pending().first()
+                suspend fun save() = repo.assignExpiration(first.id, ExpirationPreset.SEVEN_DAYS,
+                    "UTC", expectedVersion = first.lifecycleVersion)
+                assertEquals(SyncStatus.PENDING_SYNC, save().getOrThrow().syncStatus)
+                assertTrue(save().isFailure)
+                assertEquals(burst.last().itemId, repo.pending().single().id)
+                repo.applyReconciliation(listOf(row(4)), listOf(cp.copy(lastGenerationModified = 4,
+                    providerVersion = "v2")), null, "UTC")
+                assertEquals(burst.last().itemId, repo.pending().single().id)
+            }
+            withStore { store ->
+                val repo = MediaRepository(store)
+                assertEquals(burst.last().itemId, repo.pending().single().id)
+                val saved = repo.observeMediaItems().first().single { it.id == burst.first().itemId }
+                assertEquals(SyncStatus.PENDING_SYNC, saved.syncStatus)
+                assertNotNull(saved.expiresAtEpochMs)
+                assertTrue(store.cleanupJournal().observe().first().isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun migrationFromThreeKeepsExistingUncertainReceipt() = runBlocking {
         val name = "journal-${UUID.randomUUID()}.db"
         migrationHelper.createDatabase(name, 3).use { old ->
@@ -168,7 +218,8 @@ class RoomPersistenceIntegrationTest {
         assertEquals("MISSING", old.availability)
         val fresh = checkNotNull(db.observedMediaDao().getById(replacement.itemId))
         assertFalse(fresh.keepForever)
-        assertTrue(fresh.isNewlyDetected)
+        // A reused coordinate without generation evidence is not a verified new capture.
+        assertFalse(fresh.isNewlyDetected)
         assertEquals("AWAITING_DECISION", fresh.lifecycleState)
         repository.applyReconciliation(listOf(replacement.copy(itemId = UUID.randomUUID().toString())),
             listOf(cp), setOf("provider-2"), "UTC")

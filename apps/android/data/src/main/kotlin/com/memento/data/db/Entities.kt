@@ -110,6 +110,7 @@ data class InboxEventEntity(
 
 @Entity(tableName = "observation_checkpoints", primaryKeys = ["scopeAccount", "scopeOrigin", "scopeDevice", "volumeName"])
 data class ObservationCheckpointEntity(
+    val providerVersion: String? = null,
     @Embedded val owner: LibraryScope,
     val volumeName: String,
     val lastGenerationModified: Long,

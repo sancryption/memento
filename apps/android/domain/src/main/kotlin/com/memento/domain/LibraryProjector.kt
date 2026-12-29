@@ -161,3 +161,16 @@ object LibraryProjector {
         return PreviewState.Available(selectedItem)
     }
 }
+
+/** Folder hints affect local wording only, never identity or eligibility. */
+fun MediaItem.captureLabel(): String {
+    val folder = relativePath.orEmpty().trimEnd('/').substringAfterLast('/')
+        .lowercase().filter { it.isLetter() }
+    return when {
+        mediaType == MediaType.IMAGE && folder == "screenshots" -> "Screenshot"
+        mediaType == MediaType.IMAGE && folder == "camera" -> "Camera photo"
+        mediaType == MediaType.VIDEO && folder in setOf("screenrecordings", "screenrecorder", "screenrecords") -> "Screen recording"
+        mediaType == MediaType.VIDEO -> "Video"
+        else -> "Image"
+    }
+}

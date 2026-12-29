@@ -22,8 +22,9 @@ import androidx.room.RoomDatabase
         AppPreferenceEntity::class,
         CleanupEntry::class,
     ],
-    version = 4,
-    autoMigrations = [androidx.room.AutoMigration(from = 2, to = 3), androidx.room.AutoMigration(from = 3, to = 4)],
+    version = 5,
+    autoMigrations = [androidx.room.AutoMigration(from = 2, to = 3), androidx.room.AutoMigration(from = 3, to = 4),
+        androidx.room.AutoMigration(from = 4, to = 5, spec = CaptureMigration::class)],
     exportSchema = true,
 )
 abstract class MementoDatabase : RoomDatabase() {
@@ -87,5 +88,12 @@ abstract class MementoDatabase : RoomDatabase() {
                 }
             }
         }
+    }
+}
+
+/** Legacy intake flags included the entire library. Preserve items and all decisions. */
+class CaptureMigration : androidx.room.migration.AutoMigrationSpec {
+    override fun onPostMigrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("UPDATE observed_media SET isNewlyDetected = 0 WHERE isNewlyDetected = 1")
     }
 }

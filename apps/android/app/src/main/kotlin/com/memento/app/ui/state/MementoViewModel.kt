@@ -1,6 +1,7 @@
 package com.memento.app.ui.state
 
 import android.app.Application
+import kotlinx.coroutines.flow.first
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -80,6 +81,7 @@ data class MementoUiState(
     val isSignedIn: Boolean = false,
     val signedInUserId: String? = null,
     val deviceRegistered: Boolean = false,
+    val captureReady: Boolean = false,
     val isReconciling: Boolean = false,
     val isSyncing: Boolean = false,
     val isAuthenticating: Boolean = false,
@@ -172,7 +174,7 @@ class MementoViewModel(
                 )
             }
 
-            reconcileMedia(forceFull = false)
+            reconcileMedia(forceFull = true)
             ReconciliationScheduler.schedulePeriodic(application)
         }
 
@@ -281,7 +283,8 @@ class MementoViewModel(
 
     fun refreshPermissionsAndReconcile(forceFull: Boolean = true) {
         val snapshot = MediaPermissionInspector.inspect(getApplication())
-        _uiState.update { it.copy(permissionSnapshot = snapshot) }
+        _uiState.update { it.copy(permissionSnapshot = snapshot, captureReady = false,
+                expirationTargetItem = it.expirationTargetItem?.takeUnless { item -> item.isNewlyDetected }) }
         reconcileMedia(forceFull = forceFull)
     }
 
@@ -296,9 +299,10 @@ class MementoViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isReconciling = true, errorMessage = null) }
             try {
-                val checkpoints = repository.getVolumeCheckpoints()
+                val checkpoints = repository.scanCheckpoints()
                 val batch = mediaObserver.discover(
-                    volumeCheckpoints = checkpoints,
+                    volumeCheckpoints = checkpoints.mapValues { it.value.lastGenerationModified to it.value.lastDateModifiedSeconds },
+                    versions = checkpoints.mapValues { it.value.providerVersion },
                     forceFullReconciliation = forceFull,
                 )
                 val prefs = repository.getPreferences()
@@ -321,6 +325,7 @@ class MementoViewModel(
                             relativePath = r.relativePath,
                             dateAddedEpochMs = r.dateAddedEpochMs,
                             dateModifiedEpochMs = r.dateModifiedEpochMs,
+                            generationAdded = r.generationAdded,
                             generationModified = r.generationModified,
                         )
                     }
@@ -332,6 +337,7 @@ class MementoViewModel(
                         lastDateModifiedSeconds = vol.highestDateModifiedSeconds,
                         permissionAccessLevel = batch.permissionSnapshot.accessLevel,
                         volumeAvailable = vol.available,
+                        providerVersion = vol.providerVersion,
                         lastErrorCode = vol.errorCode,
                     )
                 }
@@ -341,6 +347,14 @@ class MementoViewModel(
                     activeIdentityTokens = batch.activeIdentityTokens,
                     defaultTimezone = prefs.decisionTimezone,
                 )
+                if (batch.activeIdentityTokens != null && batch.results.isNotEmpty()) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        (getApplication<Application>() as? com.memento.workers.CaptureListener)?.onReconciled(
+                            checkNotNull(db.storageName),
+                            com.memento.domain.LibraryProjector.intakeQueue(repository.observeMediaItems().first()),
+                        )
+                    }
+                }
                 if (summary.insertedCount + summary.updatedCount + summary.markedMissingCount > 0) schedulePendingSync()
                 for (grant in grants) {
                     repository.checkGrant(grant.volumeName, grant.records.map { it.identityToken }.toSet(), grant.errorCode)
@@ -349,6 +363,7 @@ class MementoViewModel(
                 _uiState.update {
                     it.copy(
                         permissionSnapshot = batch.permissionSnapshot,
+                        captureReady = batch.activeIdentityTokens != null && batch.results.isNotEmpty(),
                         isReconciling = false,
                         isLoading = false,
                         statusBanner = if ((batch.results + grants).any { !it.available }) {
@@ -367,6 +382,7 @@ class MementoViewModel(
                     it.copy(
                         isReconciling = false,
                         isLoading = false,
+                        captureReady = false,
                         errorMessage = "Could not inspect media. Review access and retry.",
                     )
                 }
@@ -439,6 +455,7 @@ class MementoViewModel(
         itemId: String,
         preset: ExpirationPreset,
         decisionTimezone: String,
+        expectedVersion: Int? = null,
         durationMinutes: Long? = null,
         localDateTime: LocalDateTime? = null,
     ) {
@@ -447,6 +464,7 @@ class MementoViewModel(
                 itemId = itemId,
                 preset = preset,
                 decisionTimezone = decisionTimezone,
+                expectedVersion = expectedVersion,
                 durationMinutes = durationMinutes,
                 localDateTime = localDateTime,
             )
@@ -455,7 +473,7 @@ class MementoViewModel(
                 _uiState.update {
                     it.copy(
                         expirationTargetItem = null,
-                        statusBanner = "Expiration saved (${decisionTimezone}). Expiration never deletes files automatically.",
+                        statusBanner = "Expiration saved. Expiration never deletes files automatically.",
                     )
                 }
             }.onFailure { err ->
@@ -464,9 +482,9 @@ class MementoViewModel(
         }
     }
 
-    fun markKeepForever(itemId: String) {
+    fun markKeepForever(itemId: String, expectedVersion: Int? = null) {
         viewModelScope.launch {
-            repository.markKeepForever(itemId).onSuccess {
+            repository.markKeepForever(itemId, expectedVersion = expectedVersion).onSuccess {
                 schedulePendingSync()
                 _uiState.update {
                     it.copy(

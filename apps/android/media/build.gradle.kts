@@ -7,6 +7,7 @@ android {
     namespace = "com.memento.media"
     compileSdk = libs.versions.compileSdk.get().toInt()
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = libs.versions.minSdk.get().toInt()
     }
     compileOptions {
@@ -26,6 +27,8 @@ dependencies {
     api(project(":domain"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }
