@@ -21,7 +21,7 @@
     "@memento/sync": "workspace:*",
     "fastify": "5.12.6",
     "pg": "8.16.0",
-    "zod": "3.24.3"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "22.15.2",

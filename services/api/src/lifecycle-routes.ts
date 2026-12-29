@@ -4,8 +4,8 @@ import { LifecycleError, type LifecycleStore, type ExpirationChoice } from '@mem
 import { z } from 'zod';
 
 const version = z.number().int().min(1).max(2_147_483_647);
-const itemParams = z.object({ id: z.string().uuid() }).strict();
-const pagination = z.object({ cursor: z.string().uuid().optional() }).strict();
+const itemParams = z.object({ id: z.guid() }).strict();
+const pagination = z.object({ cursor: z.guid().optional() }).strict();
 const keep = z.object({ expectedVersion: version }).strict();
 const schedule = keep.extend({
   preset: z.enum(['1_HOUR', '3_HOURS', 'TONIGHT', 'TOMORROW', '7_DAYS', '30_DAYS', 'CUSTOM']),
@@ -127,7 +127,7 @@ export function registerLifecycleRoutes(
             : await store.projection(userId,query.cursor ?? null,true);
           return {data,requestId:request.id};
         }
-        const calendar = path==='/v1/calendar' ? pagination.extend({from:z.string().date().optional(),to:z.string().date().optional()}).parse(request.query) : undefined;
+        const calendar = path==='/v1/calendar' ? pagination.extend({from:z.iso.date().optional(),to:z.iso.date().optional()}).parse(request.query) : undefined;
         if(calendar?.from && calendar.to && calendar.from>calendar.to) throw new LifecycleError('INVALID_DATE');
         const { cursor } = calendar ?? pagination.parse(request.query);
         return { data: await store.projection(userId, cursor ?? null, false,calendar), requestId: request.id };

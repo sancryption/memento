@@ -28,8 +28,8 @@ export const confirmCleanupRequestSchema = z.object({
   selectedItems: z
     .array(
       z.object({
-        itemId: z.string().uuid(),
-        expectedVersion: z.number().int().min(1),
+        itemId: z.guid(),
+        expectedVersion: z.number().min(1).refine(Number.isInteger),
       }),
     )
     .min(1),
@@ -41,5 +41,5 @@ export const apiErrorEnvelopeSchema = z.object({
     code: z.string().min(1),
     message: z.string().min(1),
   }),
-  requestId: z.string().uuid(),
+  requestId: z.guid(),
 });

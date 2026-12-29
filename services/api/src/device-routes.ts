@@ -3,8 +3,9 @@ import type { AuthService } from '@memento/auth';
 import { lookupAndroid, decideAndroid, recordAndroidReceipt, DeviceProtocolError, type CommandStore, type DeviceSession, type DeviceStore, type SignedDeviceRequest } from '@memento/devices';
 import { z } from 'zod';
 import type { SyncStore } from '@memento/sync';
+import { eventTimestamp } from './event-timestamp.js';
 
-const uuid = z.string().uuid().refine((value) => value === value.toLowerCase());
+const uuid = z.guid().refine((value) => value === value.toLowerCase());
 const keyId = z.string().regex(/^[A-Za-z0-9._-]{1,128}$/);
 const publicKey = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const signature = z.string().regex(/^[A-Za-z0-9_-]{86}$/);
@@ -27,7 +28,7 @@ const signedHeaders = z.object({
 const eventVersion = z.number().int().min(1).max(2147483647);
 const qualifiedAndroidDevices: ReadonlySet<string> = new Set();
 const androidBase = z.object({
-  serverOrigin: z.string().url().max(512), itemId: uuid, operation: z.enum(['TRASH', 'RESTORE']),
+  serverOrigin: z.string().refine((value) => URL.canParse(value)).max(512), itemId: uuid, operation: z.enum(['TRASH', 'RESTORE']),
   expectedVersion: eventVersion,
 }).strict();
 const androidConfirmation = androidBase.extend({ reviewId: uuid, referenceId: uuid, expectedObservationVersion: eventVersion });
@@ -44,11 +45,11 @@ const timezone = z.string().min(1).max(128).refine((value) => {
 });
 const syncEvent = z.object({
   clientEventId: uuid, itemId: uuid, baseVersion: eventVersion, action: z.enum(['SCHEDULE', 'EXTEND', 'KEEP_FOREVER']),
-  clientOccurredAt: z.string().datetime({ offset: true }).max(40), clientTimezone: timezone, idempotencyKey: idempotency,
+  clientOccurredAt: eventTimestamp, clientTimezone: timezone, idempotencyKey: idempotency,
   decision: z.object({ expectedVersion: eventVersion, preset: z.literal('CUSTOM'),
-    expiresAt: z.string().datetime({ offset: true }).max(40), decisionTimezone: timezone }).strict().optional(),
+    expiresAt: eventTimestamp, decisionTimezone: timezone }).strict().optional(),
 }).strict().refine((event) => event.action === 'KEEP_FOREVER' ? !event.decision : event.decision?.expectedVersion === event.baseVersion);
-const observationDate = z.string().datetime({ offset: true }).max(40).refine((value) =>
+const observationDate = eventTimestamp.refine((value) =>
   !value.startsWith('0000') && Number.isFinite(Date.parse(value)));
 const observationEvent = z.object({
   clientEventId: uuid, itemId: uuid, baseVersion: z.number().int().min(0).max(2147483646),
@@ -64,8 +65,8 @@ const cursor = z.string();
 const commandResource = resource.extend({ commandId: uuid });
 const acknowledgement = z.object({
   commandId: uuid, deviceId: uuid, resultEventId: uuid, status: z.enum(['SUCCEEDED', 'FAILED', 'CANCELLED']),
-  expectedVersion: eventVersion, clientOccurredAt: z.string().datetime({ offset: true }).max(40), receiptId: uuid.optional(),
-  executionStartedAt: z.string().datetime({ offset: true }).max(40).optional(),
+  expectedVersion: eventVersion, clientOccurredAt: eventTimestamp, receiptId: uuid.optional(),
+  executionStartedAt: eventTimestamp.optional(),
   restoreAvailable: z.boolean().optional(),
   failureReason: z.enum(['MISSING', 'PERMISSION_DENIED', 'LOCKED', 'IDENTITY_CHANGED', 'PLATFORM_CANCELLED',
     'PLATFORM_ERROR', 'STALE_VERSION', 'PROTECTED', 'UNSTABLE', 'UNSUPPORTED', 'DESTINATION_OCCUPIED', 'RESULT_UNCERTAIN']).optional(),

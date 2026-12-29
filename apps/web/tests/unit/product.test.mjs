@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fields, label, dateOf } from '../../lib/display.ts';
+test('account forms preserve validation messages, limits and token trimming', () => {
+  const email = 'test@example.invalid';
+  const form = fields('Register');
+  for (const [input, message] of [
+    [{ email: 'a..b@example.invalid', password: 'x'.repeat(12) }, 'Enter a valid email address.'],
+    [{ email, password: 'x'.repeat(11) }, 'String must contain at least 12 character(s)'],
+    [{ email, password: 'x'.repeat(1025) }, 'String must contain at most 1024 character(s)'],
+  ]) assert.equal(form.safeParse(input).error.issues[0].message, message);
+  assert.equal(form.safeParse({ email, password: 'x'.repeat(1024) }).success, true);
+  const token = 'a'.repeat(43);
+  assert.equal(fields('Verify email').parse({ token: ' ' + token + ' ' }).token, token);
+});
 test('account forms validate only their own fields', () => {
   assert.equal(fields('Sign in').safeParse({ email: 'bad', password: 'valid' }).success, false);
   assert.equal(
