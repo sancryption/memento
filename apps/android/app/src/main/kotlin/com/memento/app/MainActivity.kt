@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import android.content.Intent
 import com.memento.app.ui.brand.OpeningSequenceOverlay
 import com.memento.app.ui.components.AppDestination
 import com.memento.app.ui.components.ExpirationSheet
@@ -59,6 +60,16 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MementoViewModel by viewModels()
     private var changeMonitor: MediaContentChangeMonitor? = null
 
+    private var reviewRequested by mutableStateOf(false)
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* The local queue works with or without notifications. */ }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == CaptureNotifications.REVIEW) reviewRequested = true
+    }
+
     private val mediaPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
@@ -79,6 +90,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        if (savedInstanceState == null) reviewRequested = intent.action == CaptureNotifications.REVIEW
         changeMonitor = MediaContentChangeMonitor(
             context = this,
             scope = lifecycleScope,
@@ -95,6 +107,18 @@ class MainActivity : ComponentActivity() {
                 return@setContent
             }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(state.captureReady, state.showOpeningOverlay) {
+                if (state.captureReady && !state.showOpeningOverlay) {
+                    val prefs = getSharedPreferences("capture_alerts", MODE_PRIVATE)
+                    if (!prefs.getBoolean("asked", false) &&
+                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        prefs.edit().putBoolean("asked", true).apply()
+                        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
             val systemDark = isSystemInDarkTheme()
             val isDark = when (state.preferences.themeMode) {
                 ThemeMode.SYSTEM -> systemDark
@@ -108,6 +132,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 MementoAppShell(
                     viewModel = viewModel,
+                    reviewRequested = reviewRequested,
+                    onReviewed = { reviewRequested = false },
                     isDark = isDark,
                     onRequestPermissions = {
                         mediaPermissionLauncher.launch(MediaPermissionInspector.requiredPermissions())
@@ -125,6 +151,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        (application as MementoApplication).setVisible(true)
         changeMonitor?.start()
     }
 
@@ -135,6 +162,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         changeMonitor?.stop()
+        (application as MementoApplication).setVisible(false)
         super.onStop()
     }
 }
@@ -142,6 +170,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun MementoAppShell(
     viewModel: MementoViewModel,
+    reviewRequested: Boolean,
+    onReviewed: () -> Unit,
     isDark: Boolean,
     onRequestPermissions: () -> Unit,
     onOpenPhotoPicker: () -> Unit,
@@ -272,22 +302,46 @@ private fun MementoAppShell(
         )
 
         // Expiration assignment bottom sheet
-        val target = state.expirationTargetItem
+        // One queue, one sheet. Back pauses automatic presentation for this session.
+        var paused by rememberSaveable { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(reviewRequested) {
+            if (reviewRequested) {
+                activeDestination = AppDestination.LIBRARY
+                viewModel.clearSelection()
+                viewModel.closePreview()
+                viewModel.closeExpirationSheet()
+                paused = false
+                onReviewed()
+            }
+        }
+        val queue = androidx.compose.runtime.remember(state.allItems, state.captureReady) {
+            if (state.captureReady) com.memento.domain.LibraryProjector.intakeQueue(state.allItems)
+            else emptyList()
+        }
+        val automatic = !paused && activeDestination == AppDestination.LIBRARY &&
+            !state.showOpeningOverlay && state.previewState == com.memento.domain.PreviewState.None &&
+            state.selectedItemIds.isEmpty()
+        val target = state.expirationTargetItem ?: queue.firstOrNull()?.takeIf { automatic }
         if (target != null) {
             ExpirationSheet(
                 item = target,
-                defaultTimezone = state.preferences.decisionTimezone,
+                pendingCount = if (target.isNewlyDetected) queue.size else 0,
+                defaultTimezone = java.time.ZoneId.systemDefault().id,
                 now = state.now,
                 onConfirmPreset = { preset, tz, ldt ->
                     viewModel.assignExpiration(
                         itemId = target.id,
+                        expectedVersion = target.lifecycleVersion,
                         preset = preset,
                         decisionTimezone = tz,
                         localDateTime = ldt,
                     )
                 },
-                onKeepForever = { viewModel.markKeepForever(target.id) },
-                onDismiss = viewModel::closeExpirationSheet,
+                onKeepForever = { viewModel.markKeepForever(target.id, target.lifecycleVersion) },
+                onDismiss = {
+                    if (target.isNewlyDetected) paused = true
+                    viewModel.closeExpirationSheet()
+                },
             )
         }
 

@@ -104,8 +104,8 @@ fun LibraryScreen(
     val selectedDateGroup = groupsByDate[selectedStripDate]
     val selectedDateCount = selectedDateGroup?.items?.size ?: 0
 
-    val intakeQueue = remember(state.allItems) {
-        LibraryProjector.intakeQueue(state.allItems)
+    val intakeQueue = remember(state.allItems, state.captureReady) {
+        if (state.captureReady) LibraryProjector.intakeQueue(state.allItems) else emptyList()
     }
 
     Box(modifier = modifier.fillMaxSize().background(colors.canvas)) {

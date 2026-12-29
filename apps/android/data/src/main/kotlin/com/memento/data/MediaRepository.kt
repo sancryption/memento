@@ -43,6 +43,7 @@ data class IncomingObservation(
     val dateAddedEpochMs: Long,
     val dateModifiedEpochMs: Long,
     val generationModified: Long?,
+    val generationAdded: Long? = null,
 )
 
 data class VolumeCheckpointInput(
@@ -52,6 +53,7 @@ data class VolumeCheckpointInput(
     val permissionAccessLevel: PermissionAccessLevel,
     val volumeAvailable: Boolean,
     val lastErrorCode: String?,
+    val providerVersion: String? = null,
 )
 
 data class ReconciliationSummary(
@@ -164,6 +166,8 @@ class MediaRepository(private val db: MementoDatabase) {
         }
     }
 
+    suspend fun scanCheckpoints() = checkpointDao.getAll().associateBy { it.volumeName }
+
     suspend fun getVolumeCheckpoints(): Map<String, Pair<Long, Long>> =
         checkpointDao.getAll().associate { it.volumeName to (it.lastGenerationModified to it.lastDateModifiedSeconds) }
 
@@ -186,6 +190,8 @@ class MediaRepository(private val db: MementoDatabase) {
         val nowIso = DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(nowMs))
 
         txDao.runInTransaction {
+            val previous = scanCheckpoints()
+            val coverage = checkpoints.associateBy { it.volumeName }
             // Stay below SQLite's bind limit and use the scoped identity index.
             for (batch in observations.chunked(400)) {
                 val scope = db.owner
@@ -236,7 +242,15 @@ class MediaRepository(private val db: MementoDatabase) {
                             decisionTimezone = defaultTimezone,
                             availability = ObservationAvailability.AVAILABLE.name,
                             syncStatus = if (enqueueOutbox) SyncStatus.PENDING_SYNC.name else SyncStatus.LOCAL_ONLY.name,
-                            isNewlyDetected = true,
+                            isNewlyDetected = coverage[obs.volumeName]?.let { scan ->
+                                val prior = previous[obs.volumeName]
+                                val added = obs.generationAdded
+                                scan.volumeAvailable && scan.lastErrorCode == null &&
+                                    scan.permissionAccessLevel == PermissionAccessLevel.FULL_ACCESS &&
+                                    prior != null && prior.providerVersion != null &&
+                                    prior.providerVersion == scan.providerVersion && added != null &&
+                                    added > prior.lastGenerationModified && added <= scan.lastGenerationModified
+                            } == true,
                             firstObservedAtEpochMs = nowMs,
                             lastVerifiedAtEpochMs = nowMs,
                         )
@@ -313,6 +327,7 @@ class MediaRepository(private val db: MementoDatabase) {
                     ObservationCheckpointEntity(
                         owner = db.owner,
                         volumeName = cp.volumeName,
+                        providerVersion = cp.providerVersion,
                         lastGenerationModified = cp.lastGenerationModified,
                         lastDateModifiedSeconds = cp.lastDateModifiedSeconds,
                         lastReconciledAtEpochMs = nowMs,
@@ -342,6 +357,7 @@ class MediaRepository(private val db: MementoDatabase) {
         explicitExpiresAt: Instant? = null,
         localDateTime: LocalDateTime? = null,
         now: Instant = Instant.now(),
+        expectedVersion: Int? = null,
     ): Result<MediaItem> {
         val resolution = ExpirationResolver.resolve(
             preset = preset,
@@ -362,6 +378,11 @@ class MediaRepository(private val db: MementoDatabase) {
             val entity = mediaDao.getById(itemId)
             if (entity == null) {
                 error = IllegalStateException("Item is no longer present in local index.")
+                return@runInTransaction
+            }
+            if (expectedVersion != null && (entity.lifecycleVersion != expectedVersion ||
+                    entity.availability != ObservationAvailability.AVAILABLE.name)) {
+                error = IllegalStateException("Item changed or unavailable. Review it again.")
                 return@runInTransaction
             }
             val current = entity.toDomain()
@@ -439,13 +460,18 @@ class MediaRepository(private val db: MementoDatabase) {
         }
     }
 
-    suspend fun markKeepForever(itemId: String, now: Instant = Instant.now()): Result<MediaItem> {
+    suspend fun markKeepForever(itemId: String, now: Instant = Instant.now(), expectedVersion: Int? = null): Result<MediaItem> {
         var updatedDomain: MediaItem? = null
         var error: Throwable? = null
         txDao.runInTransaction {
             val entity = mediaDao.getById(itemId)
             if (entity == null) {
                 error = IllegalStateException("Item is no longer present in local index.")
+                return@runInTransaction
+            }
+            if (expectedVersion != null && (entity.lifecycleVersion != expectedVersion ||
+                    entity.availability != ObservationAvailability.AVAILABLE.name)) {
+                error = IllegalStateException("Item changed or unavailable. Review it again.")
                 return@runInTransaction
             }
             val current = entity.toDomain()

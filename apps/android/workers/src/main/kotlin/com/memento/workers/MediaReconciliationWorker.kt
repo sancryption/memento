@@ -1,6 +1,9 @@
 package com.memento.workers
 
 import android.content.Context
+import kotlinx.coroutines.flow.first
+import com.memento.domain.LibraryProjector
+import com.memento.domain.MediaItem
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.memento.data.IncomingObservation
@@ -27,8 +30,12 @@ class MediaReconciliationWorker(
             val prefs = repository.getPreferences()
 
             val forceFull = inputData.getBoolean(KEY_FORCE_FULL, true)
-            val checkpoints = repository.getVolumeCheckpoints()
-            val batch = observer.discover(volumeCheckpoints = checkpoints, forceFullReconciliation = forceFull)
+            val checkpoints = repository.scanCheckpoints()
+            val batch = observer.discover(
+                volumeCheckpoints = checkpoints.mapValues { it.value.lastGenerationModified to it.value.lastDateModifiedSeconds },
+                versions = checkpoints.mapValues { it.value.providerVersion },
+                forceFullReconciliation = forceFull,
+            )
 
             val grants = com.memento.media.SelectedMediaSource(applicationContext, checkNotNull(db.storageName)).scan()
             val incoming = (batch.results + grants).flatMap { volume ->
@@ -49,6 +56,7 @@ class MediaReconciliationWorker(
                         relativePath = r.relativePath,
                         dateAddedEpochMs = r.dateAddedEpochMs,
                         dateModifiedEpochMs = r.dateModifiedEpochMs,
+                        generationAdded = r.generationAdded,
                         generationModified = r.generationModified,
                     )
                 }
@@ -61,6 +69,7 @@ class MediaReconciliationWorker(
                     lastDateModifiedSeconds = volume.highestDateModifiedSeconds,
                     permissionAccessLevel = batch.permissionSnapshot.accessLevel,
                     volumeAvailable = volume.available,
+                    providerVersion = volume.providerVersion,
                     lastErrorCode = volume.errorCode,
                 )
             }
@@ -73,6 +82,11 @@ class MediaReconciliationWorker(
             )
             for (grant in grants) {
                 repository.checkGrant(grant.volumeName, grant.records.map { it.identityToken }.toSet(), grant.errorCode)
+            }
+            if (batch.activeIdentityTokens != null && batch.results.isNotEmpty()) {
+                (applicationContext as? CaptureListener)?.onReconciled(
+                    checkNotNull(db.storageName), LibraryProjector.intakeQueue(repository.observeMediaItems().first()),
+                )
             }
             // Eligibility refresh only — NEVER deletes or trashes files
             repository.refreshDueItems()
@@ -93,4 +107,8 @@ class MediaReconciliationWorker(
         const val PERIODIC_WORK_NAME = "memento_periodic_media_reconciliation"
         const val ONE_SHOT_WORK_NAME = "memento_oneshot_media_reconciliation"
     }
+}
+
+interface CaptureListener {
+    fun onReconciled(library: String, queue: List<MediaItem>)
 }
