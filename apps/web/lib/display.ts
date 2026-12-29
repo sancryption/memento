@@ -12,14 +12,16 @@ export function fields(mode: Mode) {
     email:
       mode === 'Verify email' || mode === 'Reset password'
         ? z.string().optional()
-        : z.string().email('Enter a valid email address.').max(320),
+        : z.email('Enter a valid email address.').max(320, 'String must contain at most 320 character(s)'),
     password:
       mode === 'Verify email' || mode === 'Forgot password'
         ? z.string().optional()
         : z
             .string()
-            .min(mode === 'Sign in' ? 1 : 12)
-            .max(1024),
+            .min(mode === 'Sign in' ? 1 : 12, mode === 'Sign in'
+              ? 'String must contain at least 1 character(s)'
+              : 'String must contain at least 12 character(s)')
+            .max(1024, 'String must contain at most 1024 character(s)'),
     token:
       mode === 'Verify email' || mode === 'Reset password'
         ? z.string().trim().length(43, 'Enter the 43-character code.')

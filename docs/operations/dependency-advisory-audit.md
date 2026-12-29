@@ -1,5 +1,91 @@
 # Dependency advisory audit
 
+## Phase 12 remediation — 29 December 2026
+
+The historical Phase 11 risk acceptance below is superseded. An archive of the
+Phase 12 starting commit installed with pnpm 10.12.1 and a frozen lockfile
+reproduced the same five findings in production and full audits. Both final
+audits returned zero findings in every severity. No overrides or exclusions
+were added.
+
+| Advisory | Severity | Affected behavior |
+| --- | --- | --- |
+| [GHSA-qx2v-qp2m-jg93](https://github.com/advisories/GHSA-qx2v-qp2m-jg93) | Moderate | Stringifying attacker CSS can terminate an inline style element and inject HTML. |
+| [GHSA-6g55-p6wh-862q](https://github.com/advisories/GHSA-6g55-p6wh-862q) | High | CSS sourceMappingURL can cause local file reads during processing. |
+| [GHSA-r28c-9q8g-f849](https://github.com/advisories/GHSA-r28c-9q8g-f849) | High | Source map path traversal can disclose local map files. |
+| [GHSA-fxqj-rqcc-2cmp](https://github.com/advisories/GHSA-fxqj-rqcc-2cmp) | Moderate | Map file reads remain possible when the source path is unset. |
+| [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) | High | Oversized collections can exhaust memory during validation and error aggregation. |
+
+The first four were production dependencies through apps/web → next@15.5.29
+→ postcss@8.4.31. Only trusted repository CSS is processed at build time.
+The direct development dependency already used 8.5.23. The 15.5.31 backport
+still pins 8.4.31. Next 16.5.3 selects 8.5.23 itself and builds with Turbopack.
+The lockfile updates @next/env and the eight @next/swc platform binaries to
+16.5.3, @swc/helpers from 0.5.15 to 0.5.24, and adds baseline-browser-mapping
+2.11.46 and @next/safe-image-optimization 0.0.5 with its platform packages.
+
+The last finding affected direct production dependencies in apps/web,
+services/api and packages/schemas → zod@3.24.3. The first patched version
+is 4.6.6. All three now use 4.6.7. Web forms and configuration validate
+scalars. API input remains limited to 8192 bytes, 32 capabilities, 10 sync
+events or observations and 50 cleanup items. The shared cleanup array has
+no maximum and no runtime caller. Keep the bounded route schema in place.
+GUID validation preserves the prior hexadecimal shape without adding UUID
+version restrictions. Timestamp checks preserve required seconds and compact
+offsets. URL checks avoid modifying input. Route handlers still translate
+Zod errors to the existing public errors.
+
+### Phase 12 verification
+
+All final commands below passed unless a different result is given. The
+baseline used a fresh git archive. The workspace used its existing pnpm
+store explicitly after a store mismatch on the first update attempt.
+
+- `pnpm install --frozen-lockfile`, `pnpm audit --prod`, `pnpm audit`.
+  The final installation also used `--store-dir <local-pnpm-store>`.
+- `pnpm contracts:validate`, `pnpm clients:check-drift`, `pnpm security:check`,
+  `pnpm db:validate`. No contract or migration changes.
+- `pnpm lint --force --concurrency=2` (13 tasks),
+  `pnpm typecheck --force --concurrency=2` (14),
+  `pnpm test --force --concurrency=2` (14),
+  `pnpm build --force --concurrency=2` (10),
+  `pnpm --filter @memento/web build`,
+  `pnpm --filter @memento/api --filter @memento/web test` (3 and 5).
+  The general run skipped three auth and six scheduler database cases.
+  Dedicated database runs covered them.
+- On disposable PostgreSQL 17, `node --test database/schema-static.test.mjs database/migration.test.mjs`
+  (4), `node --test database/runtime-roles.test.mjs` (1),
+  `pnpm --filter @memento/database exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code`
+  (no difference). Ran `pnpm --filter @memento/database exec prisma migrate deploy --schema prisma/schema.prisma`
+  separately for auth, lifecycle and web databases.
+- `pnpm --filter @memento/auth test:release` (3),
+  `node --test services/scheduler/tests/lifecycle-postgres.test.mjs` (1),
+  `node --test services/api/tests/integration/lifecycle.test.mjs` (1),
+  `node --test services/api/tests/integration/device-sync.test.mjs` (12),
+  `node --test services/api/tests/integration/auth.test.mjs` (1).
+- `pnpm --filter @memento/web test:e2e --workers=1 --timeout=120000` passed
+  6/6 with PLAYWRIGHT_CHANNEL=msedge and PLAYWRIGHT_LOCAL_PORT=36215.
+  Default Chromium was missing. The 1280px observed shift sum was 1.362,
+  then 0.093 on an isolated `-g 1280` rerun. Both mobile widths recorded
+  zero. Investigate desktop variability before performance sign-off.
+- With COMPOSE_FILE=infra/docker/docker-compose.yml in a disposable project,
+  `docker compose config --quiet`, `docker compose --profile setup build worker migrate api`,
+  `docker compose build web`, `docker compose up -d postgres`,
+  `docker compose --profile setup run --rm migrate`,
+  `docker compose up -d --wait --wait-timeout 120`. API and worker /ready
+  and web /auth returned 200. Ran `docker compose down -v` only for this project.
+  In the Linux worker, `node --test --test-concurrency=1 tests/*.test.mjs`
+  passed 18/18 from /app/services/scheduler with both test URLs and packages
+  mounted read-only. Initial runs lacked the working directory or fixture files.
+- `pnpm windows:build`, `pnpm windows:test` (61/61), `pnpm android:build`,
+  `pnpm android:test`, `pnpm android:lint`. No device qualification.
+- Gitleaks 8.24.3 `git --redact --log-opts=--all` (63 commits) and
+  `stdin --redact` over changed files, private path and credential pattern
+  checks, tracked filename scan and `git diff --check` were clean after
+  replacing a historical workstation path with a placeholder.
+
+## Historical Phase 11 audit
+
 Baseline production audit reports 26 high, 4 critical, 25 moderate and 4 low findings. Full tooling audit reports 28 high, 4 critical, 28 moderate and 6 low. Counts are advisory findings, not distinct packages.
 
 | Advisory | Package and path | Severity | Patched range | Exposure |
@@ -84,7 +170,7 @@ The old unpatched Next.js/Fastify release should not be recommended for producti
 
 ## Verification commands
 
-Passed pnpm contracts:validate, pnpm clients:check-drift, pnpm security:check, pnpm build --force --concurrency=2, pnpm typecheck --force --concurrency=2, and pnpm install --frozen-lockfile --offline --ignore-scripts --store-dir C:/Users/phosp/AppData/Local/pnpm/store/v10.
+Passed pnpm contracts:validate, pnpm clients:check-drift, pnpm security:check, pnpm build --force --concurrency=2, pnpm typecheck --force --concurrency=2, and pnpm install --frozen-lockfile --offline --ignore-scripts --store-dir <local-pnpm-store>.
 
 The initial Fastify build/typecheck failed on unknown error-handler input and passed after the explicit type guard. An initial integration attempt was blocked by stopped Docker; Docker Desktop was started for the rerun. A lint attempt encountered a command-shim path error during installation and was rerun afterward.
 
