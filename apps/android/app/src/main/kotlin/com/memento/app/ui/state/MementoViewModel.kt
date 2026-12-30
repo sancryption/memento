@@ -82,6 +82,7 @@ data class MementoUiState(
     val isSignedIn: Boolean = false,
     val signedInUserId: String? = null,
     val deviceRegistered: Boolean = false,
+    val promptId: String? = null,
     val captureReady: Boolean = false,
     val pendingCaptures: List<MediaItem> = emptyList(),
     val isReconciling: Boolean = false,
@@ -126,6 +127,8 @@ class MementoViewModel(
             selectedCollection = runCatching {
                 LibraryCollectionFilter.valueOf(savedStateHandle.get<String>(KEY_COLLECTION) ?: "ALL")
             }.getOrDefault(LibraryCollectionFilter.ALL),
+            calendarMonth = savedStateHandle.get<String>(KEY_MONTH)?.let { YearMonth.parse(it) } ?: YearMonth.now(),
+            selectedCalendarDate = savedStateHandle.get<String>(KEY_DATE)?.let { LocalDate.parse(it) },
             searchQuery = savedStateHandle.get<String>(KEY_SEARCH).orEmpty(),
         ),
     )
@@ -291,10 +294,22 @@ class MementoViewModel(
         }
     }
 
-    fun onCaptureQueueReady() {
+    fun dismissPrompt() {
+        _uiState.update { it.copy(promptId = null) }
+    }
+
+    fun onCaptureQueueReady(id: String?) {
         val snapshot = MediaPermissionInspector.inspect(getApplication())
         if (snapshot.hasImages && snapshot.hasVideos) {
-            _uiState.update { it.copy(permissionSnapshot = snapshot, captureReady = true) }
+            _uiState.update { state ->
+                state.copy(
+                    permissionSnapshot = snapshot,
+                    captureReady = true,
+                    promptId = state.promptId ?: id?.takeIf {
+                        state.expirationTargetItem == null && !state.savingExpiration
+                    },
+                )
+            }
         }
     }
 
@@ -548,11 +563,16 @@ class MementoViewModel(
     }
 
     fun changeCalendarMonth(deltaMonths: Long) {
-        _uiState.update { it.copy(calendarMonth = it.calendarMonth.plusMonths(deltaMonths)) }
+        val month = _uiState.value.calendarMonth.plusMonths(deltaMonths)
+        savedStateHandle[KEY_MONTH] = month.toString()
+        savedStateHandle[KEY_DATE] = null
+        _uiState.update { it.copy(calendarMonth = month, selectedCalendarDate = null) }
     }
 
     fun selectCalendarDate(date: LocalDate?) {
-        _uiState.update { it.copy(selectedCalendarDate = if (it.selectedCalendarDate == date) null else date) }
+        val selected = date?.takeUnless { it == _uiState.value.selectedCalendarDate }
+        savedStateHandle[KEY_DATE] = selected?.toString()
+        _uiState.update { it.copy(selectedCalendarDate = selected) }
     }
 
     fun toggleTheme() {
@@ -719,6 +739,8 @@ class MementoViewModel(
     companion object {
         private const val KEY_INTRO_DISMISSED = "intro_dismissed"
         private const val KEY_COLLECTION = "selected_collection"
+        private const val KEY_MONTH = "calendar_month"
+        private const val KEY_DATE = "calendar_date"
         private const val KEY_SEARCH = "search_query"
         private const val KEY_PREVIEW_ID = "preview_item_id"
     }

@@ -32,6 +32,21 @@ const ACCENT_MODES: { value: WebAccentIntensity; label: string }[] = [
   { value: 'vivid', label: 'Vivid' },
 ];
 
+function moveChoice(event: React.KeyboardEvent<HTMLButtonElement>) {
+  const direction = ['ArrowRight', 'ArrowDown'].includes(event.key)
+    ? 1
+    : ['ArrowLeft', 'ArrowUp'].includes(event.key)
+      ? -1
+      : 0;
+  if (!direction) return;
+  const buttons = Array.from(event.currentTarget.parentElement!.querySelectorAll('button'));
+  const next =
+    buttons[(buttons.indexOf(event.currentTarget) + direction + buttons.length) % buttons.length];
+  event.preventDefault();
+  next?.focus();
+  next?.click();
+}
+
 export function SettingsView() {
   const { zone, setZone, signOut } = useSession();
   const {
@@ -39,11 +54,9 @@ export function SettingsView() {
     resolvedTheme,
     accent,
     reducedMotion,
-    hideThumbnails,
     setThemeMode,
     setAccent,
     setReducedMotion,
-    setHideThumbnails,
     openOpening,
     announce,
   } = useUiPreferences();
@@ -51,7 +64,7 @@ export function SettingsView() {
   return (
     <div className="desktop-pair preferences max-w-2xl">
       <button onClick={() => void signOut()}>Sign out</button>
-      <p>Appearance settings apply to this tab. Local media and thumbnails stay on your devices.</p>
+      <p>Appearance settings apply to this tab.</p>
       <GroupSection label="Appearance">
         <div className="m-rule-b flex min-h-[58px] flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
@@ -67,6 +80,8 @@ export function SettingsView() {
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  tabIndex={active ? 0 : -1}
+                  onKeyDown={moveChoice}
                   onClick={() => {
                     setThemeMode(m.value);
                     announce(`Theme set to ${m.label}`);
@@ -108,6 +123,8 @@ export function SettingsView() {
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  tabIndex={active ? 0 : -1}
+                  onKeyDown={moveChoice}
                   onClick={() => {
                     setAccent(a.value);
                     announce(`Yellow accent set to ${a.label}`);
@@ -136,21 +153,10 @@ export function SettingsView() {
         <div className="m-rule-b flex min-h-[58px] items-center justify-between gap-3 px-4 py-2">
           <div className="flex items-center gap-3">
             <IconEyeOff size={19} />
-            <label
-              htmlFor="switch-hide-thumbs"
-              className="text-[14.5px] font-semibold text-[var(--ink)]"
-            >
-              Hide thumbnails
-            </label>
+            <span>
+              Media previews stay on your devices. Manage capture prompts in the Android app.
+            </span>
           </div>
-          <button
-            id="switch-hide-thumbs"
-            type="button"
-            role="switch"
-            aria-checked={hideThumbnails}
-            onClick={() => setHideThumbnails(!hideThumbnails)}
-            className="m-switch"
-          />
         </div>
 
         <div className="m-rule-b flex min-h-[58px] items-center justify-between gap-3 px-4 py-2">

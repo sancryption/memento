@@ -281,7 +281,7 @@ fun OpeningSequenceOverlay(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Android · Read-only phase",
+                text = "Choose how long to keep each capture.",
                 style = MementoType.metadata,
                 color = colors.inkMetadata,
                 textAlign = TextAlign.Center,
@@ -334,7 +334,7 @@ fun OpeningSequenceOverlay(
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Skippable",
+                text = "Expiration means review only",
                 style = MementoType.navLabel,
                 color = if (colors.isDark) Color(0xFFE2DFD6) else colors.chromeDarkMuted,
                 textAlign = TextAlign.Center,

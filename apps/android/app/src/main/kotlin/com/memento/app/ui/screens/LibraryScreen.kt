@@ -428,7 +428,7 @@ fun LibraryScreen(
 
             // Quiet newly-detected intake prompt (in-app, honest)
             if (intakeQueue.isNotEmpty()) {
-                val firstNew = intakeQueue.first()
+                val singleCapture = intakeQueue.singleOrNull()
                 item {
                     Row(
                         modifier = Modifier
@@ -454,8 +454,10 @@ fun LibraryScreen(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         MementoTextAction(
-                            text = "Choose",
-                            onClick = { onAssignExpiration(firstNew) },
+                            text = if (singleCapture == null) "Review" else "Choose",
+                            onClick = {
+                                if (singleCapture == null) onNavigateToReview() else onAssignExpiration(singleCapture)
+                            },
                         )
                     }
                 }
@@ -894,6 +896,11 @@ private fun GalleryModuleCard(
                 overflow = TextOverflow.Ellipsis,
             )
             QuietStatusText(status = status)
+            Text(
+                text = PresentationFormatters.formatBytes(item.byteSize),
+                style = MementoType.metadata,
+                color = colors.inkMetadata,
+            )
         }
     }
 }

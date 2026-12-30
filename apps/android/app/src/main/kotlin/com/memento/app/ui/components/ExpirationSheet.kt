@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,7 +83,7 @@ fun ExpirationSheet(
     BackHandler { if (!saving) onDismiss() }
 
     val colors = MementoTheme.colors
-    var selectedPreset by remember(item.id, suggestion) {
+    var selectedPreset by rememberSaveable(item.id, item.lifecycleVersion, suggestion) {
         mutableStateOf(when (suggestion) {
             "Tonight" -> ExpirationPreset.TONIGHT
             "7 days" -> ExpirationPreset.SEVEN_DAYS
@@ -98,8 +99,8 @@ fun ExpirationSheet(
     val timeFormat = DateTimeFormatter.ofPattern(
         DateFormat.getBestDateTimePattern(locale, if (use24) "Hm" else "hm"), locale,
     )
-    var customDate by remember(item.id) { mutableStateOf(now.atZone(zone).toLocalDate().plusDays(2)) }
-    var customTime by remember(item.id) { mutableStateOf(LocalTime.of(18, 0)) }
+    var customDate by rememberSaveable(item.id, item.lifecycleVersion) { mutableStateOf(now.atZone(zone).toLocalDate().plusDays(2)) }
+    var customTime by rememberSaveable(item.id, item.lifecycleVersion) { mutableStateOf(LocalTime.of(18, 0)) }
     val parsedCustomLdt = LocalDateTime.of(customDate, customTime)
     val previewResolution = remember(selectedPreset, defaultTimezone, parsedCustomLdt, now) {
         ExpirationResolver.resolve(

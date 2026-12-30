@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +63,7 @@ fun CleanupReviewScreen(
     onOpenPreview: (MediaItem) -> Unit,
     onKeepForever: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    onChoose: (MediaItem) -> Unit = onOpenPreview,
 ) {
     val colors = MementoTheme.colors
     val eligibleItems = remember(state.allItems, state.now) {
@@ -70,6 +72,7 @@ fun CleanupReviewScreen(
         }
     }
 
+    val pending = if (state.captureReady) state.pendingCaptures else emptyList()
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -80,7 +83,7 @@ fun CleanupReviewScreen(
         item {
             Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp)) {
                 Text(
-                    text = "${eligibleItems.size} ${if (eligibleItems.size == 1) "item" else "items"}",
+                    text = "${pending.size} pending · ${eligibleItems.size} expired",
                     style = MementoType.metadata,
                     color = colors.inkMetadata,
                 )
@@ -93,6 +96,22 @@ fun CleanupReviewScreen(
             }
         }
 
+        if (pending.isNotEmpty()) {
+            item {
+                Text("Choose an expiration", style = MementoType.sectionTitle, color = colors.ink,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            }
+            items(pending, key = { "pending-" + it.id }) { capture ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+                    Text(capture.displayName, style = MementoType.rowTitle, color = colors.ink)
+                    Text(PresentationFormatters.formatBytes(capture.byteSize),
+                        style = MementoType.metadata, color = colors.inkMetadata)
+                    MementoTextAction("Set expiration", { onChoose(capture) },
+                        modifier = Modifier.semantics { contentDescription = "Set expiration for ${capture.displayName}" })
+                    HairlineDivider()
+                }
+            }
+        }
         items(state.cleanupResults, key = { "review-" + it.reviewId }) { row ->
             val name = state.allItems.firstOrNull { it.id == row.itemId && it.identityToken == row.identityToken }
                 ?.displayName ?: "Item unavailable"
@@ -202,13 +221,13 @@ fun CleanupReviewScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Nothing due",
+                        text = if (state.isLoading) "Checking local items…" else "Nothing due",
                         style = MementoType.sectionTitle,
                         color = colors.ink,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "No items are waiting for review.",
+                        text = if (state.isLoading) "Loading review queue." else "No expired items need review.",
                         style = MementoType.metadata,
                         color = colors.inkMetadata,
                     )

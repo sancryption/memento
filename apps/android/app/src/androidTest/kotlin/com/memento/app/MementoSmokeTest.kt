@@ -3,7 +3,7 @@ package com.memento.app
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isDisplayed
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,6 +40,11 @@ class MementoSmokeTest {
         composeRule.onNodeWithTag("nav_timeline").performClick()
         assertScreenVisible("timeline_screen")
 
+        composeRule.activityRule.scenario.recreate()
+        assertScreenVisible("timeline_screen")
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        assertScreenVisible("library_screen")
+
         // Navigate Cleanup Review and verify destructive button stays disabled
         composeRule.onNodeWithTag("nav_review").performClick()
         assertScreenVisible("cleanup_review_screen")
@@ -52,9 +57,10 @@ class MementoSmokeTest {
         // Navigate Settings and test replay intro (scroll LazyColumn first)
         composeRule.onNodeWithTag("nav_settings").performClick()
         assertScreenVisible("settings_screen")
-        composeRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("settings_replay_intro_button"))
-        composeRule.onNodeWithTag("settings_replay_intro_button").performClick()
-        composeRule.onNodeWithTag("opening_sequence_overlay").assertIsDisplayed()
+        // Scroll the following section into view so the floating dock cannot intercept the tap.
+        composeRule.onNodeWithTag("settings_screen").performScrollToNode(hasText("Cleanup execution"))
+        composeRule.onNodeWithTag("settings_replay_intro_button").assertIsDisplayed().performClick()
+        assertScreenVisible("opening_sequence_overlay")
         composeRule.onNodeWithTag("opening_skip_button").performClick()
     }
 }

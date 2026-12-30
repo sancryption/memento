@@ -1,6 +1,7 @@
 package com.memento.app
 
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
@@ -42,6 +43,30 @@ import org.junit.Test
 class IsolatedReviewTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun reviewSelectsOnlyTheRequestedPendingCapture() {
+        val item = MediaItem(
+            "test", "synthetic", "content://fixture/test", "fixture", 1L, "test.png",
+            "image/png", MediaType.IMAGE, 100L, 10, 10, null, null, 0L, 0L, null,
+            LifecycleState.AWAITING_DECISION, 1, 1, false, false, null, "UTC",
+            ObservationAvailability.AVAILABLE, SyncStatus.LOCAL_ONLY,
+        ).copy(isNewlyDetected = true)
+        val second = item.copy(id = "second", displayName = "second.png", identityToken = "second-token")
+        val state = MementoUiState(
+            isLoading = false, captureReady = true, pendingCaptures = listOf(item, second),
+        )
+        var chosen: MediaItem? = null
+        val loader = ThumbnailLoader(context)
+        compose.setContent {
+            MementoTheme(ThemeMode.LIGHT, reducedMotionOverride = true) {
+                CleanupReviewScreen(state, loader, {}, {}, onChoose = { chosen = it })
+            }
+        }
+        compose.onNodeWithContentDescription("Set expiration for second.png")
+            .performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle { assertEquals(second, chosen) }
+    }
 
     @Test
     fun customExpirationRendersAndSavesEditedFields() {

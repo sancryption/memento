@@ -18,7 +18,6 @@ interface UiPreferencesContextValue {
   resolvedTheme: 'light' | 'dark';
   accent: WebAccentIntensity;
   reducedMotion: boolean;
-  hideThumbnails: boolean;
   openingOpen: boolean;
   openingKey: number;
   toastMessage: string | null;
@@ -26,7 +25,6 @@ interface UiPreferencesContextValue {
   toggleTheme: () => void;
   setAccent: (accent: WebAccentIntensity) => void;
   setReducedMotion: (val: boolean) => void;
-  setHideThumbnails: (val: boolean) => void;
   openOpening: () => void;
   closeOpening: () => void;
   announce: (msg: string) => void;
@@ -39,7 +37,6 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }) {
   const [systemDark, setSystemDark] = useState(false);
   const [accent, setAccent] = useState<WebAccentIntensity>('balanced');
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [hideThumbnails, setHideThumbnails] = useState(false);
   const [openingOpen, setOpeningOpen] = useState(false);
   const [openingKey, setOpeningKey] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -94,7 +91,6 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }) {
       resolvedTheme,
       accent,
       reducedMotion,
-      hideThumbnails,
       openingOpen,
       openingKey,
       toastMessage,
@@ -102,7 +98,6 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }) {
       toggleTheme,
       setAccent,
       setReducedMotion,
-      setHideThumbnails,
       openOpening,
       closeOpening,
       announce,
@@ -112,7 +107,6 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }) {
       resolvedTheme,
       accent,
       reducedMotion,
-      hideThumbnails,
       openingOpen,
       openingKey,
       toastMessage,
@@ -123,9 +117,7 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return (
-    <UiPreferencesContext.Provider value={value}>{children}</UiPreferencesContext.Provider>
-  );
+  return <UiPreferencesContext.Provider value={value}>{children}</UiPreferencesContext.Provider>;
 }
 
 export function useUiPreferences() {

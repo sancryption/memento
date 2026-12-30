@@ -84,6 +84,10 @@ for (const width of [1280, 375, 320])
         document.documentElement.style.zoom = '';
       });
     }
+    await page.context().setOffline(true);
+    await expect(button('Keep Forever')).toBeDisabled();
+    await page.context().setOffline(false);
+    await expect(button('Keep Forever')).toBeEnabled();
     await button('Keep Forever').click();
     await expect(page.getByText(/Conflict/)).toBeVisible();
     await go('Timeline');
@@ -108,9 +112,20 @@ for (const width of [1280, 375, 320])
     await go('Settings');
     await button('Switch to dark theme').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    const theme = page.getByRole('radiogroup', { name: 'Theme', exact: true });
+    await theme.getByRole('radio', { name: 'Dark' }).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(theme.getByRole('radio', { name: 'Light' })).toBeChecked();
+    await page.keyboard.press('ArrowRight');
+    await expect(theme.getByRole('radio', { name: 'Dark' })).toBeChecked();
     await page.locator('#switch-reduce-motion').click();
     await expect(page.locator('html')).toHaveAttribute('data-reduced-motion', 'true');
-    await button('Sign out').click();
+    await page.getByRole('link', { name: /Account & security/ }).click();
+    await expect(page.getByText('No sessions reported.')).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await button('Sign out').first().click();
     await login();
     await expect(page.getByText('No synchronized items.')).toBeVisible();
     await expect(page.getByText(/accountA/)).toHaveCount(0);

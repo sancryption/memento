@@ -56,7 +56,7 @@ import com.memento.media.MediaPermissionInspector
  */
 class MainActivity : ComponentActivity() {
     private val viewModel: MementoViewModel by viewModels()
-    private val refreshCaptures: () -> Unit = { viewModel.onCaptureQueueReady() }
+    private val refreshCaptures: (String?) -> Unit = { viewModel.onCaptureQueueReady(it) }
 
     private var suggestion by mutableStateOf<Pair<String?, String?>>(null to null)
     private fun reviewIntent(intent: Intent) {
@@ -180,6 +180,18 @@ private fun MementoAppShell(
     val colors = MementoTheme.colors
     var activeDestination by rememberSaveable { mutableStateOf(AppDestination.LIBRARY) }
 
+    androidx.activity.compose.BackHandler(
+        enabled = activeDestination != AppDestination.LIBRARY || state.selectedItemIds.isNotEmpty() ||
+            state.showOpeningOverlay || state.previewState != com.memento.domain.PreviewState.None,
+    ) {
+        when {
+            state.showOpeningOverlay -> viewModel.dismissOpeningSequence()
+            state.previewState != com.memento.domain.PreviewState.None -> viewModel.closePreview()
+            state.selectedItemIds.isNotEmpty() -> viewModel.clearSelection()
+            else -> activeDestination = AppDestination.LIBRARY
+        }
+    }
+    val screens = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -193,57 +205,60 @@ private fun MementoAppShell(
             )
 
             Box(modifier = Modifier.weight(1f)) {
-                when (activeDestination) {
-                    AppDestination.LIBRARY -> LibraryScreen(
-                        state = state,
-                        thumbnailLoader = viewModel.thumbnailLoader,
-                        onSelectCollection = viewModel::selectCollection,
-                        onSearchChange = viewModel::updateSearchQuery,
-                        onSortChange = viewModel::updateSortMode,
-                        onOpenPreview = viewModel::openPreview,
-                        onToggleSelect = viewModel::toggleSelection,
-                        onClearSelection = viewModel::clearSelection,
-                        onBulkKeepForever = viewModel::bulkKeepForever,
-                        onAssignExpiration = viewModel::openExpirationSheet,
-                        onRequestPermissions = onRequestPermissions,
-                        onOpenPhotoPicker = onOpenPhotoPicker,
-                        onNavigateToReview = { activeDestination = AppDestination.REVIEW },
-                        onReconcileNow = { viewModel.refreshPermissionsAndReconcile() },
-                    )
-                    AppDestination.TIMELINE -> TimelineScreen(
-                        state = state,
-                        thumbnailLoader = viewModel.thumbnailLoader,
-                        onChangeMonth = viewModel::changeCalendarMonth,
-                        onSelectDate = viewModel::selectCalendarDate,
-                        onOpenPreview = viewModel::openPreview,
-                    )
-                    AppDestination.REVIEW -> CleanupReviewScreen(
-                        state = state,
-                        thumbnailLoader = viewModel.thumbnailLoader,
-                        onOpenPreview = viewModel::openPreview,
-                        onKeepForever = { viewModel.markKeepForever(it.id) },
-                    )
-                    AppDestination.DEVICES -> DevicesScreen(
-                        state = state,
-                        onRequestPermissions = onRequestPermissions,
-                        onOpenPhotoPicker = onOpenPhotoPicker,
-                        onOpenFolder = onOpenFolder,
-                        onReconcileNow = { viewModel.refreshPermissionsAndReconcile() },
-                        onSyncNow = viewModel::triggerSyncNow,
-                        onReviewConflict = viewModel::reviewConflict,
-                        onDismissConflict = viewModel::dismissConflict,
-                        onSaveBackendUrl = viewModel::setBackendBaseUrl,
-                        onSignInAndRegister = viewModel::signInAndRegisterDevice,
-                        onSignOut = viewModel::signOut,
-                    )
-                    AppDestination.SETTINGS -> SettingsScreen(
-                        state = state,
-                        onSetTheme = viewModel::setThemeMode,
-                        onSetReducedMotion = viewModel::setReducedMotionOverride,
-                        onSetPrivacyBlur = viewModel::setPrivacyBlur,
-                        onSetTimezone = viewModel::setDecisionTimezone,
-                        onReplayIntro = viewModel::replayOpeningSequence,
-                    )
+                screens.SaveableStateProvider(activeDestination.name) {
+                    when (activeDestination) {
+                        AppDestination.LIBRARY -> LibraryScreen(
+                            state = state,
+                            thumbnailLoader = viewModel.thumbnailLoader,
+                            onSelectCollection = viewModel::selectCollection,
+                            onSearchChange = viewModel::updateSearchQuery,
+                            onSortChange = viewModel::updateSortMode,
+                            onOpenPreview = viewModel::openPreview,
+                            onToggleSelect = viewModel::toggleSelection,
+                            onClearSelection = viewModel::clearSelection,
+                            onBulkKeepForever = viewModel::bulkKeepForever,
+                            onAssignExpiration = viewModel::openExpirationSheet,
+                            onRequestPermissions = onRequestPermissions,
+                            onOpenPhotoPicker = onOpenPhotoPicker,
+                            onNavigateToReview = { activeDestination = AppDestination.REVIEW },
+                            onReconcileNow = { viewModel.refreshPermissionsAndReconcile() },
+                        )
+                        AppDestination.TIMELINE -> TimelineScreen(
+                            state = state,
+                            thumbnailLoader = viewModel.thumbnailLoader,
+                            onChangeMonth = viewModel::changeCalendarMonth,
+                            onSelectDate = viewModel::selectCalendarDate,
+                            onOpenPreview = viewModel::openPreview,
+                        )
+                        AppDestination.REVIEW -> CleanupReviewScreen(
+                            state = state,
+                            thumbnailLoader = viewModel.thumbnailLoader,
+                            onOpenPreview = viewModel::openPreview,
+                            onKeepForever = { viewModel.markKeepForever(it.id) },
+                            onChoose = viewModel::openExpirationSheet,
+                        )
+                        AppDestination.DEVICES -> DevicesScreen(
+                            state = state,
+                            onRequestPermissions = onRequestPermissions,
+                            onOpenPhotoPicker = onOpenPhotoPicker,
+                            onOpenFolder = onOpenFolder,
+                            onReconcileNow = { viewModel.refreshPermissionsAndReconcile() },
+                            onSyncNow = viewModel::triggerSyncNow,
+                            onReviewConflict = viewModel::reviewConflict,
+                            onDismissConflict = viewModel::dismissConflict,
+                            onSaveBackendUrl = viewModel::setBackendBaseUrl,
+                            onSignInAndRegister = viewModel::signInAndRegisterDevice,
+                            onSignOut = viewModel::signOut,
+                        )
+                        AppDestination.SETTINGS -> SettingsScreen(
+                            state = state,
+                            onSetTheme = viewModel::setThemeMode,
+                            onSetReducedMotion = viewModel::setReducedMotionOverride,
+                            onSetPrivacyBlur = viewModel::setPrivacyBlur,
+                            onSetTimezone = viewModel::setDecisionTimezone,
+                            onReplayIntro = viewModel::replayOpeningSequence,
+                        )
+                    }
                 }
             }
         }
@@ -251,7 +266,7 @@ private fun MementoAppShell(
         // Floating charcoal navigation dock overlaid cleanly over scrollable canvas
         FloatingBottomNavDock(
             active = activeDestination,
-            reviewBadgeCount = state.counts.reviewQueue,
+            reviewBadgeCount = state.counts.reviewQueue + if (state.captureReady) state.pendingCaptures.size else 0,
             onSelect = { activeDestination = it },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
@@ -301,38 +316,36 @@ private fun MementoAppShell(
         )
 
         // Expiration assignment bottom sheet
-        // Defer this burst without silencing future captures in the same session.
+        // Resolve only the requested capture. A backlog is never an automatic target.
         var suggestedId by rememberSaveable { mutableStateOf<String?>(null) }
         var suggestedChoice by rememberSaveable { mutableStateOf<String?>(null) }
-        var deferredThrough by rememberSaveable { mutableStateOf<String?>(null) }
-        var deferredCount by rememberSaveable { mutableStateOf(0) }
         androidx.compose.runtime.LaunchedEffect(reviewRequested) {
             if (reviewRequested) {
                 traceCapture("review.intent")
                 suggestedId = suggestion.first
                 suggestedChoice = suggestion.second
-                activeDestination = AppDestination.LIBRARY
+                activeDestination = AppDestination.REVIEW
                 viewModel.dismissOpeningSequence()
                 viewModel.clearSelection()
                 viewModel.closePreview()
                 viewModel.closeExpirationSheet()
-                deferredThrough = null
+                viewModel.dismissPrompt()
                 onReviewed()
             }
         }
         val queue = if (state.captureReady) state.pendingCaptures else emptyList()
-        androidx.compose.runtime.LaunchedEffect(state.showOpeningOverlay, queue.isNotEmpty()) {
-            if (state.showOpeningOverlay && queue.isNotEmpty()) viewModel.dismissOpeningSequence()
+        androidx.compose.runtime.LaunchedEffect(state.showOpeningOverlay, state.promptId) {
+            if (state.showOpeningOverlay && state.promptId != null) viewModel.dismissOpeningSequence()
         }
-        fun deferBurst() {
+        fun finishPrompt() {
             suggestedId = null
-            deferredThrough = queue.lastOrNull()?.id
-            deferredCount = queue.size
+            suggestedChoice = null
+            viewModel.dismissPrompt()
         }
-        val automatic = (queue.lastOrNull()?.id != deferredThrough || queue.size > deferredCount) &&
-            !state.showOpeningOverlay && state.previewState == com.memento.domain.PreviewState.None &&
-            state.selectedItemIds.isEmpty()
-        val target = state.expirationTargetItem ?: queue.firstOrNull()?.takeIf { automatic }
+        val automatic = !reviewRequested && !state.showOpeningOverlay &&
+            state.previewState == com.memento.domain.PreviewState.None && state.selectedItemIds.isEmpty()
+        val trigger = suggestedId ?: state.promptId
+        val target = state.expirationTargetItem ?: queue.singleOrNull { it.id == trigger && automatic }
         if (target != null) {
             androidx.compose.runtime.LaunchedEffect(target.id) { traceCapture("review.sheet") }
             ExpirationSheet(
@@ -346,13 +359,13 @@ private fun MementoAppShell(
                 saving = state.savingExpiration,
                 saveError = state.expirationError,
                 onConfirmPreset = { preset, tz, ldt ->
-                    viewModel.saveSheetDecision(target, preset, tz, ldt, ::deferBurst)
+                    viewModel.saveSheetDecision(target, preset, tz, ldt, ::finishPrompt)
                 },
                 onKeepForever = {
-                    viewModel.saveSheetDecision(target, null, state.preferences.decisionTimezone, null, ::deferBurst)
+                    viewModel.saveSheetDecision(target, null, state.preferences.decisionTimezone, null, ::finishPrompt)
                 },
                 onDismiss = {
-                    deferBurst()
+                    finishPrompt()
                     viewModel.closeExpirationSheet()
                 },
             )

@@ -26,6 +26,7 @@ function localStack() {
 }
 
 const Context = createContext<{
+  offline: boolean;
   zone: string;
   setZone: (zone: string) => void;
   session: AuthSessionDto;
@@ -169,7 +170,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
       </main>
     );
   return (
-    <Context.Provider value={{ zone, setZone, session, end, signOut }}>
+    <Context.Provider value={{ offline, zone, setZone, session, end, signOut }}>
       <AppShell>
         <div className="product" key={session.userId}>
           <p className="min-h-6" role="status">

@@ -53,14 +53,23 @@ function Data<T>({ path, children }: { path: string; children: (data: T) => Reac
   });
   return (
     <>
-      <div role="status" className="min-h-6">
-        {q.isPaused
-          ? 'Offline. Saved information may be stale.'
-          : q.isError
-            ? 'Data unavailable. Previously loaded details may be stale.'
-            : q.isPending
-              ? 'Loading…'
-              : ''}
+      <div role="status" className="min-h-6 text-sm text-[var(--ink-meta)]">
+        {q.isPaused ? (
+          'Offline. Saved information may be stale.'
+        ) : q.isError ? (
+          'Data unavailable. Previously loaded details may be stale.'
+        ) : q.isPending ? (
+          'Loading…'
+        ) : q.dataUpdatedAt ? (
+          <>
+            Last checked{' '}
+            <time dateTime={new Date(q.dataUpdatedAt).toISOString()}>
+              {new Date(q.dataUpdatedAt).toLocaleTimeString()}
+            </time>
+          </>
+        ) : (
+          ''
+        )}
       </div>
       {(q.isError || q.isPaused) && <button onClick={() => void q.refetch()}>Retry</button>}
       {q.data !== undefined && children(q.data)}
@@ -95,11 +104,12 @@ function Stamp({ s }: { s: string | null }) {
     : 'Unknown';
 }
 function Row({ item }: { item: LibraryItem }) {
-  const { session, end } = useSession();
+  const { session, end, offline } = useSession();
   const cache = useQueryClient();
   const [result, say] = useState('');
   const review = ['EXPIRED', 'AWAITING_USER_REVIEW'].includes(item.state);
   async function keep() {
+    if (offline) return;
     say('Saving…');
     try {
       await request(
@@ -155,7 +165,7 @@ function Row({ item }: { item: LibraryItem }) {
           'AWAITING_USER_REVIEW',
           'AWAITING_DECISION',
         ].includes(item.state) && (
-          <button disabled={!!result} onClick={keep}>
+          <button disabled={offline || !!result} onClick={keep}>
             Keep Forever
           </button>
         )}
@@ -207,7 +217,9 @@ function LibraryMonth({
         <header>
           <h1>{timeline ? 'Timeline' : 'Library'}</h1>
           <p>
-            Local-only media stays on your devices. Expiration makes an item eligible for review.
+            {timeline
+              ? 'Dates are shown in UTC. Select a day to see what expires.'
+              : 'Choose an expiration when you capture something. Only synced details appear here.'}
           </p>
         </header>
         <div>
@@ -300,6 +312,7 @@ function Calendar({
                 <button
                   className={review ? 'text-[var(--review-warning)]' : ''}
                   role="option"
+                  tabIndex={d === day ? 0 : -1}
                   aria-selected={d === day}
                   aria-current={d === today ? 'date' : undefined}
                   aria-label={
@@ -383,7 +396,7 @@ function Calendar({
   );
 }
 function RevokeDevice({ id }: { id: string }) {
-  const { session } = useSession();
+  const { session, offline } = useSession();
   const cache = useQueryClient();
   const [message, say] = useState('');
   return (
@@ -392,6 +405,7 @@ function RevokeDevice({ id }: { id: string }) {
       <form
         onSubmit={async (e) => {
           e.preventDefault();
+          if (offline) return;
           const form = e.currentTarget;
           const values = new FormData(form);
           form.reset();
@@ -426,7 +440,7 @@ function RevokeDevice({ id }: { id: string }) {
           Current password
           <input name="password" type="password" autoComplete="current-password" required />
         </label>
-        <button disabled={message === 'Checking…' || message === 'Access revoked.'}>
+        <button disabled={offline || message === 'Checking…' || message === 'Access revoked.'}>
           Confirm revocation
         </button>
         <p role="status">{message}</p>
@@ -441,8 +455,8 @@ export function Devices() {
         <header>
           <h1>Devices and sync</h1>
           <p>
-            Last seen records contact. The sync sequence does not confirm a local operation. Last
-            successful sync time is unavailable.
+            Last seen shows when a device contacted Memento. Its sync sequence tracks metadata
+            updates. File operations are confirmed on the device.
           </p>
         </header>
         <div>
@@ -471,7 +485,9 @@ export function Devices() {
                   </section>
                 ))
               ) : (
-                <EmptyState icon={<IconDevices size={36} />}>No registered devices.</EmptyState>
+                <EmptyState icon={<IconDevices size={36} />}>
+                  No registered devices. Connect a native app to see its sync status.
+                </EmptyState>
               )
             }
           </Data>
@@ -530,7 +546,9 @@ export function Review() {
                 {data.items.length ? (
                   data.items.map((b) => <Batch key={b.batchId} id={b.batchId} />)
                 ) : (
-                  <EmptyState icon={<IconReview size={36} />}>No open reviews.</EmptyState>
+                  <EmptyState icon={<IconReview size={36} />}>
+                    No open reviews. Expired items appear here after sync.
+                  </EmptyState>
                 )}
                 {nav(data.nextCursor)}
               </>

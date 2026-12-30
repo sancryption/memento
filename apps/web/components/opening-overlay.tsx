@@ -94,7 +94,7 @@ export function OpeningOverlay() {
           <div className="opening-rule my-5" aria-hidden="true" />
 
           <p className="opening-sub text-[13px] text-[var(--ink-meta)]">
-            Web · Metadata control plane
+            See synced details. Files stay on your devices.
           </p>
         </div>
 
@@ -109,7 +109,12 @@ export function OpeningOverlay() {
           </svg>
 
           <div className="opening-footer dark-chrome mx-auto flex flex-col items-center">
-            <button ref={open} type="button" onClick={dismiss} className="m-btn m-btn-accent w-full">
+            <button
+              ref={open}
+              type="button"
+              onClick={dismiss}
+              className="m-btn m-btn-accent w-full"
+            >
               <span>Open Library</span>
               <IconChevronRight size={17} />
             </button>
