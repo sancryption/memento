@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import android.content.Intent
 import com.memento.app.ui.brand.OpeningSequenceOverlay
 import com.memento.app.ui.components.AppDestination
@@ -48,7 +47,6 @@ import com.memento.app.ui.state.MementoViewModel
 import com.memento.app.ui.theme.MementoTheme
 import com.memento.app.ui.theme.MementoType
 import com.memento.data.ThemeMode
-import com.memento.media.MediaContentChangeMonitor
 import com.memento.media.MediaPermissionInspector
 
 /**
@@ -58,7 +56,13 @@ import com.memento.media.MediaPermissionInspector
  */
 class MainActivity : ComponentActivity() {
     private val viewModel: MementoViewModel by viewModels()
-    private var changeMonitor: MediaContentChangeMonitor? = null
+    private val refreshCaptures: () -> Unit = { viewModel.onCaptureQueueReady() }
+
+    private var suggestion by mutableStateOf<Pair<String?, String?>>(null to null)
+    private fun reviewIntent(intent: Intent) {
+        suggestion = intent.getStringExtra("capture") to intent.getStringExtra("suggestion")
+        reviewRequested = intent.action == CaptureNotifications.REVIEW
+    }
 
     private var reviewRequested by mutableStateOf(false)
     private val notificationPermission = registerForActivityResult(
@@ -67,7 +71,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == CaptureNotifications.REVIEW) reviewRequested = true
+        reviewIntent(intent)
     }
 
     private val mediaPermissionLauncher = registerForActivityResult(
@@ -90,12 +94,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        if (savedInstanceState == null) reviewRequested = intent.action == CaptureNotifications.REVIEW
-        changeMonitor = MediaContentChangeMonitor(
-            context = this,
-            scope = lifecycleScope,
-            onMediaChanged = { viewModel.reconcileMedia(forceFull = true) },
-        )
+        if (savedInstanceState == null) reviewIntent(intent)
 
         setContent {
             val switching by viewModel.switchLibrary.collectAsStateWithLifecycle()
@@ -107,8 +106,8 @@ class MainActivity : ComponentActivity() {
                 return@setContent
             }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
-            androidx.compose.runtime.LaunchedEffect(state.captureReady, state.showOpeningOverlay) {
-                if (state.captureReady && !state.showOpeningOverlay) {
+            androidx.compose.runtime.LaunchedEffect(state.captureReady, state.showOpeningOverlay, state.pendingCaptures.isEmpty()) {
+                if (state.captureReady && !state.showOpeningOverlay && state.pendingCaptures.isEmpty()) {
                     val prefs = getSharedPreferences("capture_alerts", MODE_PRIVATE)
                     if (!prefs.getBoolean("asked", false) &&
                         checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
@@ -133,6 +132,7 @@ class MainActivity : ComponentActivity() {
                 MementoAppShell(
                     viewModel = viewModel,
                     reviewRequested = reviewRequested,
+                    suggestion = suggestion,
                     onReviewed = { reviewRequested = false },
                     isDark = isDark,
                     onRequestPermissions = {
@@ -151,8 +151,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as MementoApplication).setVisible(true)
-        changeMonitor?.start()
+        (application as MementoApplication).attach(refreshCaptures)
     }
 
     override fun onResume() {
@@ -161,8 +160,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        changeMonitor?.stop()
-        (application as MementoApplication).setVisible(false)
+        (application as MementoApplication).detach(refreshCaptures)
         super.onStop()
     }
 }
@@ -171,6 +169,7 @@ class MainActivity : ComponentActivity() {
 private fun MementoAppShell(
     viewModel: MementoViewModel,
     reviewRequested: Boolean,
+    suggestion: Pair<String?, String?>,
     onReviewed: () -> Unit,
     isDark: Boolean,
     onRequestPermissions: () -> Unit,
@@ -209,7 +208,7 @@ private fun MementoAppShell(
                         onRequestPermissions = onRequestPermissions,
                         onOpenPhotoPicker = onOpenPhotoPicker,
                         onNavigateToReview = { activeDestination = AppDestination.REVIEW },
-                        onReconcileNow = { viewModel.reconcileMedia(forceFull = true) },
+                        onReconcileNow = { viewModel.refreshPermissionsAndReconcile() },
                     )
                     AppDestination.TIMELINE -> TimelineScreen(
                         state = state,
@@ -229,7 +228,7 @@ private fun MementoAppShell(
                         onRequestPermissions = onRequestPermissions,
                         onOpenPhotoPicker = onOpenPhotoPicker,
                         onOpenFolder = onOpenFolder,
-                        onReconcileNow = { viewModel.reconcileMedia(forceFull = true) },
+                        onReconcileNow = { viewModel.refreshPermissionsAndReconcile() },
                         onSyncNow = viewModel::triggerSyncNow,
                         onReviewConflict = viewModel::reviewConflict,
                         onDismissConflict = viewModel::dismissConflict,
@@ -302,44 +301,58 @@ private fun MementoAppShell(
         )
 
         // Expiration assignment bottom sheet
-        // One queue, one sheet. Back pauses automatic presentation for this session.
-        var paused by rememberSaveable { mutableStateOf(false) }
+        // Defer this burst without silencing future captures in the same session.
+        var suggestedId by rememberSaveable { mutableStateOf<String?>(null) }
+        var suggestedChoice by rememberSaveable { mutableStateOf<String?>(null) }
+        var deferredThrough by rememberSaveable { mutableStateOf<String?>(null) }
+        var deferredCount by rememberSaveable { mutableStateOf(0) }
         androidx.compose.runtime.LaunchedEffect(reviewRequested) {
             if (reviewRequested) {
+                traceCapture("review.intent")
+                suggestedId = suggestion.first
+                suggestedChoice = suggestion.second
                 activeDestination = AppDestination.LIBRARY
+                viewModel.dismissOpeningSequence()
                 viewModel.clearSelection()
                 viewModel.closePreview()
                 viewModel.closeExpirationSheet()
-                paused = false
+                deferredThrough = null
                 onReviewed()
             }
         }
-        val queue = androidx.compose.runtime.remember(state.allItems, state.captureReady) {
-            if (state.captureReady) com.memento.domain.LibraryProjector.intakeQueue(state.allItems)
-            else emptyList()
+        val queue = if (state.captureReady) state.pendingCaptures else emptyList()
+        androidx.compose.runtime.LaunchedEffect(state.showOpeningOverlay, queue.isNotEmpty()) {
+            if (state.showOpeningOverlay && queue.isNotEmpty()) viewModel.dismissOpeningSequence()
         }
-        val automatic = !paused && activeDestination == AppDestination.LIBRARY &&
+        fun deferBurst() {
+            suggestedId = null
+            deferredThrough = queue.lastOrNull()?.id
+            deferredCount = queue.size
+        }
+        val automatic = (queue.lastOrNull()?.id != deferredThrough || queue.size > deferredCount) &&
             !state.showOpeningOverlay && state.previewState == com.memento.domain.PreviewState.None &&
             state.selectedItemIds.isEmpty()
         val target = state.expirationTargetItem ?: queue.firstOrNull()?.takeIf { automatic }
         if (target != null) {
+            androidx.compose.runtime.LaunchedEffect(target.id) { traceCapture("review.sheet") }
             ExpirationSheet(
                 item = target,
+                suggestion = suggestedChoice.takeIf { target.isNewlyDetected && target.id == suggestedId },
+                thumbnailLoader = viewModel.thumbnailLoader,
+                privacyHidden = state.preferences.privacyBlurThumbnails,
                 pendingCount = if (target.isNewlyDetected) queue.size else 0,
-                defaultTimezone = java.time.ZoneId.systemDefault().id,
+                defaultTimezone = state.preferences.decisionTimezone,
                 now = state.now,
+                saving = state.savingExpiration,
+                saveError = state.expirationError,
                 onConfirmPreset = { preset, tz, ldt ->
-                    viewModel.assignExpiration(
-                        itemId = target.id,
-                        expectedVersion = target.lifecycleVersion,
-                        preset = preset,
-                        decisionTimezone = tz,
-                        localDateTime = ldt,
-                    )
+                    viewModel.saveSheetDecision(target, preset, tz, ldt, ::deferBurst)
                 },
-                onKeepForever = { viewModel.markKeepForever(target.id, target.lifecycleVersion) },
+                onKeepForever = {
+                    viewModel.saveSheetDecision(target, null, state.preferences.decisionTimezone, null, ::deferBurst)
+                },
                 onDismiss = {
-                    if (target.isNewlyDetected) paused = true
+                    deferBurst()
                     viewModel.closeExpirationSheet()
                 },
             )

@@ -20,7 +20,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.memento.app.FLOATING_PREFS
+import com.memento.app.overlayAllowed
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +45,44 @@ import com.memento.app.ui.theme.MementoTheme
 import com.memento.app.ui.theme.MementoType
 import com.memento.data.ThemeMode
 import java.time.ZoneId
+
+@Composable
+private fun FloatingPromptSetting() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(FLOATING_PREFS, 0) }
+    var enabled by remember { mutableStateOf(prefs.getBoolean("enabled", false)) }
+    var granted by remember { mutableStateOf(context.overlayAllowed()) }
+    var unavailable by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(context) {
+        granted = context.overlayAllowed()
+        onPauseOrDispose {}
+    }
+    val colors = MementoTheme.colors
+    Column(Modifier.padding(horizontal = 20.dp).clip(RoundedCornerShape(22.dp))
+        .background(colors.moduleSoft).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch) {
+            enabled = it
+            prefs.edit().putBoolean("enabled", it).apply()
+        }, verticalAlignment = Alignment.CenterVertically) {
+            Text("Floating capture prompt", Modifier.weight(1f), color = colors.ink, style = MementoType.button)
+            Switch(checked = enabled, onCheckedChange = null, modifier = Modifier.height(48.dp))
+        }
+        Text("Display over other apps lets Memento ask how long to keep a new test capture while you use another app. " +
+            "Only the type and count appear. Drag the heading to move it.", style = MementoType.bodySecondary, color = colors.ink)
+        if (enabled) {
+            Text(when {
+                granted -> "Display access granted."
+                unavailable -> "Display settings unavailable. Use notifications or Library."
+                else -> "Display access is off. Notifications and Library are still available."
+            }, style = MementoType.bodySecondary, color = colors.inkMetadata)
+            TextButton(onClick = {
+                unavailable = runCatching {
+                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                }.isFailure
+            }) { Text("Display over other apps", color = colors.ink) }
+        }
+    }
+}
 
 @Composable
 fun SettingsScreen(
@@ -72,6 +119,18 @@ fun SettingsScreen(
                     color = colors.ink,
                 )
             }
+        }
+
+        item {
+            SettingsGroupLabel("Capture review")
+            FloatingPromptSetting()
+            Text(
+                text = "Allow photo and video access for capture prompts. Android may delay alerts in the background. " +
+                    "If alerts are off, open Library and tap Choose. After a force-stop, reopen Memento to catch up.",
+                style = MementoType.bodySecondary,
+                color = colors.inkMetadata,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
         }
 
         // Appearance grouped module

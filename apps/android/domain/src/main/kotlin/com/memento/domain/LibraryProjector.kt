@@ -11,11 +11,16 @@ import java.time.ZoneId
 object LibraryProjector {
     // Room persists the pending flag alongside the observation and clears it on a decision.
     // An unavailable item stays pending without blocking other in-app notifications.
-    fun intakeQueue(items: List<MediaItem>): List<MediaItem> = items.filter {
-        it.isNewlyDetected && it.lifecycleState == LifecycleState.AWAITING_DECISION &&
-            it.availability == ObservationAvailability.AVAILABLE && !it.keepForever &&
-            !it.isProtected && it.expiresAtEpochMs == null
-    }.sortedWith(compareBy<MediaItem> { it.dateAddedEpochMs }.thenBy { it.id })
+    fun isPendingCapture(item: MediaItem): Boolean = with(item) {
+        // A failed recorder can publish an empty row. Retain the intake flag so
+        // a later size update can surface it without inventing a new identity.
+        isNewlyDetected && byteSize != 0L && lifecycleState == LifecycleState.AWAITING_DECISION &&
+            availability == ObservationAvailability.AVAILABLE && !keepForever &&
+            !isProtected && expiresAtEpochMs == null
+    }
+
+    fun intakeQueue(items: List<MediaItem>): List<MediaItem> = items.filter(::isPendingCapture)
+        .sortedWith(compareBy<MediaItem> { it.dateAddedEpochMs }.thenBy { it.mediaStoreId }.thenBy { it.id })
 
 
     fun computeCounts(items: List<MediaItem>, now: Instant): LibraryCounts {

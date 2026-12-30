@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.heightIn
 import com.memento.domain.captureLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,11 +73,23 @@ fun ExpirationSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     pendingCount: Int = 0,
+    thumbnailLoader: com.memento.media.ThumbnailLoader? = null,
+    privacyHidden: Boolean = true,
+    suggestion: String? = null,
+    saving: Boolean = false,
+    saveError: String? = null,
 ) {
-    BackHandler(onBack = onDismiss)
+    BackHandler { if (!saving) onDismiss() }
 
     val colors = MementoTheme.colors
-    var selectedPreset by remember(item.id) { mutableStateOf(ExpirationPreset.TOMORROW) }
+    var selectedPreset by remember(item.id, suggestion) {
+        mutableStateOf(when (suggestion) {
+            "Tonight" -> ExpirationPreset.TONIGHT
+            "7 days" -> ExpirationPreset.SEVEN_DAYS
+            "Custom" -> ExpirationPreset.CUSTOM
+            else -> ExpirationPreset.TOMORROW
+        })
+    }
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val zone = ZoneId.of(defaultTimezone)
@@ -102,7 +117,7 @@ fun ExpirationSheet(
             .background(colors.scrim)
             .semantics { paneTitle = "Expiration" },
     ) {
-        Box(Modifier.matchParentSize().clickable(onClickLabel = "Decide later", onClick = onDismiss))
+        Box(Modifier.matchParentSize().clickable(enabled = !saving, onClickLabel = "Decide later", onClick = onDismiss))
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -126,15 +141,26 @@ fun ExpirationSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            if (pendingCount > 0 && thumbnailLoader != null && !privacyHidden) {
+                ThumbnailImage(
+                    item.previewUri, item.mediaType, item.durationMs, thumbnailLoader,
+                    privacyHidden = false,
+                    contentDescription = item.captureLabel() + " preview",
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                        .size(112.dp).clip(RoundedCornerShape(16.dp)),
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             Text(
                 text = if (pendingCount > 0) "How long should you keep this?" else "Choose an expiration",
+                modifier = Modifier.semantics { heading() },
                 style = MementoType.sheetTitle,
                 color = colors.ink,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = (if (pendingCount > 0) "${item.captureLabel()} · $pendingCount pending\n" else "") +
-                    item.displayName,
+                text = (if (pendingCount > 0) "${item.captureLabel()} Â· $pendingCount pending\n" else "") +
+                    (if (privacyHidden && pendingCount > 0) "Preview hidden" else item.displayName),
                 style = MementoType.bodySecondary,
                 color = colors.inkMetadata,
             )
@@ -149,10 +175,13 @@ fun ExpirationSheet(
                     val isSelected = preset == selectedPreset
                     Box(
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(if (isSelected) colors.accent else colors.module)
-                            .selectable(selected = isSelected, role = Role.RadioButton) { selectedPreset = preset }
+                            .semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }
+                            .selectable(selected = isSelected, enabled = !saving, role = Role.RadioButton) {
+                                selectedPreset = preset
+                            }
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -168,6 +197,7 @@ fun ExpirationSheet(
             if (selectedPreset == ExpirationPreset.CUSTOM) {
                 Spacer(modifier = Modifier.height(14.dp))
                 OutlinedButton(
+                    enabled = !saving,
                     modifier = Modifier.fillMaxWidth().testTag("expiration_date"),
                     onClick = {
                         DatePickerDialog(context, { _, year, month, day ->
@@ -176,6 +206,7 @@ fun ExpirationSheet(
                     },
                 ) { Text("Date - ${customDate.format(dateFormat)}", color = colors.ink) }
                 OutlinedButton(
+                    enabled = !saving,
                     modifier = Modifier.fillMaxWidth().testTag("expiration_time"),
                     onClick = {
                         TimePickerDialog(context, { _, hour, minute ->
@@ -203,8 +234,7 @@ fun ExpirationSheet(
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = if (zone.normalized() == java.time.ZoneOffset.UTC) "Local time"
-                            else TimeZone.getTimeZone(zone).getDisplayName(
+                            text = TimeZone.getTimeZone(zone).getDisplayName(
                                 zone.rules.isDaylightSavings(local.toInstant()), TimeZone.LONG, locale,
                             ),
                             style = MementoType.bodySecondary,
@@ -234,24 +264,26 @@ fun ExpirationSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Expiration adds this item to review. It won’t delete the file.",
+                text = "Expiration adds this item to review. It wonâ€™t delete the file.",
                 style = MementoType.bodySecondary,
                 color = colors.inkMetadata,
             )
 
+            saveError?.let { Text(it, color = colors.ink, style = MementoType.bodySecondary) }
             Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 MementoButton(
-                    text = if (pendingCount > 0) "Decide later" else "Cancel",
+                    text = "Decide later",
+                    enabled = !saving,
                     onClick = onDismiss,
                     variant = MementoButtonVariant.QUIET,
                     modifier = Modifier.weight(1f),
                 )
                 MementoButton(
-                    text = "Save schedule",
+                    text = if (saving) "Saving…" else "Save schedule",
                     onClick = {
                         if (previewResolution is ExpirationResolutionResult.Success) {
                             onConfirmPreset(
@@ -262,7 +294,7 @@ fun ExpirationSheet(
                         }
                     },
                     variant = MementoButtonVariant.PRIMARY,
-                    enabled = previewResolution is ExpirationResolutionResult.Success,
+                    enabled = !saving && previewResolution is ExpirationResolutionResult.Success,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -271,12 +303,12 @@ fun ExpirationSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-                    .clickable(onClick = onKeepForever),
+                    .heightIn(min = 48.dp)
+                    .clickable(enabled = !saving, role = Role.Button, onClick = onKeepForever),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Keep forever",
+                    text = if (suggestion == "Keep forever") "Confirm keep forever" else "Keep forever",
                     style = MementoType.button,
                     color = colors.inkSecondary,
                 )

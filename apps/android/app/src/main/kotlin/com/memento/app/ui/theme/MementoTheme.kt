@@ -15,6 +15,10 @@ val LocalMementoColors = staticCompositionLocalOf { WarmPaperColors }
 val LocalReducedMotion = staticCompositionLocalOf { false }
 
 object MementoTheme {
+    // Shared palette access for Compose and native windows outside composition.
+    fun palette(isDark: Boolean): MementoColorPalette =
+        if (isDark) QuietObsidianColors else WarmPaperColors
+
     val colors: MementoColorPalette
         @Composable get() = LocalMementoColors.current
 
@@ -34,7 +38,7 @@ fun MementoTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val palette = if (useDark) QuietObsidianColors else WarmPaperColors
+    val palette = MementoTheme.palette(useDark)
     val systemAnimatorsEnabled = runCatching { ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
     val effectiveReducedMotion = reducedMotionOverride || !systemAnimatorsEnabled
 

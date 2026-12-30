@@ -1,20 +1,23 @@
 package com.memento.app
 
-import androidx.core.view.descendants
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.matcher.ViewMatchers.withId
-import androidx.test.espresso.action.ViewActions.click
+import android.view.ViewGroup
+import android.view.inspector.WindowInspector
+import androidx.core.view.descendants
+import android.widget.DatePicker
+import android.widget.TimePicker
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
@@ -53,7 +56,9 @@ class IsolatedReviewTest {
         assertEquals("Screen recording", item.copy(mediaType = MediaType.VIDEO,
             relativePath = "Movies/Screen recordings/").captureLabel())
         val showSheet = mutableStateOf(false)
+        var quickChoice: ExpirationPreset? = null
         var deferred = false
+        var kept = false
         var saved: java.time.LocalDateTime? = null
         compose.setContent {
             MementoTheme(ThemeMode.LIGHT, reducedMotionOverride = true) {
@@ -62,6 +67,10 @@ class IsolatedReviewTest {
                 )
                 if (showSheet.value) ExpirationSheet(item, "Asia/Kolkata", java.time.Instant.parse("2026-12-27T00:00:00Z"),
                     { preset, zone, value ->
+                        if (preset != ExpirationPreset.CUSTOM) {
+                            quickChoice = preset
+                            return@ExpirationSheet
+                        }
                         assertEquals(ExpirationPreset.CUSTOM, preset)
                         assertEquals("Asia/Kolkata", zone)
                         val result = ExpirationResolver.resolve(preset, zone,
@@ -70,55 +79,57 @@ class IsolatedReviewTest {
                         assertEquals(java.time.Instant.parse("2026-12-30T12:15:00Z"), result.resolved.expiresAt)
                         assertEquals(zone, result.resolved.decisionTimezone)
                         saved = value
-                    }, {}, { deferred = true }, pendingCount = 2)
+                    }, { kept = true }, { deferred = true }, pendingCount = 2)
             }
         }
-        compose.onNodeWithTag("search").performClick()
-        fun keyboardVisible(): Boolean {
-            var visible = false
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                visible = android.view.inspector.WindowInspector.getGlobalWindowViews().any {
-                    it.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
-                }
-            }
-            return visible
-        }
-        compose.waitUntil(10000) { keyboardVisible() }
+        compose.onNodeWithTag("search").performClick().assertIsFocused()
         compose.runOnIdle { showSheet.value = true }
         compose.onNodeWithText("How long should you keep this?").assertExists()
-        compose.onNodeWithText("Tomorrow").assertIsSelected()
+        for (preset in ExpirationPreset.entries.filter { it != ExpirationPreset.CUSTOM }) {
+            compose.onNodeWithText(preset.label).performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+            compose.runOnIdle { assertNull(quickChoice) }
+            compose.onNodeWithText("Save schedule").performScrollTo().performClick()
+            compose.runOnIdle { assertEquals(preset, quickChoice); quickChoice = null }
+        }
+        compose.onNodeWithText("Keep forever").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle { assertTrue(kept) }
         compose.onNodeWithText("Custom").performScrollTo().performClick()
         compose.onNodeWithTag("expiration_time").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Save schedule").performScrollTo().assertIsDisplayed()
-        assertTrue(keyboardVisible())
-        androidx.test.espresso.Espresso.closeSoftKeyboard()
-        compose.waitUntil(10000) { !keyboardVisible() }
+        compose.runOnIdle { kept = false }
         compose.onNodeWithText("Decide later").performScrollTo().performClick()
-        compose.runOnIdle { assertTrue(deferred); assertNull(saved) }
+        compose.runOnIdle {
+            assertTrue(deferred)
+            assertNull(saved)
+            assertFalse(kept)
+            assertNull(quickChoice)
+            showSheet.value = false
+        }
+        compose.onNodeWithTag("expiration_date").assertDoesNotExist()
+        compose.runOnIdle { showSheet.value = true }
         compose.onNodeWithText("Custom").performScrollTo().performClick()
         compose.onNodeWithText("UTC", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Asia/Kolkata", substring = true).assertDoesNotExist()
         for (tag in listOf("expiration_date", "expiration_time")) {
             compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().performClick()
-            compose.waitUntil(5000) {
-                android.view.inspector.WindowInspector.getGlobalWindowViews().any {
-                    it.findViewById<android.view.View>(android.R.id.button1) != null
-                }
-            }
+            val pickerType = if (tag == "expiration_date") DatePicker::class.java else TimePicker::class.java
+            // Native dialogs are outside the Compose semantics tree. Match the picker
+            // itself, even while the previous dialog is losing window focus.
             compose.runOnIdle {
-                val dialog = android.view.inspector.WindowInspector.getGlobalWindowViews().single {
-                    it.findViewById<android.view.View>(android.R.id.button1) != null
+                val dialog = WindowInspector.getGlobalWindowViews().filterIsInstance<ViewGroup>()
+                    .single { it.isAttachedToWindow && it.descendants.any(pickerType::isInstance) }
+                val view = dialog.descendants.single(pickerType::isInstance)
+                when (view) {
+                    is DatePicker -> view.updateDate(2026, 11, 30)
+                    is TimePicker -> {
+                        view.hour = 17
+                        view.minute = 45
+                    }
+                    else -> error("Expected a native picker")
                 }
-                if (tag == "expiration_date") {
-                    (dialog as android.view.ViewGroup).descendants.filterIsInstance<android.widget.DatePicker>().single().updateDate(2026, 11, 30)
-                } else {
-                    val picker = (dialog as android.view.ViewGroup).descendants.filterIsInstance<android.widget.TimePicker>().single()
-                    picker.hour = 17
-                    picker.minute = 45
-                }
+                val ok = dialog.findViewById<android.widget.Button>(android.R.id.button1)
+                assertTrue(ok.isEnabled && ok.performClick())
             }
-            onView(withId(android.R.id.button1)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
-                .perform(click())
         }
         compose.onNodeWithText("Save schedule").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(java.time.LocalDateTime.parse("2026-12-30T17:45"), saved) }
@@ -143,16 +154,26 @@ class IsolatedReviewTest {
             return
         }
         compose.waitUntil(5000) { alerts().size == 1 }
+        assertEquals(android.app.NotificationManager.IMPORTANCE_HIGH,
+            manager.getNotificationChannel(CaptureNotifications.CHANNEL).importance)
+        val single = alerts().single().notification
+        assertNull(single.fullScreenIntent)
+        assertEquals("New capture - Set expiration", single.extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertEquals("Set expiration", single.actions.single().title.toString())
+        assertEquals(single.contentIntent, single.actions.single().actionIntent)
         val queue = LibraryProjector.intakeQueue(listOf(item.copy(id = "two"), item))
         CaptureNotifications(context).update(library, queue, false)
         compose.waitUntil(5000) {
             alerts().singleOrNull()?.notification?.extras?.getString(android.app.Notification.EXTRA_TITLE) ==
-                "2 items pending review"
+                "2 new captures - Review"
         }
         val notification = alerts().single().notification
-        assertEquals("Review", notification.actions.single().title.toString())
+        assertEquals(0, notification.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE)
+        assertEquals("Set expiration", notification.actions.single().title.toString())
+        assertTrue(notification.actions.single().actionIntent.isImmutable)
+        assertNull(notification.fullScreenIntent)
         assertEquals(notification.contentIntent, notification.actions.single().actionIntent)
-        repeat(2) { notification.contentIntent.send() }
+        repeat(2) { notification.actions.single().actionIntent.send() }
         instrumentation.waitForIdleSync()
         compose.waitUntil(10000) {
             var resumed = false

@@ -1,6 +1,7 @@
 package com.memento.workers
 
 import android.content.Context
+import android.provider.MediaStore
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -16,6 +17,28 @@ import java.util.concurrent.TimeUnit
  * Never promises exact-second execution timing.
  */
 object ReconciliationScheduler {
+    private const val CAPTURE_WATCH = "memento_capture_watch"
+
+    // The OS owns this subscription even while the application's looper is suspended.
+    internal fun captureWatchRequest() = OneTimeWorkRequestBuilder<CaptureTriggerWorker>()
+        .setConstraints(
+            Constraints.Builder()
+                .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
+                .addContentUriTrigger(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
+                .setTriggerContentUpdateDelay(500, TimeUnit.MILLISECONDS)
+                .setTriggerContentMaxDelay(1, TimeUnit.SECONDS)
+                .build(),
+        ).build()
+
+    fun watchCaptures(context: Context) = WorkManager.getInstance(context)
+        .enqueueUniqueWork(CAPTURE_WATCH, ExistingWorkPolicy.KEEP, captureWatchRequest())
+
+    internal fun renewCaptureWatch(context: Context) = WorkManager.getInstance(context)
+        .enqueueUniqueWork(CAPTURE_WATCH, ExistingWorkPolicy.APPEND_OR_REPLACE, captureWatchRequest())
+
+    fun stopWatchingCaptures(context: Context) = WorkManager.getInstance(context)
+        .cancelUniqueWork(CAPTURE_WATCH)
+
     fun schedulePeriodic(context: Context) {
         val workManager = WorkManager.getInstance(context)
 
@@ -51,13 +74,17 @@ object ReconciliationScheduler {
         )
     }
 
-    fun triggerImmediateReconciliation(context: Context, forceFull: Boolean = false) {
+    fun triggerImmediateReconciliation(
+        context: Context,
+        forceFull: Boolean = false,
+        keepExisting: Boolean = false,
+    ): androidx.work.Operation {
         val request = OneTimeWorkRequestBuilder<MediaReconciliationWorker>()
             .setInputData(workDataOf(MediaReconciliationWorker.KEY_FORCE_FULL to forceFull))
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        return WorkManager.getInstance(context).enqueueUniqueWork(
             MediaReconciliationWorker.ONE_SHOT_WORK_NAME,
-            ExistingWorkPolicy.REPLACE,
+            if (keepExisting) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
             request,
         )
     }

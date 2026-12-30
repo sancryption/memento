@@ -1,7 +1,6 @@
 package com.memento.app.ui.state
 
 import android.app.Application
-import kotlinx.coroutines.flow.first
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -68,6 +67,8 @@ data class MementoUiState(
     val sortMode: LibrarySortMode = LibrarySortMode.NEWEST_FIRST,
     val selectedItemIds: Set<String> = emptySet(),
     val previewState: PreviewState = PreviewState.None,
+    val savingExpiration: Boolean = false,
+    val expirationError: String? = null,
     val expirationTargetItem: MediaItem? = null,
     val calendarMonth: YearMonth = YearMonth.now(),
     val selectedCalendarDate: LocalDate? = null,
@@ -82,6 +83,7 @@ data class MementoUiState(
     val signedInUserId: String? = null,
     val deviceRegistered: Boolean = false,
     val captureReady: Boolean = false,
+    val pendingCaptures: List<MediaItem> = emptyList(),
     val isReconciling: Boolean = false,
     val isSyncing: Boolean = false,
     val isAuthenticating: Boolean = false,
@@ -118,6 +120,8 @@ class MementoViewModel(
 
     private val _uiState = MutableStateFlow(
         MementoUiState(
+            // Pending rows can arrive before the persisted privacy preference.
+            preferences = AppPreferences(privacyBlurThumbnails = true),
             showOpeningOverlay = savedStateHandle.get<Boolean>(KEY_INTRO_DISMISSED) != true,
             selectedCollection = runCatching {
                 LibraryCollectionFilter.valueOf(savedStateHandle.get<String>(KEY_COLLECTION) ?: "ALL")
@@ -174,7 +178,7 @@ class MementoViewModel(
                 )
             }
 
-            reconcileMedia(forceFull = true)
+            // Activity resume already requests the initial full scan.
             ReconciliationScheduler.schedulePeriodic(application)
         }
 
@@ -185,6 +189,12 @@ class MementoViewModel(
                 kotlinx.coroutines.delay(60_000L)
                 projectionClock.value = Instant.now()
                 repository.refreshDueItems()
+            }
+        }
+        // A notification tap must not wait for sorting the entire Library and Timeline.
+        viewModelScope.launch {
+            repository.observeCaptures().collect { queue ->
+                _uiState.update { it.copy(pendingCaptures = queue) }
             }
         }
         // Reactive Room + filter/preview projection pipeline
@@ -281,6 +291,13 @@ class MementoViewModel(
         }
     }
 
+    fun onCaptureQueueReady() {
+        val snapshot = MediaPermissionInspector.inspect(getApplication())
+        if (snapshot.hasImages && snapshot.hasVideos) {
+            _uiState.update { it.copy(permissionSnapshot = snapshot, captureReady = true) }
+        }
+    }
+
     fun refreshPermissionsAndReconcile(forceFull: Boolean = true) {
         val snapshot = MediaPermissionInspector.inspect(getApplication())
         _uiState.update { it.copy(permissionSnapshot = snapshot, captureReady = false,
@@ -291,6 +308,7 @@ class MementoViewModel(
     private var rescanRequested = false
 
     fun reconcileMedia(forceFull: Boolean = false) {
+        com.memento.app.traceCapture("scan.request")
         thumbnailLoader.clear()
         if (_uiState.value.isReconciling) {
             rescanRequested = true
@@ -342,16 +360,18 @@ class MementoViewModel(
                     )
                 }
                 val summary = repository.applyReconciliation(
+                    expectedCheckpoints = checkpoints,
                     observations = incoming,
                     checkpoints = cpInputs,
                     activeIdentityTokens = batch.activeIdentityTokens,
                     defaultTimezone = prefs.decisionTimezone,
                 )
+                com.memento.app.traceCapture(if (summary.insertedCount > 0) "scan.inserted" else "scan.no_insert")
                 if (batch.activeIdentityTokens != null && batch.results.isNotEmpty()) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         (getApplication<Application>() as? com.memento.workers.CaptureListener)?.onReconciled(
                             checkNotNull(db.storageName),
-                            com.memento.domain.LibraryProjector.intakeQueue(repository.observeMediaItems().first()),
+                            repository.pendingCaptures(), summary.freshCaptureIds,
                         )
                     }
                 }
@@ -366,7 +386,9 @@ class MementoViewModel(
                         captureReady = batch.activeIdentityTokens != null && batch.results.isNotEmpty(),
                         isReconciling = false,
                         isLoading = false,
-                        statusBanner = if ((batch.results + grants).any { !it.available }) {
+                        statusBanner = if (!batch.permissionSnapshot.hasImages || !batch.permissionSnapshot.hasVideos) {
+                            batch.permissionSnapshot.statusTitle
+                        } else if (batch.results.isEmpty() || (batch.results + grants).any { !it.available }) {
                             "Some locations could not be checked. Review access and retry."
                         } else if (summary.insertedCount > 0 || summary.updatedCount > 0 || summary.markedMissingCount > 0) {
                             "Reconciled: +${summary.insertedCount} new, ${summary.updatedCount} updated, ${summary.markedMissingCount} missing."
@@ -377,7 +399,11 @@ class MementoViewModel(
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
+            } catch (_: com.memento.data.ScanSuperseded) {
+                _uiState.update { it.copy(isReconciling = false) }
+                rescanRequested = true
             } catch (ex: Exception) {
+                com.memento.app.traceCapture("scan.failed")
                 _uiState.update {
                     it.copy(
                         isReconciling = false,
@@ -444,54 +470,58 @@ class MementoViewModel(
     }
 
     fun openExpirationSheet(item: MediaItem) {
-        _uiState.update { it.copy(expirationTargetItem = item, errorMessage = null) }
+        _uiState.update { it.copy(expirationTargetItem = item, expirationError = null, errorMessage = null) }
     }
 
     fun closeExpirationSheet() {
-        _uiState.update { it.copy(expirationTargetItem = null) }
+        _uiState.update { it.copy(expirationTargetItem = null, expirationError = null) }
     }
 
-    fun assignExpiration(
-        itemId: String,
-        preset: ExpirationPreset,
-        decisionTimezone: String,
-        expectedVersion: Int? = null,
-        durationMinutes: Long? = null,
-        localDateTime: LocalDateTime? = null,
+    fun saveSheetDecision(
+        target: MediaItem,
+        preset: ExpirationPreset?,
+        timezone: String,
+        custom: LocalDateTime?,
+        onCommitted: () -> Unit,
     ) {
+        // Main-thread admission also covers two clicks before Compose recomposes.
+        if (_uiState.value.savingExpiration) return
+        _uiState.update { it.copy(savingExpiration = true, expirationTargetItem = target, expirationError = null) }
         viewModelScope.launch {
-            val result = repository.assignExpiration(
-                itemId = itemId,
-                preset = preset,
-                decisionTimezone = decisionTimezone,
-                expectedVersion = expectedVersion,
-                durationMinutes = durationMinutes,
-                localDateTime = localDateTime,
-            )
-            result.onSuccess {
-                schedulePendingSync()
-                _uiState.update {
-                    it.copy(
-                        expirationTargetItem = null,
-                        statusBanner = "Expiration saved. Expiration never deletes files automatically.",
-                    )
-                }
-            }.onFailure { err ->
-                _uiState.update { it.copy(errorMessage = err.message ?: "Could not save expiration.") }
+            val result = try {
+                if (preset == null) repository.markKeepForever(target.id, expectedVersion = target.lifecycleVersion)
+                else repository.assignExpiration(target.id, preset, timezone,
+                    expectedVersion = target.lifecycleVersion, localDateTime = custom)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Result.failure(IllegalStateException("Could not save. Try again."))
             }
+            val current = _uiState.value.expirationTargetItem
+            val sameSheet = current?.id == target.id && current.lifecycleVersion == target.lifecycleVersion
+            if (result.isSuccess && sameSheet) {
+                onCommitted()
+                closePreview()
+            }
+            _uiState.update { state ->
+                when {
+                    !sameSheet -> state.copy(savingExpiration = false)
+                    result.isFailure -> state.copy(savingExpiration = false,
+                        expirationError = result.exceptionOrNull()?.message ?: "Could not save. Try again.")
+                    else -> state.copy(savingExpiration = false, expirationTargetItem = null,
+                        pendingCaptures = state.pendingCaptures.filterNot { it.id == target.id },
+                        statusBanner = if (preset == null) "Marked Keep Forever." else "Expiration saved.")
+                }
+            }
+            if (result.isSuccess) runCatching { schedulePendingSync() }
         }
     }
 
-    fun markKeepForever(itemId: String, expectedVersion: Int? = null) {
+    fun markKeepForever(itemId: String) {
         viewModelScope.launch {
-            repository.markKeepForever(itemId, expectedVersion = expectedVersion).onSuccess {
+            repository.markKeepForever(itemId).onSuccess {
+                _uiState.update { it.copy(statusBanner = "Marked Keep Forever.") }
                 schedulePendingSync()
-                _uiState.update {
-                    it.copy(
-                        expirationTargetItem = null,
-                        statusBanner = "Marked Keep Forever.",
-                    )
-                }
             }.onFailure { err ->
                 _uiState.update { it.copy(errorMessage = err.message ?: "Could not update item.") }
             }

@@ -59,7 +59,6 @@ import com.memento.app.ui.theme.MementoType
 import com.memento.domain.ExpirationResolver
 import com.memento.domain.ExpirationStatus
 import com.memento.domain.LibraryCollectionFilter
-import com.memento.domain.LibraryProjector
 import com.memento.domain.LibrarySortMode
 import com.memento.domain.MediaItem
 import com.memento.domain.PermissionAccessLevel
@@ -104,9 +103,7 @@ fun LibraryScreen(
     val selectedDateGroup = groupsByDate[selectedStripDate]
     val selectedDateCount = selectedDateGroup?.items?.size ?: 0
 
-    val intakeQueue = remember(state.allItems, state.captureReady) {
-        if (state.captureReady) LibraryProjector.intakeQueue(state.allItems) else emptyList()
-    }
+    val intakeQueue = if (state.captureReady) state.pendingCaptures else emptyList()
 
     Box(modifier = modifier.fillMaxSize().background(colors.canvas)) {
         LazyColumn(
@@ -445,7 +442,7 @@ fun LibraryScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${intakeQueue.size} new items",
+                                text = if (intakeQueue.size == 1) "1 pending capture" else "${intakeQueue.size} pending captures",
                                 style = MementoType.rowTitle,
                                 color = colors.ink,
                             )

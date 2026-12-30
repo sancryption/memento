@@ -22,6 +22,10 @@ android {
     if (isolatedVerification) {
         sourceSets.getByName("debug").manifest.srcFile("src/verification/AndroidManifest.xml")
     }
+    sourceSets.getByName("androidTest") {
+        java.srcDir("../media/src/androidTest/kotlin/com/memento/media/fixtures")
+        assets.srcDir("../media/src/androidTest/assets")
+    }
 
     buildTypes {
         debug {

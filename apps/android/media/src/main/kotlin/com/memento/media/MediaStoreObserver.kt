@@ -59,6 +59,23 @@ class MediaStoreObserver(private val context: Context) {
         volumeCheckpoints: Map<String, Pair<Long, Long>>, // volumeName -> (lastGen, lastDateModSec)
         forceFullReconciliation: Boolean = false,
         versions: Map<String, String?> = emptyMap(),
+    ): MediaDiscoveryBatch {
+        // A capture can change the generation mid-query, even on another mounted
+        // volume. The last observer callback may already have fired. Retry from
+        // the original checkpoints and never merge different provider snapshots.
+        var batch = scanOnce(volumeCheckpoints, forceFullReconciliation, versions)
+        repeat(2) {
+            if (batch.results.none { it.errorCode == "SCAN_INTERRUPTED" }) return batch
+            kotlinx.coroutines.delay(if (forceFullReconciliation) 1200L else 120L * (it + 1))
+            batch = scanOnce(volumeCheckpoints, forceFullReconciliation, versions)
+        }
+        return batch
+    }
+
+    private suspend fun scanOnce(
+        volumeCheckpoints: Map<String, Pair<Long, Long>>,
+        forceFullReconciliation: Boolean,
+        versions: Map<String, String?>,
     ): MediaDiscoveryBatch = withContext(Dispatchers.IO) {
         val permissions = MediaPermissionInspector.inspect(context)
         if (!permissions.canQueryImages && !permissions.canQueryVideos) {

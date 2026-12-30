@@ -21,6 +21,11 @@ android {
     }
 }
 
+androidComponents.onVariants { variant ->
+    // bcprov and jspecify both ship this Java 9 OSGi descriptor.
+    variant.androidTest?.packaging?.resources?.excludes?.add("META-INF/versions/9/OSGI-INF/MANIFEST.MF")
+}
+
 dependencies {
     api(project(":core"))
     api(project(":domain"))

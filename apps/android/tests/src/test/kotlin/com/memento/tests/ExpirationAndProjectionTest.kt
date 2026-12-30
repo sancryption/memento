@@ -75,6 +75,12 @@ class ExpirationAndProjectionTest {
         val items = listOf(newer, paused, pending, pending.copy(id = "kept", keepForever = true),
             pending.copy(id = "seen", isNewlyDetected = false), pending.copy(id = "active", lifecycleState = LifecycleState.ACTIVE))
         assertEquals(listOf(pending, newer), LibraryProjector.intakeQueue(items))
+        // DATE_ADDED has only second resolution. Stable UUID order can scramble a burst.
+        val burst = (1L..5L).map { pending.copy(mediaStoreId = it, id = "capture-${6 - it}") }
+        assertEquals(burst, LibraryProjector.intakeQueue(burst.reversed()))
+        val emptyRecording = pending.copy(mediaType = MediaType.VIDEO, byteSize = 0L)
+        assertTrue(LibraryProjector.intakeQueue(listOf(emptyRecording)).isEmpty())
+        assertEquals(pending.id, LibraryProjector.intakeQueue(listOf(emptyRecording.copy(byteSize = 2093L))).single().id)
         assertEquals(3, LibraryProjector.intakeQueue(items + paused.copy(availability = ObservationAvailability.AVAILABLE)).size)
     }
 
