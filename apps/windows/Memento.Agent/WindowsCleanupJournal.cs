@@ -4,6 +4,7 @@ using Memento.Core.Abstractions;
 using Memento.Data;
 using Memento.Generated;
 using Memento.Platform.Windows;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Memento.Agent;
@@ -216,12 +217,33 @@ internal sealed class WindowsCleanupJournal(DetectionStore store, ILocalSecretPr
                 .SetProperty(entry => entry.CheckpointEvidence, ciphertext), cancellationToken);
     }
 
+    // A terminated writer can leave Windows temporarily unable to reopen SQLite's WAL.
+    // Retry only the initial snapshot on a fresh handle, never reconciliation or writes.
+    private async Task<T> ReadRecoverySnapshotAsync<T>(
+        Func<MementoLocalDbContext, Task<T>> read, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await using var db = store.Open();
+            try
+            {
+                return await read(db);
+            }
+            catch (SqliteException error) when (error.SqliteErrorCode == 10 && attempt < 3)
+            {
+                SqliteConnection.ClearPool((SqliteConnection)db.Database.GetDbConnection());
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50 << attempt), cancellationToken);
+        }
+    }
+
     public async Task<(string Stage, string? CheckpointAt, WindowsCleanupCheckpointEvidence? Evidence)> ReadCheckpointAsync(
         string scope, Guid commandId, CancellationToken cancellationToken)
     {
-        await using var db = store.Open();
-        var row = await db.CleanupOperations.AsNoTracking()
-            .SingleAsync(entry => entry.Scope == scope && entry.Id == commandId, cancellationToken);
+        var row = await ReadRecoverySnapshotAsync(db => db.CleanupOperations.AsNoTracking()
+            .SingleAsync(entry => entry.Scope == scope && entry.Id == commandId, cancellationToken), cancellationToken);
         return (row.Stage, row.CheckpointAt, DecryptCheckpoint(scope, row));
     }
 
@@ -273,10 +295,9 @@ internal sealed class WindowsCleanupJournal(DetectionStore store, ILocalSecretPr
         // Recovery never repeats an uncertain destructive operation. It deterministically
         // reconciles only states where disk evidence proves no destructive action is needed
         // (e.g. staging interrupted before Shell, or verified recycle with original already gone).
-        await using var db = store.Open();
-        var interrupted = await db.CleanupOperations.AsNoTracking()
+        var interrupted = await ReadRecoverySnapshotAsync(db => db.CleanupOperations.AsNoTracking()
             .Where(row => row.Scope == scope && (row.Result == null || row.Stage == WindowsCleanupStage.RestorePreparing))
-            .ToArrayAsync(cancellationToken);
+            .ToArrayAsync(cancellationToken), cancellationToken);
         foreach (var row in interrupted)
         {
             var command = DecodeCommand(row);
