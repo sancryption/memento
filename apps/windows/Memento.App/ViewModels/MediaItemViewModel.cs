@@ -26,8 +26,9 @@ public sealed partial class MediaItemViewModel : ObservableObject
         int localVersion,
         DateTimeOffset? expiresAt,
         string decisionTimezone,
-        bool isTallFrame)
+        bool isTallFrame, string? captureStatus = null)
     {
+        CaptureStatus = captureStatus;
         Id = id;
         RootId = rootId;
         DisplayPath = displayPath;
@@ -52,6 +53,8 @@ public sealed partial class MediaItemViewModel : ObservableObject
         RefreshPresentation();
     }
 
+    public string? CaptureStatus { get; }
+    public bool CanSchedule => CaptureStatus == "Pending" && Availability == LocationAvailability.Available;
     public Guid Id { get; }
     public Guid RootId { get; }
     public string DisplayPath { get; }
@@ -141,7 +144,13 @@ public sealed partial class MediaItemViewModel : ObservableObject
             || (!IsKeptForever && ExpiresAt.HasValue && ExpiresAt.Value <= now && Lifecycle == LifecycleState.Active);
 
         var pres = LifecyclePresentationHelper.Describe(Lifecycle, Availability, IsExpiringSoon);
-        StatusLabel = pres.Label;
+        StatusLabel = CaptureStatus switch
+        {
+            "Queued" => "Queued for sync",
+            "Review" => "Changed · Review required",
+            "Local" => pres.Label + " · Local only",
+            _ => pres.Label
+        };
         SemanticKey = pres.SemanticKey;
         ShowStatusDot = pres.IsWarningDotVisible;
 
@@ -170,6 +179,9 @@ public sealed partial class MediaItemViewModel : ObservableObject
                 : pres.Label;
             ExpiryUtcDisplay = "Not scheduled";
         }
+        if (CaptureStatus is "Queued" or "Review" or "Local")
+            ExpiryShortDisplay += CaptureStatus == "Queued" ? " · Queued" :
+                CaptureStatus == "Review" ? " · Review" : " · Local";
 
         UpdatePreviewState();
     }

@@ -42,6 +42,7 @@ public sealed class DetectionWorker(DetectionStore store, WindowsObservation win
     private async Task TickAsync(CancellationToken cancellationToken)
     {
         var enabled = (await store.RootsAsync(cancellationToken)).Where(root => root.Enabled).ToArray();
+        if (SyntheticSession.Active) SyntheticSession.ValidateRoots(store, enabled);
         var enabledIds = enabled.Select(root => root.Id).ToHashSet();
         foreach (var inactive in active.Keys.Where(id => !enabledIds.Contains(id)).ToArray())
         {
@@ -151,7 +152,8 @@ public sealed class DetectionWorker(DetectionStore store, WindowsObservation win
 
             var candidate = new FileSystemWatcher(path)
             {
-                IncludeSubdirectories = recursive, InternalBufferSize = 8192,
+                IncludeSubdirectories = recursive,
+                InternalBufferSize = 8192,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName |
                     NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.Security
             };

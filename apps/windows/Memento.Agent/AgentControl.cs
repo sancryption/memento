@@ -12,7 +12,7 @@ public static class AgentControl
     private static readonly string UserSid = WindowsIdentity.GetCurrent().User!.Value;
     private static readonly string ObjectPrefix = @"Global\Memento." + UserSid;
     private static readonly string TaskName = "Memento Detection " + UserSid;
-    private static readonly string DataDirectory = Path.Combine(
+    internal static readonly string DataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Memento");
 
     internal static string AgentExecutable => Path.Combine(AppContext.BaseDirectory, "Memento.Agent.exe");
@@ -21,6 +21,8 @@ public static class AgentControl
 
     public static DetectionStore OpenStore()
     {
+        if (SyntheticSession.Active)
+            return new DetectionStore(SyntheticSession.Database, new WindowsLocalProtection());
         Directory.CreateDirectory(DataDirectory);
         return new DetectionStore(Path.Combine(DataDirectory, "detection.db"), new WindowsLocalProtection());
     }
@@ -97,10 +99,20 @@ public static class AgentControl
     internal static IReadOnlyDictionary<string, MediaType> Extensions { get; } =
         new Dictionary<string, MediaType>(StringComparer.OrdinalIgnoreCase)
         {
-            [".jpg"] = MediaType.Image, [".jpeg"] = MediaType.Image, [".png"] = MediaType.Image,
-            [".gif"] = MediaType.Image, [".webp"] = MediaType.Image, [".bmp"] = MediaType.Image,
-            [".tif"] = MediaType.Image, [".tiff"] = MediaType.Image, [".heic"] = MediaType.Image,
-            [".mp4"] = MediaType.Video, [".mov"] = MediaType.Video, [".mkv"] = MediaType.Video,
-            [".webm"] = MediaType.Video, [".avi"] = MediaType.Video, [".m4v"] = MediaType.Video
+            [".jpg"] = MediaType.Image,
+            [".jpeg"] = MediaType.Image,
+            [".png"] = MediaType.Image,
+            [".gif"] = MediaType.Image,
+            [".webp"] = MediaType.Image,
+            [".bmp"] = MediaType.Image,
+            [".tif"] = MediaType.Image,
+            [".tiff"] = MediaType.Image,
+            [".heic"] = MediaType.Image,
+            [".mp4"] = MediaType.Video,
+            [".mov"] = MediaType.Video,
+            [".mkv"] = MediaType.Video,
+            [".webm"] = MediaType.Video,
+            [".avi"] = MediaType.Video,
+            [".m4v"] = MediaType.Video
         };
 }

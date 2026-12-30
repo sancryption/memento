@@ -54,6 +54,7 @@ internal static class Program
                     Application.ExitThread();
                 }
             };
+            using var captures = new TrayCaptures(tray, shutdown.Token);
             Application.Run();
             shutdown.Cancel();
             worker.GetAwaiter().GetResult();

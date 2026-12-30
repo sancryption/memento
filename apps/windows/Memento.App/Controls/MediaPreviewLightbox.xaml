@@ -249,6 +249,9 @@
                                 </DockPanel>
                             </Border>
 
+                            <Button Content="Choose lifetime" Click="OnChooseLifetime" MinHeight="44"
+                                    Visibility="{Binding CanSchedule, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                                    Style="{StaticResource SecondaryPillButton}" />
                             <Button Content="Toggle privacy blur"
                                     Style="{StaticResource UnderlinedTextButton}"
                                     HorizontalAlignment="Left"

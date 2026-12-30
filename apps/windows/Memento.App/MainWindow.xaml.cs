@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Memento.Agent;
+using Microsoft.Toolkit.Uwp.Notifications;
 using Memento.App.Models;
 using Memento.App.Services;
 using Memento.App.ViewModels;
@@ -26,7 +28,7 @@ public partial class MainWindow : Window, IDisposable
     {
         this.themeService = themeService;
         viewModel = new MainViewModel(themeService);
-        skipOpening = args?.Any(a => string.Equals(a, "--skip-intro", StringComparison.OrdinalIgnoreCase)) == true;
+        skipOpening = args is ["--capture", _] || args?.Any(a => string.Equals(a, "--skip-intro", StringComparison.OrdinalIgnoreCase)) == true;
 
         InitializeComponent();
         DataContext = viewModel;
@@ -76,15 +78,132 @@ public partial class MainWindow : Window, IDisposable
             {
                 await viewModel.InitializeAsync();
                 refreshTimer.Start();
+                try
+                {
+                    ToastNotificationManagerCompat.OnActivated += OnCaptureActivated;
+                    registered = true;
+                }
+                catch (Exception)
+                {
+                    viewModel.ToastMessage = "Windows notifications unavailable. Review captures in Library.";
+                }
+                if (args is ["--capture", var argument])
+                    await OpenCaptureAsync(argument);
             }
         };
 
-        refreshTimer.Tick += async (_, _) => await viewModel.RefreshLocalStateAsync();
+        refreshTimer.Tick += async (_, _) =>
+        {
+            await viewModel.RefreshLocalStateAsync();
+            await PresentCaptureAsync(null);
+        };
         SizeChanged += (_, _) => UpdateResponsiveHeader();
         Loaded += (_, _) => UpdateResponsiveHeader();
         Closing += (_, _) => SaveWindowBounds();
         Closed += (_, _) => Dispose();
     }
+
+    private CapturePrompt? prompt;
+    private long suppressThrough;
+    private void OnCaptureActivated(ToastNotificationActivatedEventArgsCompat args) =>
+        Dispatcher.InvokeAsync(() => OpenCaptureAsync(args.Argument));
+
+    private async Task OpenCaptureAsync(string argument)
+    {
+        if (disposed || argument.Split('.') is not [var raw, var revision] ||
+            !Guid.TryParseExact(raw, "N", out var id) || !int.TryParse(revision, out var version))
+            return;
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+        await PresentCaptureAsync(id, version);
+    }
+
+    private bool presenting;
+    private bool registered;
+
+    internal async Task PresentCaptureAsync(Guid? requested, int? version = null)
+    {
+        if (presenting || disposed || viewModel.Captures is not { } queue)
+            return;
+        presenting = true;
+        try
+        {
+            if (viewModel.CaptureScope is not string scope)
+                return;
+            var target = await Task.Run(() => queue.ClaimAsync(scope, requested, CancellationToken.None));
+            if (disposed || scope != viewModel.CaptureScope)
+                return;
+            if (target is null || (version.HasValue && target.Version != version))
+            {
+                if (requested.HasValue)
+                    viewModel.ToastMessage = "Capture changed. Review the item in Library.";
+                return;
+            }
+            if (prompt is not null || (requested is null && target.ReadyAt <= suppressThrough))
+            {
+                if (requested.HasValue)
+                    viewModel.ToastMessage = "Finish the open lifetime choice first.";
+                return;
+            }
+            if (requested is null && (!IsActive || WindowState == WindowState.Minimized))
+            {
+                Notify(target);
+                return;
+            }
+            try
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(viewModel.Settings.DefaultTimezone);
+                var card = new CapturePrompt(target, zone, (choice, custom) =>
+                {
+                    if (viewModel.CaptureScope != target.Scope)
+                        throw new InvalidOperationException();
+                    return Task.Run(() => queue.SaveAsync(target, choice, zone, custom, CancellationToken.None));
+                })
+                { Owner = this };
+                card.Closed += async (_, _) =>
+                {
+                    suppressThrough = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    prompt = null;
+                    if (card.Saved && !disposed)
+                        await viewModel.RefreshLocalStateAsync();
+                };
+                prompt = card;
+                card.Show();
+                if (requested.HasValue)
+                    card.Activate();
+            }
+            catch
+            {
+                prompt = null;
+                if (requested.HasValue) throw;
+                Notify(target);
+            }
+        }
+        catch (Exception)
+        {
+            viewModel.ToastMessage = "Capture unavailable. Review pending items in Library.";
+        }
+        finally { presenting = false; }
+    }
+
+    internal static ToastContentBuilder CaptureToast(CaptureTarget target)
+    {
+        var argument = $"{target.Id:N}.{target.Version}";
+        return new ToastContentBuilder()
+            .AddToastActivationInfo(argument, ToastActivationType.Foreground)
+            .AddText("New media detected")
+            .AddText("Choose how long to keep this item in Memento.")
+            .AddButton(new ToastButton("Choose lifetime", argument));
+    }
+
+    private static void Notify(CaptureTarget target) =>
+        CaptureToast(target).Show(toast =>
+        {
+            toast.Tag = target.Id.ToString("N")[..16];
+            toast.Group = "memento";
+            toast.ExpirationTime = DateTimeOffset.Now.AddHours(1);
+        });
 
     private void UpdateResponsiveHeader()
     {
@@ -195,6 +314,8 @@ public partial class MainWindow : Window, IDisposable
     {
         if (disposed) return;
         disposed = true;
+        if (registered)
+            ToastNotificationManagerCompat.OnActivated -= OnCaptureActivated;
         refreshTimer.Stop();
         viewModel.Dispose();
         GC.SuppressFinalize(this);

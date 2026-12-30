@@ -13,7 +13,9 @@ public sealed class DetectionStore(string databasePath, ILocalSecretProtection p
     {
         var connection = new SqliteConnectionStringBuilder
         {
-            DataSource = databasePath, DefaultTimeout = 3, ForeignKeys = true
+            DataSource = databasePath,
+            DefaultTimeout = 3,
+            ForeignKeys = true
         };
         return new MementoLocalDbContext(new DbContextOptionsBuilder<MementoLocalDbContext>()
             .UseSqlite(connection.ToString(), sqlite => sqlite.CommandTimeout(3)).Options);
@@ -44,9 +46,12 @@ public sealed class DetectionStore(string databasePath, ILocalSecretProtection p
 
         var root = new LocalWatchRoot
         {
-            Id = Guid.NewGuid(), Path = protection.Protect(canonicalPath), Identity = protection.Protect(identity),
+            Id = Guid.NewGuid(),
+            Path = protection.Protect(canonicalPath),
+            Identity = protection.Protect(identity),
             CheckpointKey = protection.Protect(Convert.ToHexString(RandomNumberGenerator.GetBytes(32))),
-            Recursive = recursive, Enabled = true
+            Recursive = recursive,
+            Enabled = true
         };
         db.WatchRoots.Add(root);
         await db.SaveChangesAsync(cancellationToken);
@@ -192,7 +197,9 @@ public sealed class DetectionStore(string databasePath, ILocalSecretProtection p
         {
             item = new LocalMedia
             {
-                Id = Guid.NewGuid(), Identity = protection.Protect(observation.Identity), IdentityIndex = index,
+                Id = Guid.NewGuid(),
+                Identity = protection.Protect(observation.Identity),
+                IdentityIndex = index,
                 Lifecycle = LifecycleState.StabilityCheck
             };
             db.Media.Add(item);
@@ -215,13 +222,16 @@ public sealed class DetectionStore(string databasePath, ILocalSecretProtection p
         item.LastSweep = sweep;
         item.LastError = null;
 
-        var ready = unchangedSample && (availability == LocationAvailability.Available ||
+        var ready = observation.Size > 0 && unchangedSample && (availability == LocationAvailability.Available ||
             (!resetSample && stabilitySample - sampleSince!.Value >= window.TotalMilliseconds));
         item.Availability = ready ? LocationAvailability.Available : LocationAvailability.Pending;
         if (ready && (item.Version == 0 || availability != LocationAvailability.Available))
         {
             if (item.Version == 0)
+            {
                 item.Lifecycle = LifecycleState.AwaitingDecision;
+                db.Captures.Add(new CaptureDecision { Id = item.Id, ReadyAt = currentTime });
+            }
             Record(db, item, currentTime);
         }
 
@@ -302,9 +312,15 @@ public sealed class DetectionStore(string databasePath, ILocalSecretProtection p
     {
         db.Outbox.Add(new ObservationOutbox
         {
-            Id = Guid.NewGuid(), ItemId = item.Id, LocalVersion = ++item.Version,
-            Size = item.Size, Type = item.Type, CreatedTicks = item.CreatedTicks, ModifiedTicks = item.ModifiedTicks,
-            Availability = item.Availability, OccurredAt = now
+            Id = Guid.NewGuid(),
+            ItemId = item.Id,
+            LocalVersion = ++item.Version,
+            Size = item.Size,
+            Type = item.Type,
+            CreatedTicks = item.CreatedTicks,
+            ModifiedTicks = item.ModifiedTicks,
+            Availability = item.Availability,
+            OccurredAt = now
         });
     }
 }

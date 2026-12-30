@@ -16,7 +16,7 @@ public partial class DevicesView : UserControl
 
     private async void OnAddFolder(object sender, RoutedEventArgs e)
     {
-        if (Root is not { } root) return;
+        if (Memento.Agent.SyntheticSession.Active || Root is not { } root) return;
         var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder to watch" };
         if (picker.ShowDialog(Window.GetWindow(this)) == true)
             await root.AddWatchRootAsync(picker.FolderName);

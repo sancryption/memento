@@ -8,6 +8,7 @@ public sealed class MementoLocalDbContext(DbContextOptions<MementoLocalDbContext
     : DbContext(options)
 {
     public DbSet<LocalWatchRoot> WatchRoots => Set<LocalWatchRoot>();
+    public DbSet<CaptureDecision> Captures => Set<CaptureDecision>();
     public DbSet<LocalMedia> Media => Set<LocalMedia>();
     public DbSet<ScanDirectory> ScanDirectories => Set<ScanDirectory>();
     public DbSet<ObservationOutbox> Outbox => Set<ObservationOutbox>();
@@ -18,6 +19,9 @@ public sealed class MementoLocalDbContext(DbContextOptions<MementoLocalDbContext
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        model.Entity<CaptureDecision>().HasIndex(x => new { x.Scope, x.Status });
+        model.Entity<CaptureDecision>().HasOne<LocalMedia>().WithOne().HasForeignKey<CaptureDecision>(x => x.Id)
+            .OnDelete(DeleteBehavior.Restrict);
         model.Entity<LocalMedia>().HasIndex(row => row.IdentityIndex).IsUnique();
         model.Entity<LocalMedia>().HasIndex(row => new { row.RootId, row.LastSweep, row.Id });
         model.Entity<LocalMedia>().HasOne<LocalWatchRoot>().WithMany().HasForeignKey(row => row.RootId)

@@ -26,9 +26,12 @@ public sealed class PhaseFourClient : IDisposable
 
     public PhaseFourClient(Uri server, Uri webOrigin) : this(server, webOrigin, new SocketsHttpHandler
     {
-        AllowAutoRedirect = false, UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(5),
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        ConnectTimeout = TimeSpan.FromSeconds(5),
         UseProxy = !server.IsLoopback
-    }) { }
+    })
+    { }
 
     internal PhaseFourClient(Uri server, Uri webOrigin, HttpMessageHandler handler)
     {
@@ -36,7 +39,9 @@ public sealed class PhaseFourClient : IDisposable
         origin = ValidateOrigin(webOrigin).GetLeftPart(UriPartial.Authority);
         http = new HttpClient(handler)
         {
-            BaseAddress = endpoint, Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 1024 * 1024
+            BaseAddress = endpoint,
+            Timeout = TimeSpan.FromSeconds(15),
+            MaxResponseContentBufferSize = 1024 * 1024
         };
     }
 
@@ -123,9 +128,14 @@ public sealed class PhaseFourClient : IDisposable
         var completed = await SendAsync<Envelope<RegistrationResult>>(HttpMethod.Post, "/v1/devices",
             new
             {
-                step = "complete", challengeId = challenge.challengeId, deviceId = challenge.deviceId,
-                signature = PhaseFourSigning.Encode(PhaseFourSigning.Sign(key, proof)), name = "Windows PC",
-                platform = "WINDOWS", platformVersion = Environment.OSVersion.Version.ToString(), appVersion = "0.1.0",
+                step = "complete",
+                challengeId = challenge.challengeId,
+                deviceId = challenge.deviceId,
+                signature = PhaseFourSigning.Encode(PhaseFourSigning.Sign(key, proof)),
+                name = "Windows PC",
+                platform = "WINDOWS",
+                platformVersion = Environment.OSVersion.Version.ToString(),
+                appVersion = "0.1.0",
                 capabilities = Capabilities
             }, accessToken, device.CompletionKey, null, cancellationToken);
         if (completed.Data is null || completed.Data.DeviceId != challenge.deviceId || completed.Data.KeyId != device.KeyId ||
@@ -159,13 +169,17 @@ public sealed class PhaseFourClient : IDisposable
         return result.Data ?? throw new IOException("INVALID_PULL_RESPONSE");
     }
 
-    public async Task<DeviceSyncPushResult> PushObservationAsync(DeviceCredential device, string accessToken,
-        DeviceObservationEvent observation, CancellationToken cancellationToken)
+    public Task<DeviceSyncPushResult> PushLifetimeAsync(DeviceCredential device, string accessToken,
+        DeviceLifecycleEvent lifetime, CancellationToken cancellationToken) =>
+        PushOneAsync(device, accessToken, new DeviceSyncPushRequest(events: [lifetime]),
+            lifetime.idempotencyKey, lifetime.clientEventId, cancellationToken);
+
+    private async Task<DeviceSyncPushResult> PushOneAsync(DeviceCredential device, string accessToken,
+        DeviceSyncPushRequest request, string key, string eventId, CancellationToken cancellationToken)
     {
         var response = await SendAsync<Envelope<PushResults>>(HttpMethod.Post, "/v1/sync/push",
-            new DeviceSyncPushRequest(observations: [observation]), accessToken,
-            observation.idempotencyKey, device, cancellationToken);
-        if (response.Data?.Results is not [{ } result] || result.clientEventId != observation.clientEventId ||
+            request, accessToken, key, device, cancellationToken);
+        if (response.Data?.Results is not [{ } result] || result.clientEventId != eventId ||
             result.status is not ("ACCEPTED" or "REJECTED") ||
             (result.status == "ACCEPTED" && (!long.TryParse(result.sequence, NumberStyles.None,
                 CultureInfo.InvariantCulture, out var sequence) || sequence < 1 || result.errorCode is not null)) ||
@@ -173,6 +187,11 @@ public sealed class PhaseFourClient : IDisposable
             throw new IOException("INVALID_PUSH_RECEIPT");
         return result;
     }
+
+    public Task<DeviceSyncPushResult> PushObservationAsync(DeviceCredential device, string accessToken,
+        DeviceObservationEvent observation, CancellationToken cancellationToken) =>
+        PushOneAsync(device, accessToken, new DeviceSyncPushRequest(observations: [observation]),
+            observation.idempotencyKey, observation.clientEventId, cancellationToken);
 
     public async Task<CleanupConfirmationDto> ConfirmCleanupAsync(DeviceCredential device, string accessToken,
         Guid batchId, ConfirmCleanupRequest confirmation, string idempotencyKey, CancellationToken cancellationToken)
