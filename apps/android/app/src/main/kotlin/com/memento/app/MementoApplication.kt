@@ -58,7 +58,7 @@ class MementoApplication : Application(), CaptureListener {
     private val alerts by lazy { CaptureNotifications(this) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val changes = Channel<Unit>(Channel.CONFLATED)
-    @Volatile private var foregroundRefresh: (() -> Unit)? = null
+    @Volatile private var foregroundRefresh: ((String?) -> Unit)? = null
     private val monitor by lazy {
         MediaContentChangeMonitor(this) {
             traceCapture(if (foregroundRefresh == null) "observer.background" else "observer.foreground")
@@ -103,7 +103,7 @@ class MementoApplication : Application(), CaptureListener {
     }
 
     @Synchronized
-    fun attach(refresh: () -> Unit) {
+    fun attach(refresh: (String?) -> Unit) {
         foregroundRefresh = refresh
         monitor.start()
         changes.trySend(Unit)
@@ -112,7 +112,7 @@ class MementoApplication : Application(), CaptureListener {
     }
 
     @Synchronized
-    fun detach(refresh: () -> Unit) {
+    fun detach(refresh: (String?) -> Unit) {
         if (foregroundRefresh !== refresh) return
         foregroundRefresh = null
         val access = MediaPermissionInspector.inspect(this)
@@ -160,7 +160,8 @@ class MementoApplication : Application(), CaptureListener {
             }
             alerts.update(library, current, refresh != null, floating = shown)
             if (refresh != null && current.isNotEmpty()) scope.launch {
-                if (foregroundRefresh === refresh) refresh()
+                val trigger = arrivals.singleOrNull()?.takeIf { id -> current.any { it.id == id } }
+                if (foregroundRefresh === refresh) refresh(trigger)
             }
         }
     }

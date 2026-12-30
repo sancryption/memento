@@ -85,7 +85,7 @@ object PresentationFormatters {
         val expDate = expires.atZone(zone).toLocalDate()
         val today = now.atZone(zone).toLocalDate()
         return when {
-            expDate == today -> "Expires tonight"
+            expDate == today -> "Today · ${expires.atZone(zone).toLocalTime().withSecond(0).withNano(0)}"
             expDate == today.plusDays(1) -> "Tomorrow"
             else -> shortDateFormatter.format(expires.atZone(zone))
         }
@@ -104,11 +104,12 @@ object PresentationFormatters {
         if (item.syncStatus == SyncStatus.CONFLICT) {
             return StatusPresentation("Conflict needs review", StatusVisualKind.REVIEW_WARNING_ICON)
         }
+        if (item.isNewlyDetected) return StatusPresentation("Pending decision", StatusVisualKind.NEUTRAL_DOT)
         return when (ExpirationResolver.computeExpirationStatus(item, now)) {
             ExpirationStatus.ELIGIBLE_FOR_CLEANUP ->
                 StatusPresentation("Review required", StatusVisualKind.REVIEW_WARNING_ICON)
             ExpirationStatus.EXPIRING_SOON ->
-                StatusPresentation("Expires tonight", StatusVisualKind.EXPIRING_DOT)
+                StatusPresentation(formatShortExpiry(item, now), StatusVisualKind.EXPIRING_DOT)
             null -> when (item.lifecycleState) {
                 LifecycleState.FAILED -> StatusPresentation("Failed", StatusVisualKind.DANGER_ICON)
                 LifecycleState.RESTORED -> StatusPresentation("Restored", StatusVisualKind.ACTIVE_DOT)

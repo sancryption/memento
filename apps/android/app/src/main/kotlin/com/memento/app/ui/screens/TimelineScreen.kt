@@ -1,6 +1,9 @@
 package com.memento.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,21 +80,18 @@ fun TimelineScreen(
     val today = remember(state.now, zone) { state.now.atZone(zone).toLocalDate() }
     val groupsByDate = remember(state.timelineGroups) { state.timelineGroups.associateBy { it.date } }
 
-    val activeDate = state.selectedCalendarDate ?: today
-    val activeDayItems = remember(state.timelineGroups, activeDate, state.selectedCalendarDate) {
-        if (state.selectedCalendarDate != null) {
-            groupsByDate[state.selectedCalendarDate]?.items.orEmpty()
+    val activeDayItems = remember(state.timelineGroups, state.calendarMonth, state.selectedCalendarDate) {
+        val selected = state.selectedCalendarDate
+        if (selected != null) {
+            groupsByDate[selected]?.items.orEmpty()
         } else {
-            groupsByDate[today]?.items ?: state.timelineGroups.flatMap { it.items }
+            state.timelineGroups.filter { java.time.YearMonth.from(it.date) == state.calendarMonth }
+                .flatMap { it.items }
         }
     }
-    val activeHeading = if (state.selectedCalendarDate != null) {
-        PresentationFormatters.formatTimelineDateHeading(state.selectedCalendarDate, today)
-    } else if (groupsByDate.containsKey(today)) {
-        "Today"
-    } else {
-        "Scheduled"
-    }
+    val activeHeading = state.selectedCalendarDate?.let {
+        PresentationFormatters.formatTimelineDateHeading(it, today)
+    } ?: state.calendarMonth.format(monthFormatter)
     val reviewCountOnList = remember(activeDayItems, state.now) {
         activeDayItems.count {
             ExpirationResolver.computeExpirationStatus(it, state.now) == ExpirationStatus.ELIGIBLE_FOR_CLEANUP
@@ -164,105 +164,112 @@ fun TimelineScreen(
                     }
                 }
 
-                // Weekday headers
-                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                    listOf("M", "T", "W", "T", "F", "S", "S").forEach { d ->
-                        Text(
-                            text = d,
-                            style = MementoType.metadataSmall,
-                            color = colors.inkMetadata,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                val firstDay = state.calendarMonth.atDay(1)
-                val leadingBlanks = (firstDay.dayOfWeek.value - DayOfWeek.MONDAY.value + 7) % 7
-                val daysInMonth = state.calendarMonth.lengthOfMonth()
-                val cells = List<LocalDate?>(leadingBlanks) { null } +
-                    (1..daysInMonth).map { state.calendarMonth.atDay(it) }
-                val padded = if (cells.size % 7 == 0) cells else cells + List(7 - (cells.size % 7)) { null }
-
-                padded.chunked(7).forEach { week ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        week.forEach { date ->
-                            if (date == null) {
-                                Spacer(modifier = Modifier.weight(1f).height(48.dp))
-                            } else {
-                                val group = groupsByDate[date]
-                                val dayItems = group?.items.orEmpty()
-                                val hasOverdue = group?.isOverdue == true ||
-                                    dayItems.any { ExpirationResolver.computeExpirationStatus(it, state.now) == ExpirationStatus.ELIGIBLE_FOR_CLEANUP }
-                                val hasSched = dayItems.any {
-                                    ExpirationResolver.computeExpirationStatus(it, state.now) != ExpirationStatus.ELIGIBLE_FOR_CLEANUP
+                // Keep weekday labels and touch targets aligned on narrow displays.
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val gridWidth = maxOf(maxWidth, 48.dp * 7)
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        Column(Modifier.width(gridWidth)) {
+                            // Weekday headers
+                            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                                listOf("M", "T", "W", "T", "F", "S", "S").forEach { d ->
+                                    Text(
+                                        text = d,
+                                        style = MementoType.metadataSmall,
+                                        color = colors.inkMetadata,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
-                                val isSel = state.selectedCalendarDate == date ||
-                                    (state.selectedCalendarDate == null && date == today)
-                                val isToday = date == today
+                            }
 
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(50.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { onSelectDate(date) }
-                                        .semantics {
-                                            selected = isSel
-                                            contentDescription = buildString {
-                                                append("${date.dayOfMonth} ")
-                                                append(state.calendarMonth.month.name.lowercase().replaceFirstChar { it.uppercase() })
-                                                if (isToday) append(", today")
-                                                append(", ${dayItems.size} scheduled")
-                                                if (hasOverdue) append(", review required")
+                            val firstDay = state.calendarMonth.atDay(1)
+                            val leadingBlanks = (firstDay.dayOfWeek.value - DayOfWeek.MONDAY.value + 7) % 7
+                            val daysInMonth = state.calendarMonth.lengthOfMonth()
+                            val cells = List<LocalDate?>(leadingBlanks) { null } +
+                                (1..daysInMonth).map { state.calendarMonth.atDay(it) }
+                            val padded = if (cells.size % 7 == 0) cells else cells + List(7 - (cells.size % 7)) { null }
+
+                            padded.chunked(7).forEach { week ->
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    week.forEach { date ->
+                                        if (date == null) {
+                                            Spacer(modifier = Modifier.weight(1f).height(48.dp))
+                                        } else {
+                                            val group = groupsByDate[date]
+                                            val dayItems = group?.items.orEmpty()
+                                            val hasOverdue = group?.isOverdue == true ||
+                                                dayItems.any { ExpirationResolver.computeExpirationStatus(it, state.now) == ExpirationStatus.ELIGIBLE_FOR_CLEANUP }
+                                            val hasSched = dayItems.any {
+                                                ExpirationResolver.computeExpirationStatus(it, state.now) != ExpirationStatus.ELIGIBLE_FOR_CLEANUP
                                             }
-                                        },
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isSel) colors.accent else Color.Transparent),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = date.dayOfMonth.toString(),
-                                            style = if (dayItems.isNotEmpty() || isToday || isSel) {
-                                                MementoType.rowTitle
-                                            } else {
-                                                MementoType.bodySecondary
-                                            },
-                                            color = when {
-                                                isSel -> colors.accentInk
-                                                hasOverdue -> colors.reviewWarning
-                                                isToday || dayItems.isNotEmpty() -> colors.ink
-                                                else -> colors.inkQuiet
-                                            },
-                                            textDecoration = if (isToday && !isSel) TextDecoration.Underline else TextDecoration.None,
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier.height(12.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        if (hasOverdue) {
-                                            Icon(
-                                                imageVector = MementoIcons.AlertCircle,
-                                                contentDescription = null,
-                                                tint = if (isSel) colors.reviewWarningOnAccent else colors.reviewWarning,
-                                                modifier = Modifier.size(12.dp),
-                                            )
-                                        }
-                                        if (hasSched) {
-                                            Box(
+                                            val isSel = state.selectedCalendarDate == date
+                                            val isToday = date == today
+
+                                            Column(
                                                 modifier = Modifier
-                                                    .size(5.5.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (isSel) colors.accentInk else colors.accentDot),
-                                            )
+                                                    .weight(1f)
+                                                    .height(50.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .clickable { onSelectDate(date) }
+                                                    .semantics {
+                                                        selected = isSel
+                                                        contentDescription = buildString {
+                                                            append("${date.dayOfMonth} ")
+                                                            append(state.calendarMonth.month.name.lowercase().replaceFirstChar { it.uppercase() })
+                                                            if (isToday) append(", today")
+                                                            append(", ${dayItems.size} scheduled")
+                                                            if (hasOverdue) append(", review required")
+                                                        }
+                                                    },
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center,
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(32.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (isSel) colors.accent else Color.Transparent),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        text = date.dayOfMonth.toString(),
+                                                        style = if (dayItems.isNotEmpty() || isToday || isSel) {
+                                                            MementoType.rowTitle
+                                                        } else {
+                                                            MementoType.bodySecondary
+                                                        },
+                                                        color = when {
+                                                            isSel -> colors.accentInk
+                                                            hasOverdue -> colors.reviewWarning
+                                                            isToday || dayItems.isNotEmpty() -> colors.ink
+                                                            else -> colors.inkQuiet
+                                                        },
+                                                        textDecoration = if (isToday && !isSel) TextDecoration.Underline else TextDecoration.None,
+                                                    )
+                                                }
+                                                Row(
+                                                    modifier = Modifier.height(12.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    if (hasOverdue) {
+                                                        Icon(
+                                                            imageVector = MementoIcons.AlertCircle,
+                                                            contentDescription = null,
+                                                            tint = if (isSel) colors.reviewWarningOnAccent else colors.reviewWarning,
+                                                            modifier = Modifier.size(12.dp),
+                                                        )
+                                                    }
+                                                    if (hasSched) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(5.5.dp)
+                                                                .clip(CircleShape)
+                                                                .background(if (isSel) colors.accentInk else colors.accentDot),
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -345,7 +352,7 @@ fun TimelineScreen(
                     )
                     if (state.selectedCalendarDate != null) {
                         Text(
-                            text = "Show all",
+                            text = "Show month",
                             style = MementoType.metadataStrong,
                             color = colors.ink,
                             textDecoration = TextDecoration.Underline,
@@ -371,13 +378,13 @@ fun TimelineScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = "Nothing scheduled",
+                        text = if (state.isLoading) "Loading timeline…" else "Nothing scheduled",
                         style = MementoType.sectionTitle,
                         color = colors.ink,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "No media expires on this date. Files stay where they are.",
+                        text = if (state.isLoading) "Checking local dates." else "No matching expiration dates. Files stay where they are.",
                         style = MementoType.metadata,
                         color = colors.inkMetadata,
                         textAlign = TextAlign.Center,
@@ -428,6 +435,14 @@ fun TimelineScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                item.expiresAtEpochMs?.let { instant ->
+                                    Text(
+                                        text = PresentationFormatters.formatLocalInstant(instant, item.decisionTimezone) +
+                                            " · " + item.decisionTimezone,
+                                        style = MementoType.metadata,
+                                        color = colors.inkMetadata,
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,

@@ -141,11 +141,13 @@ fun DevicesScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = when {
-                            state.isSyncing -> "Waiting for sync"
+                            state.isSyncing -> "Syncing…"
                             state.conflictCount > 0 -> "Conflict needs review"
-                            !state.isSignedIn -> "Offline"
+                            state.failedOutboxCount > 0 -> "Sync needs attention"
+                            !state.isSignedIn -> "Local only · Signed out"
+                            !state.deviceRegistered -> "Device registration required"
                             state.pendingOutboxCount > 0 -> "Waiting for sync"
-                            else -> "Active"
+                            else -> "No pending updates"
                         },
                         style = MementoType.moduleLabel,
                         color = colors.ink,
@@ -183,9 +185,9 @@ fun DevicesScreen(
                     trailing = {
                         QuietStatusText(
                             status = if (state.deviceRegistered) {
-                                StatusPresentation("Active", StatusVisualKind.ACTIVE_DOT)
+                                StatusPresentation("Registered", StatusVisualKind.NEUTRAL_DOT)
                             } else {
-                                StatusPresentation("Offline", StatusVisualKind.NEUTRAL_DOT)
+                                StatusPresentation("Local only", StatusVisualKind.NEUTRAL_DOT)
                             },
                         )
                     },

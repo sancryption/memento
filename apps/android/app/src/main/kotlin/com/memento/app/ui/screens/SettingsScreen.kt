@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,7 +68,7 @@ private fun FloatingPromptSetting() {
             Text("Floating capture prompt", Modifier.weight(1f), color = colors.ink, style = MementoType.button)
             Switch(checked = enabled, onCheckedChange = null, modifier = Modifier.height(48.dp))
         }
-        Text("Display over other apps lets Memento ask how long to keep a new test capture while you use another app. " +
+        Text("Display over other apps lets Memento ask how long to keep a new capture while you use another app. " +
             "Only the type and count appear. Drag the heading to move it.", style = MementoType.bodySecondary, color = colors.ink)
         if (enabled) {
             Text(when {
@@ -371,8 +372,8 @@ private fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
-            .clickable { onCheckedChange(!checked) }
+            .heightIn(min = 58.dp)
+            .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -391,7 +392,7 @@ private fun SettingsSwitchRow(
         )
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = colors.accentOnDark,
                 checkedTrackColor = colors.ink,

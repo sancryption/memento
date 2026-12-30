@@ -42,6 +42,7 @@ class RoomPersistenceIntegrationTest {
     @Test
     fun captureBaselineBurstAndOfflineDecisionSurviveReopen() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val run = InstrumentationRegistry.getArguments().getString("captureRun")?.let { UUID.fromString(it) }
         val name = "capture-${UUID.randomUUID()}.db"
         migrationHelper.createDatabase(name, 4).close()
         fun open() = Room.databaseBuilder(context, MementoDatabase::class.java, name).build()
@@ -59,7 +60,7 @@ class RoomPersistenceIntegrationTest {
         suspend fun MediaRepository.pending() =
             com.memento.domain.LibraryProjector.intakeQueue(observeMediaItems().first())
         try {
-            withStore { store ->
+            suspend fun exerciseBurst(store: MementoDatabase) {
                 val repo = MediaRepository(store)
                 repo.applyReconciliation(listOf(old), listOf(cp), null, "UTC")
                 assertTrue(repo.pending().isEmpty())
@@ -82,11 +83,14 @@ class RoomPersistenceIntegrationTest {
                     "UTC", expectedVersion = first.lifecycleVersion)
                 assertEquals(SyncStatus.PENDING_SYNC, save().getOrThrow().syncStatus)
                 assertTrue(save().isFailure)
+                assertTrue(store.cleanupJournal().observe().first().isEmpty())
                 assertEquals(burst.last().itemId, repo.pending().single().id)
                 repo.applyReconciliation(listOf(row(4)), listOf(cp.copy(lastGenerationModified = 4,
                     providerVersion = "v2")), null, "UTC")
                 assertEquals(burst.last().itemId, repo.pending().single().id)
             }
+            withStore { exerciseBurst(it) }
+            if (run != null) exerciseBurst(captureStore(run))
             withStore { store ->
                 val repo = MediaRepository(store)
                 assertEquals(burst.last().itemId, repo.pending().single().id)
@@ -100,6 +104,31 @@ class RoomPersistenceIntegrationTest {
                 context.deleteDatabase(name)
             }
         }
+    }
+
+    // Use the production owner guard and a stable, fixture-only device identity.
+    private fun captureStore(run: UUID): MementoDatabase {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val context = object : android.content.ContextWrapper(target) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                target.getSharedPreferences("$run-$name", mode)
+        }
+        return MementoDatabase.getInstance(context)
+    }
+
+    // Run in a second instrumentation process with the retained synthetic captureRun.
+    @Test
+    fun captureDecisionSurvivesProcessRestart() = runBlocking {
+        val args = InstrumentationRegistry.getArguments()
+        org.junit.Assume.assumeTrue(args.containsKey("captureRun"))
+        val run = UUID.fromString(args.getString("captureRun"))
+        val store = captureStore(run)
+        val repo = MediaRepository(store)
+        val saved = repo.observeMediaItems().first().single { it.identityToken == "token-2" }
+        assertNotNull(saved.expiresAtEpochMs)
+        assertEquals(SyncStatus.PENDING_SYNC, saved.syncStatus)
+        assertEquals("token-3", repo.pendingCaptures().single().identityToken)
+        assertTrue(store.cleanupJournal().observe().first().isEmpty())
     }
 
     @Test
