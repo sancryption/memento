@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net.Http;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Memento.Core.Abstractions;
 using Memento.Data;
@@ -49,8 +48,7 @@ public sealed class ObservationSync(DetectionStore store)
             return Idle;
         }
         var storage = new ObservationSyncStore(store);
-        var sessionScope = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"device\n{device.Server}\n{device.AccountId}\n{device.KeyId}")));
+        var sessionScope = CaptureQueue.Scope(device);
         var checkpoint = await storage.LoadAsync(sessionScope, cancellationToken);
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         if (checkpoint.RetryAfter is { } retryAt && retryAt > now)
@@ -105,6 +103,8 @@ public sealed class ObservationSync(DetectionStore store)
                 attemptedObservation = null;
                 sent++;
             }
+            await CaptureQueue.SendAsync(store, sessionScope,
+                e => client.PushLifetimeAsync(device, session.accessToken, e, cancellationToken), cancellationToken);
             await storage.ResetBackoffAsync(sessionScope, cancellationToken);
             return page.hasMore || sent == 10 ? TimeSpan.FromMilliseconds(500) : Idle;
         }

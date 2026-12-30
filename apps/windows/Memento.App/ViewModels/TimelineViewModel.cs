@@ -126,21 +126,8 @@ public sealed partial class TimelineViewModel : ObservableObject
         if (timezone.IsInvalidTime(local))
             return (false, null, $"That local time does not exist in {timezone.Id} (DST spring-forward gap).");
 
-        TimeSpan offset;
-        string overlapNote = "";
-        if (timezone.IsAmbiguousTime(local))
-        {
-            var offsets = timezone.GetAmbiguousTimeOffsets(local);
-            // Owner-approved Phase 3 rule: resolve overlap to the earlier instant (larger offset).
-            offset = offsets.Max();
-            overlapNote = " (ambiguous DST time resolved to earlier instant)";
-        }
-        else
-        {
-            offset = timezone.GetUtcOffset(local);
-        }
-
-        var instant = new DateTimeOffset(local, offset).ToUniversalTime();
+        var overlapNote = timezone.IsAmbiguousTime(local) ? " (ambiguous DST time resolved to earlier instant)" : "";
+        var instant = CaptureExpiration.ResolveLocal(local, timezone).ToUniversalTime();
         var delta = instant - nowUtc;
         if (delta < TimeSpan.FromMinutes(1))
             return (false, null, "Custom expiration must be at least 1 minute in the future.");

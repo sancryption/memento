@@ -84,6 +84,12 @@ public partial class MediaPreviewLightbox : UserControl
         if (CanNavigate) NavigateRequested?.Invoke(this, 1);
     }
 
+    private async void OnChooseLifetime(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MediaItemViewModel item && Window.GetWindow(this) is MainWindow window)
+            await window.PresentCaptureAsync(item.Id);
+    }
+
     private void OnToggleBlur(object sender, RoutedEventArgs e)
     {
         if (DataContext is MediaItemViewModel vm)

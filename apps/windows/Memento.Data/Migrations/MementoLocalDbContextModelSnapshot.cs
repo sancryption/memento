@@ -17,6 +17,24 @@ namespace Memento.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
+            modelBuilder.Entity("Memento.Data.CaptureDecision", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("TEXT");
+                    b.Property<long>("ReadyAt").HasColumnType("INTEGER");
+                    b.Property<bool>("Presented").HasColumnType("INTEGER");
+                    b.Property<string>("Scope").HasColumnType("TEXT");
+                    b.Property<string>("Status").IsRequired().HasColumnType("TEXT");
+                    b.Property<Guid?>("EventId").HasColumnType("TEXT");
+                    b.Property<long?>("DecidedAt").HasColumnType("INTEGER");
+                    b.Property<long?>("ExpiresAt").HasColumnType("INTEGER");
+                    b.Property<string>("Zone").HasColumnType("TEXT");
+                    b.Property<int>("ObservationVersion").HasColumnType("INTEGER");
+                    b.Property<string>("Sequence").HasColumnType("TEXT");
+                    b.HasKey("Id");
+                    b.HasIndex("Scope", "Status");
+                    b.ToTable("Captures");
+                });
+
             modelBuilder.Entity("Memento.Data.LocalCleanupOperation", b =>
                 {
                     b.Property<string>("Scope").HasColumnType("TEXT");
@@ -298,6 +316,12 @@ namespace Memento.Data.Migrations
                         .HasForeignKey("RootId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+            modelBuilder.Entity("Memento.Data.CaptureDecision", b =>
+                {
+                    b.HasOne("Memento.Data.LocalMedia", null).WithOne()
+                        .HasForeignKey("Memento.Data.CaptureDecision", "Id")
+                        .OnDelete(DeleteBehavior.Restrict).IsRequired();
                 });
 #pragma warning restore 612, 618
         }

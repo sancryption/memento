@@ -4,6 +4,7 @@ using Memento.Agent;
 using Memento.App.Models;
 using Memento.App.Services;
 using Memento.Core.Abstractions;
+using Memento.Core.Domain;
 using Memento.Data;
 using Memento.Platform.Windows;
 using Microsoft.EntityFrameworkCore;
@@ -59,6 +60,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public event EventHandler? RequestReplayOpening;
 
+    private Task? syntheticWorker;
     public async Task InitializeAsync()
     {
         IsDarkTheme = themeService.IsDarkActive;
@@ -66,9 +68,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             var database = AgentControl.OpenStore();
-            await database.InitializeAsync(lifetime.Token);
+            if (!SyntheticSession.Active) await database.InitializeAsync(lifetime.Token);
             observer = AgentControl.CreateObserver();
             store = database;
+            if (SyntheticSession.Active)
+                syntheticWorker = SyntheticSession.DetectAsync(database, observer, lifetime.Token);
             await RefreshLocalStateAsync();
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
@@ -81,6 +85,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Library.IsLoading = false;
         }
     }
+
+    internal string? CaptureScope => CaptureQueue.CurrentScope(apiService.UserId, apiService.ServerOrigin);
+    internal CaptureQueue? Captures => store is null || observer is null ? null : new(store, observer);
 
     public async Task RefreshLocalStateAsync()
     {
@@ -140,10 +147,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     .Select(row => row.LastError)
                     .FirstOrDefaultAsync(token);
 
+                var scope = CaptureScope;
+                var bound = await db.SyncBindings.AsNoTracking().SingleOrDefaultAsync(token);
+                if (scope is null || (bound is not null && bound.Scope != scope))
+                {
+                    mediaRows.Clear();
+                    rootSummaries = [];
+                    historyRows = [];
+                }
+                var ids = mediaRows.Select(m => m.Id).ToArray();
+                var decisions = await db.Captures.AsNoTracking()
+                    .Where(c => ids.Contains(c.Id) && (c.Scope == scope || c.Scope == null))
+                    .ToDictionaryAsync(c => c.Id, token);
                 var items = mediaRows.Select((m, idx) =>
                 {
                     string path = "";
                     try { path = store.RevealPath(m.Path); } catch { }
+                    decisions.TryGetValue(m.Id, out var capture);
                     return new MediaItemViewModel(
                         m.Id,
                         m.RootId,
@@ -154,14 +174,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                         new DateTimeOffset(m.ModifiedTicks, TimeSpan.Zero),
                         DateTimeOffset.FromUnixTimeMilliseconds(m.LastObservedAt),
                         m.Availability,
-                        m.Lifecycle,
+                        capture is null && m.Lifecycle is LifecycleState.Active or LifecycleState.KeptForever
+                            ? LifecycleState.AwaitingDecision : m.Lifecycle,
                         m.Version,
-                        expiresAt: null,
-                        decisionTimezone: Settings.DefaultTimezone,
-                        isTallFrame: idx % 5 == 1 || idx % 5 == 3);
+                        expiresAt: capture is { Status: not "Review", ExpiresAt: long ms }
+                            ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null,
+                        decisionTimezone: capture?.Zone ?? Settings.DefaultTimezone,
+                        isTallFrame: idx % 5 == 1 || idx % 5 == 3,
+                        captureStatus: capture?.Status);
                 }).ToArray();
 
-                return (rootSummaries, historyRows, pending, rejected, inbox, syncError, items, running: AgentControl.IsRunning());
+                return (rootSummaries, historyRows, pending, rejected, inbox, syncError, items,
+                    running: SyntheticSession.Active ? syntheticWorker is { IsCompleted: false } : AgentControl.IsRunning());
             }, token);
 
             token.ThrowIfCancellationRequested();
@@ -173,7 +197,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Settings.CachedThumbnailCount = thumbnailCache.CachedCount;
 
             // Load visible thumbnails asynchronously off the UI thread.
-            _ = LoadThumbnailsAsync(snapshot.items.Take(48).ToArray(), token);
+            if (!SyntheticSession.Active) _ = LoadThumbnailsAsync(snapshot.items.Take(48).ToArray(), token);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception)
@@ -274,6 +298,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public async Task ConnectAndSignInAsync(string password)
     {
+        if (SyntheticSession.Active) { AuthFeedback = "Local synthetic testing only."; return; }
         if (IsBusy) return;
         IsBusy = true;
         AuthFeedback = null;
@@ -326,6 +351,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public async Task RegisterAccountAsync(string password)
     {
+        if (SyntheticSession.Active) { AuthFeedback = "Local synthetic testing only."; return; }
         if (IsBusy) return;
         IsBusy = true;
         AuthFeedback = null;
@@ -424,6 +450,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task RunDeviceActionAsync(Func<Task> action, string successToast)
     {
+        if (SyntheticSession.Active) { Devices.StatusFeedback = "Synthetic capture folders are fixed."; return; }
         if (IsBusy) return;
         IsBusy = true;
         Devices.StatusFeedback = null;

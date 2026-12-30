@@ -64,7 +64,8 @@ public sealed class WindowsDetectionTests : IAsyncLifetime
         {
             FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
             Arguments = $"/d /c mklink /J \"{junction}\" \"{sibling}\"",
-            UseShellExecute = false, CreateNoWindow = true
+            UseShellExecute = false,
+            CreateNoWindow = true
         })!;
         await process.WaitForExitAsync(Token);
         Assert.Equal(0, process.ExitCode);
@@ -412,6 +413,142 @@ public sealed class WindowsDetectionTests : IAsyncLifetime
             await Task.Delay(60, token);
     }
 
+    [Fact]
+    public async Task CaptureUpgradePreservesPriorStoreAndDoesNotPromptOldItems()
+    {
+        var previous = new DetectionStore(Path.Combine(fixture, "previous.db"), new WindowsLocalProtection());
+        await using (var db = previous.Open())
+        {
+            var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions
+                .GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db);
+            await migrator.MigrateAsync("20261222180000_WindowsCleanupCheckpoints");
+            db.SyncBindings.Add(new LocalSyncBinding { Id = 1, Scope = "existing" });
+            await db.SaveChangesAsync();
+        }
+        await previous.InitializeAsync(Token);
+        await using var upgraded = previous.Open();
+        Assert.Equal("existing", (await upgraded.SyncBindings.SingleAsync()).Scope);
+        Assert.Empty(await upgraded.Captures.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CaptureBurstKeepsIdentityAndQueuesOnceAcrossRestart()
+    {
+        await SelectAsync(Root);
+        var sync = new ObservationSyncStore(store);
+        Assert.True(await sync.BindAsync("account-device", Token));
+        var queue = new CaptureQueue(store, windows);
+        var scanner = new Reconciliation(store, windows, AgentControl.Extensions, clock, Window);
+        async Task Scan()
+        {
+            for (var i = 0; i < 20; i++)
+                if ((await scanner.StepAsync((await store.RootsAsync(Token)).Single(), Token)).Complete)
+                    return;
+            Assert.Fail("No completed sweep");
+        }
+
+        var names = new[] { "Screenshot.png", "Recording.mp4", "Camera.jpg" };
+        foreach (var name in names)
+            await File.WriteAllTextAsync(Path.Combine(Root, name), "fixture");
+        await Scan();
+        Assert.Null(await queue.ClaimAsync("account-device", null, Token));
+        clock.Advance(Window);
+        await Scan();
+        await Scan();
+        Assert.Equal(3, (await ItemsAsync()).Length);
+        Assert.Null(await queue.ClaimAsync("other-device", null, Token));
+        var target = Assert.IsType<CaptureTarget>(await queue.ClaimAsync("account-device", null, Token));
+        Assert.Null(await queue.ClaimAsync("account-device", null, Token));
+        await File.WriteAllTextAsync(Path.Combine(Root, "later.png"), "fixture");
+        await Scan();
+        clock.Advance(Window);
+        await Scan();
+        var later = Assert.IsType<CaptureTarget>(await queue.ClaimAsync("account-device", null, Token));
+        Assert.Equal("later.png", later.Name);
+        Assert.NotEqual(target.Id, later.Id);
+        var other = (await ItemsAsync()).First(x => x.Id != target.Id && x.Id != later.Id);
+        var manual = await queue.ClaimAsync("account-device", other.Id, Token);
+        Assert.Equal(other.Id, manual!.Id);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            queue.SaveBoundAsync(target with { Version = 9 }, "1_HOUR", TimeZoneInfo.Utc, null, Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            queue.SaveBoundAsync(target with { Scope = "other" }, "1_HOUR", TimeZoneInfo.Utc, null, Token));
+        using (File.Open(Path.Combine(Root, target.Name), FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+            await Assert.ThrowsAsync<ObservationException>(() =>
+                queue.SaveBoundAsync(target, "1_HOUR", TimeZoneInfo.Utc, null, Token));
+        await queue.SaveBoundAsync(target, "1_HOUR", TimeZoneInfo.Utc, null, Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            queue.SaveBoundAsync(target, "KEEP_FOREVER", TimeZoneInfo.Utc, null, Token));
+        Assert.Equal(3, (await ItemsAsync()).Count(i => i.Lifecycle == LifecycleState.AwaitingDecision));
+        await queue.SaveBoundAsync(manual, "KEEP_FOREVER", TimeZoneInfo.Utc, null, Token);
+        var restarted = new DetectionStore(Path.Combine(fixture, "test.db"), new WindowsLocalProtection());
+        await restarted.InitializeAsync(Token);
+        await CaptureQueue.SendAsync(restarted, "account-device", _ => throw new Exception("Too soon"), Token);
+        foreach (var observation in await OutboxAsync())
+            await sync.ApplyReceiptAsync(observation.Id, new(observation.Id.ToString(), "ACCEPTED", "1", null), Token);
+        Memento.Generated.DeviceLifecycleEvent? first = null;
+        await Assert.ThrowsAsync<IOException>(() => CaptureQueue.SendAsync(restarted, "account-device", e =>
+        {
+            first = e;
+            throw new IOException();
+        }, Token));
+        await CaptureQueue.SendAsync(restarted, "other", _ => throw new Exception("Wrong device"), Token);
+        var sent = new List<Memento.Generated.DeviceLifecycleEvent>();
+        await CaptureQueue.SendAsync(restarted, "account-device", e =>
+        {
+            sent.Add(e);
+            return Task.FromResult(e.action == "KEEP_FOREVER"
+                ? new Memento.Generated.DeviceSyncPushResult(e.clientEventId, "REJECTED", null, "STALE_VERSION")
+                : new Memento.Generated.DeviceSyncPushResult(e.clientEventId, "ACCEPTED", "2", null));
+        }, Token);
+        Assert.Equal(first, sent[0]);
+        Assert.Equal(2, sent.Count);
+        Assert.Equal(target.Id.ToString(), sent.Single(x => x.action == "SCHEDULE").itemId);
+        await using var db = restarted.Open();
+        Assert.Empty(await db.CleanupOperations.ToListAsync());
+        db.Inbox.Add(new LocalSyncEvent
+        {
+            Scope = "account-device",
+            Id = Guid.NewGuid(),
+            Sequence = 999,
+            Metadata = System.Text.Json.JsonSerializer.Serialize(new { metadata = new { itemId = later.Id, version = 2 } })
+        });
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            queue.SaveBoundAsync(later, "KEEP_FOREVER", TimeZoneInfo.Utc, null, Token));
+        Assert.Equal("Review", (await db.Captures.FindAsync(other.Id))!.Status);
+        Assert.Equal("Accepted", (await db.Captures.FindAsync(target.Id))!.Status);
+        foreach (var name in names)
+            Assert.Equal("fixture", await File.ReadAllTextAsync(Path.Combine(Root, name)));
+    }
+
+    [Theory]
+    [InlineData("1_HOUR", 3600)]
+    [InlineData("3_HOURS", 10800)]
+    [InlineData("7_DAYS", 604800)]
+    [InlineData("30_DAYS", 2592000)]
+    [InlineData("TONIGHT", 43199)]
+    [InlineData("TOMORROW", 129599)]
+    public void CapturePresetTimes(string key, int seconds)
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        Assert.Equal(now.AddSeconds(seconds), CaptureExpiration.Resolve(key, now, TimeZoneInfo.Utc));
+    }
+
+    [Fact]
+    public void CaptureCustomHandlesDstAndFutureBounds()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+        var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        DateTimeOffset? Resolve(DateTime date) => CaptureExpiration.Resolve("CUSTOM", now, zone, date);
+        Assert.Throws<ArgumentException>(() => Resolve(new DateTime(2026, 3, 8, 2, 30, 0)));
+        Assert.Throws<ArgumentException>(() => Resolve(now.AddDays(-1).Date));
+        Assert.Throws<ArgumentException>(() => Resolve(now.AddDays(366).Date));
+        Assert.Equal(new DateTimeOffset(2026, 11, 1, 5, 30, 0, TimeSpan.Zero),
+            Resolve(new DateTime(2026, 11, 1, 1, 30, 0)));
+        Assert.Null(CaptureExpiration.Resolve("KEEP_FOREVER", now, zone));
+    }
+
     private async Task<Guid> SelectAsync(string root)
     {
         var selected = windows.ValidateRoot(root);
@@ -420,7 +557,7 @@ public sealed class WindowsDetectionTests : IAsyncLifetime
 
     private Reconciliation Scanner(TimeProvider time, TimeSpan? window = null) =>
         new(store, windows, new Dictionary<string, MediaType>(StringComparer.OrdinalIgnoreCase)
-            { [".jpg"] = MediaType.Image, [".mp4"] = MediaType.Video }, time, window ?? Window);
+        { [".jpg"] = MediaType.Image, [".mp4"] = MediaType.Video }, time, window ?? Window);
 
     private async Task SweepAsync(Guid id)
     {

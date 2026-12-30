@@ -51,6 +51,75 @@ public sealed class WindowsUiRegressionTests
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
+    [Fact]
+    public void CaptureCardHasAccessibleChoicesAndDismissesOnlyOnSuccess()
+    {
+        RunInSta(app =>
+        {
+            var target = new Memento.Agent.CaptureTarget(Guid.NewGuid(), 1, "Local", "Synthetic.png");
+            var toast = MainWindow.CaptureToast(target).GetToastContent().GetContent();
+            Assert.Contains("Choose lifetime", toast);
+            Assert.Contains($"{target.Id:N}.1", toast);
+            Assert.DoesNotContain(target.Name, toast);
+            var attempts = 0;
+            var commit = new TaskCompletionSource();
+            var card = new CapturePrompt(target, TimeZoneInfo.Utc, (key, _) =>
+            {
+                Assert.Equal("3_HOURS", key);
+                if (++attempts == 1) throw new IOException();
+                return commit.Task;
+            });
+            var closed = false;
+            card.Closed += (_, _) => closed = true;
+            card.Left = -5000;
+            card.Show();
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            var choices = card.Choices.Children.Cast<Button>().ToArray();
+            Assert.Equal(8, choices.Length);
+            choices[0].Focus();
+            Assert.True(choices[0].MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+            foreach (var b in choices)
+            {
+                Assert.True(b.IsTabStop && b.Focusable);
+                Assert.True(b.ActualHeight >= 44);
+                Assert.NotNull(b.FocusVisualStyle);
+                Assert.Equal(b.Content, new System.Windows.Automation.Peers.ButtonAutomationPeer(b).GetName());
+            }
+            void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+            Press(choices[6]);
+            Assert.True(card.CustomPanel.IsVisible);
+            Press(card.CustomPanel.Children.OfType<Button>().Last());
+            Assert.True(card.Choices.IsVisible);
+            Press(choices[1]);
+            Assert.False(closed);
+            Assert.True(card.Options.IsEnabled);
+            Assert.NotEmpty(card.Feedback.Text);
+            Press(choices[1]);
+            Assert.False(card.Options.IsEnabled);
+            Assert.Contains("Saving", card.Feedback.Text);
+            Press(choices[1]);
+            Assert.Equal(2, attempts);
+            commit.SetResult();
+            Pump(80);
+            Assert.True(closed && card.Saved);
+            var previous = app.Resources.MergedDictionaries[0];
+            app.Resources.MergedDictionaries[0] = new ResourceDictionary
+            {
+                Source = new Uri("pack://application:,,,/Memento.App;component/Resources/ThemeDark.xaml")
+            };
+            var later = new CapturePrompt(target, TimeZoneInfo.Utc, (_, _) => throw new Exception());
+            later.Left = -5000;
+            ((FrameworkElement)later.Content).LayoutTransform = new ScaleTransform(2, 2);
+            later.Show();
+            Assert.Equal(Color.FromRgb(0x14, 0x14, 0x14), ((SolidColorBrush)later.Background).Color);
+            Assert.False(later.HasAnimatedProperties);
+            Assert.True(later.ActualHeight <= later.MaxHeight);
+            app.Resources.MergedDictionaries[0] = previous;
+            Press(later.Options.Children.OfType<Button>().Single());
+            Assert.False(later.IsVisible || later.Saved);
+        });
+    }
+
     private static void LoadMementoResources(Application app)
     {
         app.Resources.MergedDictionaries.Clear();
@@ -305,7 +374,7 @@ public sealed class WindowsUiRegressionTests
             try
             {
                 var svc = new ThemeService(prefsPath);
-                var win = new MainWindow(svc, ["--skip-intro"]);
+                var win = new MainWindow(svc, ["--skip-intro"], autoInitialize: false);
                 win.Width = 1280;
                 win.Height = 800;
                 win.WindowStartupLocation = WindowStartupLocation.Manual;
