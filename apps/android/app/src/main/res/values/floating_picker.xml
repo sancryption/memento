@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Native-window equivalents of WarmPaperColors and QuietObsidianColors. -->
+    <style name="FloatingPickerLight" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#F0CD26</item>
+        <item name="android:textColorPrimary">#191917</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="FloatingPickerDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#F2D540</item>
+        <item name="android:textColorPrimary">#F1F0EA</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

@@ -13,6 +13,14 @@ interface ObservedMediaDao {
     @Query("SELECT * FROM observed_media ORDER BY dateAddedEpochMs DESC")
     fun observeAll(): Flow<List<ObservedMediaEntity>>
 
+    @Query("""SELECT * FROM observed_media WHERE scopeAccount = :account AND scopeOrigin = :origin
+        AND scopeDevice = :device AND isNewlyDetected = 1""")
+    fun captureCandidates(account: String, origin: String, device: String): Flow<List<ObservedMediaEntity>>
+
+    @Query("""SELECT * FROM observed_media WHERE scopeAccount = :account AND scopeOrigin = :origin
+        AND scopeDevice = :device AND isNewlyDetected = 1""")
+    suspend fun captureSnapshot(account: String, origin: String, device: String): List<ObservedMediaEntity>
+
     @Query("SELECT * FROM observed_media WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ObservedMediaEntity?
 

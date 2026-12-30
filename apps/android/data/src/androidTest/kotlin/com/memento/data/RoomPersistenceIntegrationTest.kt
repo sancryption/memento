@@ -53,7 +53,8 @@ class RoomPersistenceIntegrationTest {
             "content://test/$n", "test", n, "fixture.png", "image/png", MediaType.IMAGE,
             1, 1, 1, null, null, n * 1000, n * 1000, n, n)
         val old = row(1)
-        val burst = listOf(row(2), row(3))
+        // The provider hid row 2 during a scan, then published it at generation 3.
+        val burst = listOf(row(2).copy(generationModified = 3), row(3))
         val cp = VolumeCheckpointInput("test", 1, 1, PermissionAccessLevel.FULL_ACCESS, true, null, "v1")
         suspend fun MediaRepository.pending() =
             com.memento.domain.LibraryProjector.intakeQueue(observeMediaItems().first())
@@ -62,10 +63,20 @@ class RoomPersistenceIntegrationTest {
                 val repo = MediaRepository(store)
                 repo.applyReconciliation(listOf(old), listOf(cp), null, "UTC")
                 assertTrue(repo.pending().isEmpty())
+                repo.applyReconciliation(listOf(old), listOf(cp.copy(lastGenerationModified = 2)), null, "UTC")
+                val beforeBurst = repo.scanCheckpoints()
                 repeat(2) {
-                    repo.applyReconciliation(burst + old, listOf(cp.copy(lastGenerationModified = 3)), null, "UTC")
+                    repo.applyReconciliation(burst + old.copy(generationModified = 3),
+                        listOf(cp.copy(lastGenerationModified = 3)), null, "UTC")
                 }
                 assertEquals(burst.map { it.itemId }, repo.pending().map { it.id })
+                assertEquals(repo.pending(), repo.pendingCaptures())
+                val stale = runCatching {
+                    repo.applyReconciliation(emptyList(), listOf(cp), emptySet(), "UTC",
+                        expectedCheckpoints = beforeBurst)
+                }
+                assertTrue(stale.exceptionOrNull() is ScanSuperseded)
+                assertEquals(burst.map { it.itemId }, repo.pendingCaptures().map { it.id })
                 val first = repo.pending().first()
                 suspend fun save() = repo.assignExpiration(first.id, ExpirationPreset.SEVEN_DAYS,
                     "UTC", expectedVersion = first.lifecycleVersion)
@@ -85,7 +96,9 @@ class RoomPersistenceIntegrationTest {
                 assertTrue(store.cleanupJournal().observe().first().isEmpty())
             }
         } finally {
-            context.deleteDatabase(name)
+            if (InstrumentationRegistry.getArguments().getString("retainFixture") != "true") {
+                context.deleteDatabase(name)
+            }
         }
     }
 

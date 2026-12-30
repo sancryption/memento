@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import com.memento.domain.MediaItem
-import com.memento.domain.captureLabel
 import java.security.MessageDigest
 
 internal class CaptureNotifications(private val context: Context) {
@@ -21,45 +20,57 @@ internal class CaptureNotifications(private val context: Context) {
     }
 
     // Remember only a digest so periodic scans do not revive a dismissed alert.
-    fun update(library: String, queue: List<MediaItem>, visible: Boolean) {
+    fun update(library: String, queue: List<MediaItem>, visible: Boolean, retry: Boolean = false, floating: Boolean = false) {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update(library.toByteArray())
         queue.forEach { digest.update(it.id.toByteArray()) }
         val signature = android.util.Base64.encodeToString(digest.digest(), android.util.Base64.NO_WRAP)
-        if (visible || queue.isEmpty()) {
+        if (visible || floating || queue.isEmpty()) {
+            traceCapture(when {
+                visible -> "alert.foreground"
+                floating -> "alert.floating"
+                else -> "alert.empty"
+            })
             cancel()
         } else {
-            if (preferences.getString("last", null) == signature) return
+            if (!retry && preferences.getString("last", null) == signature) return traceCapture("alert.duplicate")
             if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
-            ) return
+            ) return traceCapture("alert.permission_denied")
             try {
-                if (!manager.areNotificationsEnabled()) return
+                if (!manager.areNotificationsEnabled()) return traceCapture("alert.disabled")
                 manager.createNotificationChannel(
                     NotificationChannel(CHANNEL, "Capture review", NotificationManager.IMPORTANCE_HIGH),
                 )
+                val importance = manager.getNotificationChannel(CHANNEL)?.importance
+                    ?: return traceCapture("channel.missing")
+                traceCapture("channel.importance=$importance")
+                if (importance == NotificationManager.IMPORTANCE_NONE) return
                 val review = PendingIntent.getActivity(
                     context, ID, Intent(context, MainActivity::class.java)
                         .setAction(REVIEW)
                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
-                val title = if (queue.size > 1) "${queue.size} items pending review"
-                    else "New ${queue.first().captureLabel().lowercase()} detected"
+                val multiple = queue.size > 1
+                val title = if (multiple) "${queue.size} new captures - Review"
+                    else "New capture - Set expiration"
+                traceCapture("alert.build count=${queue.size}")
                 val notification = Notification.Builder(context, CHANNEL)
                     .setSmallIcon(android.R.drawable.ic_menu_gallery)
                     .setContentTitle(title)
-                    .setContentText(if (queue.size > 1) "Choose how long to keep them" else "Choose how long to keep it")
+                    .setContentText(if (multiple) "Choose how long to keep each, oldest first." else "How long should you keep this?")
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
                     .setContentIntent(review)
-                    .addAction(Notification.Action.Builder(null, "Review", review).build())
-                    .setOnlyAlertOnce(true)
+                    .addAction(Notification.Action.Builder(null, "Set expiration", review).build())
+                    .setOnlyAlertOnce(false)
                     .setAutoCancel(true)
                     .build()
                 manager.notify(ID, notification)
+                traceCapture("alert.submitted")
             } catch (_: RuntimeException) {
                 // Notification service or permission changes must never fail reconciliation.
-                return
+                return traceCapture("alert.error")
             }
         }
         preferences.edit().putString("last", signature).apply()

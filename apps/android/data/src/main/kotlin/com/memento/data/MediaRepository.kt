@@ -60,7 +60,10 @@ data class ReconciliationSummary(
     val insertedCount: Int,
     val updatedCount: Int,
     val markedMissingCount: Int,
+    val freshCaptureIds: Set<String>,
 )
+
+class ScanSuperseded : Exception()
 
 class MediaRepository(private val db: MementoDatabase) {
     private val mediaDao = db.observedMediaDao()
@@ -75,6 +78,24 @@ class MediaRepository(private val db: MementoDatabase) {
         if (row.owner != db.owner || row.availability != ObservationAvailability.AVAILABLE.name ||
             outboxDao.hasUnresolved(id)) return null
         return row.toDomain()
+    }
+
+    suspend fun pendingCapture(id: String): MediaItem? {
+        val row = mediaDao.getById(id) ?: return null
+        if (row.owner != db.owner) return null
+        return row.toDomain().takeIf(com.memento.domain.LibraryProjector::isPendingCapture)
+    }
+
+    fun observeCaptures(): Flow<List<MediaItem>> = with(db.owner) {
+        mediaDao.captureCandidates(scopeAccount, scopeOrigin, scopeDevice).map { rows ->
+            com.memento.domain.LibraryProjector.intakeQueue(rows.map { it.toDomain() })
+        }
+    }
+
+    // A one-shot read inside a decision must use the transaction's connection directly.
+    suspend fun pendingCaptures(): List<MediaItem> = with(db.owner) {
+        val rows = mediaDao.captureSnapshot(scopeAccount, scopeOrigin, scopeDevice)
+        com.memento.domain.LibraryProjector.intakeQueue(rows.map { it.toDomain() })
     }
 
     fun observeMediaItems(): Flow<List<MediaItem>> =
@@ -183,7 +204,9 @@ class MediaRepository(private val db: MementoDatabase) {
         defaultTimezone: String = ZoneId.systemDefault().id,
         nowMs: Long = System.currentTimeMillis(),
         enqueueOutbox: Boolean = true,
+        expectedCheckpoints: Map<String, com.memento.data.db.ObservationCheckpointEntity>? = null,
     ): ReconciliationSummary {
+        val fresh = mutableSetOf<String>()
         var inserted = 0
         var updated = 0
         var markedMissing = 0
@@ -191,6 +214,9 @@ class MediaRepository(private val db: MementoDatabase) {
 
         txDao.runInTransaction {
             val previous = scanCheckpoints()
+            // A full inventory may finish after a newer capture commit. Never roll
+            // back its watermark or mark the new row missing from an older snapshot.
+            if (expectedCheckpoints != null && previous != expectedCheckpoints) throw ScanSuperseded()
             val coverage = checkpoints.associateBy { it.volumeName }
             // Stay below SQLite's bind limit and use the scoped identity index.
             for (batch in observations.chunked(400)) {
@@ -245,16 +271,21 @@ class MediaRepository(private val db: MementoDatabase) {
                             isNewlyDetected = coverage[obs.volumeName]?.let { scan ->
                                 val prior = previous[obs.volumeName]
                                 val added = obs.generationAdded
+                                // Only first inserts reach here. A scan can pass GENERATION_ADDED
+                                // while IS_PENDING hides the row. Publishing advances MODIFIED.
+                                val published = obs.generationModified ?: added
                                 scan.volumeAvailable && scan.lastErrorCode == null &&
                                     scan.permissionAccessLevel == PermissionAccessLevel.FULL_ACCESS &&
                                     prior != null && prior.providerVersion != null &&
                                     prior.providerVersion == scan.providerVersion && added != null &&
-                                    added > prior.lastGenerationModified && added <= scan.lastGenerationModified
+                                    published != null && added > 0 && added <= published &&
+                                    published > prior.lastGenerationModified && published <= scan.lastGenerationModified
                             } == true,
                             firstObservedAtEpochMs = nowMs,
                             lastVerifiedAtEpochMs = nowMs,
                         )
                         mediaDao.insert(entity)
+                        if (entity.isNewlyDetected) fresh.add(entity.id)
                         known[obs.identityToken] = entity
                         inserted++
                         if (enqueueOutbox && (obs.mediaType == MediaType.IMAGE || obs.mediaType == MediaType.VIDEO)) {
@@ -338,7 +369,7 @@ class MediaRepository(private val db: MementoDatabase) {
                 )
             }
         }
-        return ReconciliationSummary(inserted, updated, markedMissing)
+        return ReconciliationSummary(inserted, updated, markedMissing, fresh)
     }
 
     suspend fun clearNewlyDetectedFlags() {
