@@ -33,8 +33,8 @@ public sealed class WindowsUiRegressionTests
                     if (sharedApp is null)
                     {
                         sharedApp = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                        LoadMementoResources(sharedApp);
                     }
+                    LoadMementoResources(sharedApp);
                     action(sharedApp);
                 }
                 catch (Exception ex)
