@@ -1,6 +1,10 @@
 package com.memento.app.ui.brand
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -35,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -54,10 +59,10 @@ import kotlinx.coroutines.launch
 /**
  * Approved Memento v2.0.0 opening sequence following `DESIGN.md` v2.0.0 §7.1:
  * - Warm off-white / dark ground with subtle soft-greige organic corner shape
- * - Replaceable logo stroke draw + subtle warm-yellow center dot
+ * - Static hourglass frame with falling sand
  * - Masked tagline ("Review before cleanup") & "Memento" wordmark reveal
  * - Expanding hairline rule
- * - Smooth charcoal base wave with yellow "Open Library" action
+ * - Contrasting base wave with yellow "Open Library" action
  * - Always skippable (Skip button or Back), replayable from Settings, instant under reduced motion
  */
 @Composable
@@ -70,9 +75,6 @@ fun OpeningSequenceOverlay(
     val reducedMotion = MementoTheme.reducedMotion
     val scope = rememberCoroutineScope()
 
-    val primaryStroke = remember(replayKey) { Animatable(if (reducedMotion) 1f else 0f) }
-    val secondaryStroke = remember(replayKey) { Animatable(if (reducedMotion) 1f else 0f) }
-    val dotProgress = remember(replayKey) { Animatable(if (reducedMotion) 1f else 0f) }
     val taglineReveal = remember(replayKey) { Animatable(if (reducedMotion) 0f else 1f) }
     val wordmarkReveal = remember(replayKey) { Animatable(if (reducedMotion) 0f else 1f) }
     val blobProgress = remember(replayKey) { Animatable(if (reducedMotion) 1f else 0f) }
@@ -110,9 +112,6 @@ fun OpeningSequenceOverlay(
 
     LaunchedEffect(replayKey, reducedMotion) {
         if (reducedMotion) {
-            primaryStroke.snapTo(1f)
-            secondaryStroke.snapTo(1f)
-            dotProgress.snapTo(1f)
             taglineReveal.snapTo(0f)
             wordmarkReveal.snapTo(0f)
             blobProgress.snapTo(1f)
@@ -128,15 +127,6 @@ fun OpeningSequenceOverlay(
         }
         launch {
             waveProgress.animateTo(1f, tween(MementoMotion.WAVE_DURATION_MS, MementoMotion.WAVE_DELAY_MS, MementoMotion.Editorial))
-        }
-        launch {
-            primaryStroke.animateTo(1f, tween(MementoMotion.LOGO_PRIMARY_DURATION_MS, MementoMotion.LOGO_PRIMARY_DELAY_MS, MementoMotion.Editorial))
-        }
-        launch {
-            secondaryStroke.animateTo(1f, tween(MementoMotion.LOGO_SECONDARY_DURATION_MS, MementoMotion.LOGO_SECONDARY_DELAY_MS, MementoMotion.Editorial))
-        }
-        launch {
-            dotProgress.animateTo(1f, tween(MementoMotion.LOGO_DOT_DURATION_MS, MementoMotion.LOGO_DOT_DELAY_MS, MementoMotion.Editorial))
         }
         launch {
             taglineReveal.animateTo(0f, tween(MementoMotion.TAGLINE_DURATION_MS, MementoMotion.TAGLINE_DELAY_MS, MementoMotion.Editorial))
@@ -191,12 +181,12 @@ fun OpeningSequenceOverlay(
                 ),
         )
 
-        // Smooth charcoal base wave rising into rest position
+        // Contrasting base wave rising into rest position
         Canvas(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(176.dp)
+                .height(176.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
                 .graphicsLayer {
                     translationY = 14.dp.toPx() * (1f - waveProgress.value)
                 },
@@ -211,7 +201,7 @@ fun OpeningSequenceOverlay(
                 lineTo(0f, h)
                 close()
             }
-            drawPath(path = path, color = colors.chromeDark)
+            drawPath(path = path, color = if (colors.isDark) MementoTheme.palette(false).canvas else colors.chromeDark)
         }
 
         // Top-right Skip action (>= 48dp touch target, immediately interactive)
@@ -245,15 +235,7 @@ fun OpeningSequenceOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            BrandLogoMark(
-                tint = colors.ink,
-                size = 64.dp,
-                primaryProgress = primaryStroke.value,
-                secondaryProgress = secondaryStroke.value,
-                fillAlpha = dotProgress.value,
-                dotScale = 0.4f + 0.6f * dotProgress.value,
-                dotColor = colors.accent,
-            )
+            OpeningHourglass(reducedMotion)
 
             Spacer(modifier = Modifier.height(22.dp))
 
@@ -307,7 +289,7 @@ fun OpeningSequenceOverlay(
             )
         }
 
-        // Bottom footer on charcoal wave: yellow Open Library button + quiet caption
+        // Bottom action on the wave
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -327,6 +309,7 @@ fun OpeningSequenceOverlay(
                     .testTag("opening_enter_button")
                     .clip(RoundedCornerShape(14.dp))
                     .background(colors.accent)
+                    .then(if (colors.isDark) Modifier.border(2.dp, colors.accent, RoundedCornerShape(14.dp)) else Modifier)
                     .clickable(onClick = ::triggerDismiss)
                     .padding(horizontal = 20.dp)
                     .semantics {
@@ -351,9 +334,9 @@ fun OpeningSequenceOverlay(
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Placeholder mark · Skippable",
+                text = "Skippable",
                 style = MementoType.navLabel,
-                color = colors.chromeDarkMuted,
+                color = if (colors.isDark) Color(0xFFE2DFD6) else colors.chromeDarkMuted,
                 textAlign = TextAlign.Center,
             )
         }

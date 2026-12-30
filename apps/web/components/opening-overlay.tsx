@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrandLogoMark, IconChevronRight } from '@/components/icons';
+import { IconChevronRight } from '@/components/icons';
+import { OpeningHourglassLogo } from '@/components/opening-hourglass-logo';
 import { useUiPreferences } from '@/components/ui-preferences';
 
 export function OpeningOverlay() {
@@ -76,7 +77,7 @@ export function OpeningOverlay() {
         </button>
 
         <div className="relative z-10 flex flex-col items-center text-center">
-          <BrandLogoMark size={64} accentDot className="opening-logo mb-5 text-[var(--ink)]" />
+          <OpeningHourglassLogo size={112} className="mb-5" />
 
           <div className="opening-mask">
             <p className="opening-tagline text-[15px] font-medium text-[var(--ink-secondary)]">
@@ -97,23 +98,22 @@ export function OpeningOverlay() {
           </p>
         </div>
 
-        <svg
-          className="opening-wave"
-          viewBox="0 0 1440 170"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path d="M0,48 C280,10 560,72 860,34 C1120,2 1300,14 1440,38 L1440,170 L0,170 Z" />
-        </svg>
+        <div className="opening-panel">
+          <svg
+            className="opening-wave"
+            viewBox="0 0 1440 54"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path d="M0,48 C280,10 560,72 860,34 C1120,2 1300,14 1440,38 L1440,170 L0,170 Z" />
+          </svg>
 
-        <div className="opening-footer dark-chrome absolute bottom-8 left-6 right-6 z-10 mx-auto flex max-w-sm flex-col items-center gap-2.5">
-          <button ref={open} type="button" onClick={dismiss} className="m-btn m-btn-accent w-full">
-            <span>Open Library</span>
-            <IconChevronRight size={17} />
-          </button>
-          <span className="text-[12px] text-[var(--chrome-dark-muted)]">
-            Placeholder mark · Skippable
-          </span>
+          <div className="opening-footer dark-chrome mx-auto flex flex-col items-center">
+            <button ref={open} type="button" onClick={dismiss} className="m-btn m-btn-accent w-full">
+              <span>Open Library</span>
+              <IconChevronRight size={17} />
+            </button>
+          </div>
         </div>
       </div>
     </div>
