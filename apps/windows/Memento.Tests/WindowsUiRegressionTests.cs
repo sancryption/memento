@@ -111,6 +111,8 @@ public sealed class WindowsUiRegressionTests
             later.Left = -5000;
             ((FrameworkElement)later.Content).LayoutTransform = new ScaleTransform(2, 2);
             later.Show();
+            // Application resource invalidation is dispatched asynchronously after a theme swap.
+            Pump(50);
             Assert.Equal(Color.FromRgb(0x14, 0x14, 0x14), ((SolidColorBrush)later.Background).Color);
             Assert.False(later.HasAnimatedProperties);
             Assert.True(later.ActualHeight <= later.MaxHeight);
