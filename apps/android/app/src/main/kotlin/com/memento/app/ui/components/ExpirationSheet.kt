@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -80,6 +80,8 @@ fun ExpirationSheet(
     saving: Boolean = false,
     saveError: String? = null,
 ) {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    androidx.compose.runtime.LaunchedEffect(item.id) { focus.clearFocus(force = true) }
     BackHandler { if (!saving) onDismiss() }
 
     val colors = MementoTheme.colors
@@ -126,9 +128,9 @@ fun ExpirationSheet(
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .background(colors.canvas)
                 .clickable(enabled = false) {}
+                .safeDrawingPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
             Box(
@@ -160,7 +162,7 @@ fun ExpirationSheet(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = (if (pendingCount > 0) "${item.captureLabel()} Â· $pendingCount pending\n" else "") +
+                text = (if (pendingCount > 0) "${item.captureLabel()} · $pendingCount pending\n" else "") +
                     (if (privacyHidden && pendingCount > 0) "Preview hidden" else item.displayName),
                 style = MementoType.bodySecondary,
                 color = colors.inkMetadata,
@@ -265,7 +267,7 @@ fun ExpirationSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Expiration adds this item to review. It wonâ€™t delete the file.",
+                text = "Expiration adds this item to review. It won’t delete the file.",
                 style = MementoType.bodySecondary,
                 color = colors.inkMetadata,
             )

@@ -50,7 +50,7 @@ data class MementoUiState(
     val cleanupResults: List<com.memento.data.db.CleanupEntry> = emptyList(),
     val isLoading: Boolean = true,
     val showOpeningOverlay: Boolean = true,
-    val openingReplayKey: Int = 0,
+    val openingReady: Boolean = false,
     val preferences: AppPreferences = AppPreferences(),
     val permissionSnapshot: MediaPermissionSnapshot = MediaPermissionInspector.classify(
         sdkInt = Build.VERSION.SDK_INT,
@@ -123,7 +123,6 @@ class MementoViewModel(
         MementoUiState(
             // Pending rows can arrive before the persisted privacy preference.
             preferences = AppPreferences(privacyBlurThumbnails = true),
-            showOpeningOverlay = savedStateHandle.get<Boolean>(KEY_INTRO_DISMISSED) != true,
             selectedCollection = runCatching {
                 LibraryCollectionFilter.valueOf(savedStateHandle.get<String>(KEY_COLLECTION) ?: "ALL")
             }.getOrDefault(LibraryCollectionFilter.ALL),
@@ -168,16 +167,13 @@ class MementoViewModel(
                 it.copy(
                     preferences = prefs,
                     statusBanner = if (MementoDatabase.hasQuarantinedLibrary(application))
-                        "Legacy library quarantined. Its account could not be verified." else null,
+                        "An earlier library could not be verified. It remains separate." else null,
                     permissionSnapshot = perm,
                     isSignedIn = savedTokens != null,
                     signedInUserId = savedTokens?.userId,
                     deviceRegistered = credentials.isDeviceRegistered(),
-                    showOpeningOverlay = if (savedStateHandle.get<Boolean>(KEY_INTRO_DISMISSED) == true) {
-                        false
-                    } else {
-                        !prefs.introCompleted
-                    },
+                    openingReady = true,
+                    showOpeningOverlay = !prefs.introCompleted,
                 )
             }
 
@@ -213,10 +209,22 @@ class MementoViewModel(
             ) { items, prefs, filters, preview, now ->
                 val (previewId, accessLevel) = preview
                 val (collection, query, sortMode) = filters
-                val zone = runCatching { ZoneId.of(prefs.decisionTimezone) }.getOrDefault(ZoneId.systemDefault())
+                val zone = ZoneId.systemDefault()
                 val counts = LibraryProjector.computeCounts(items, now)
                 val filtered = LibraryProjector.filterAndSort(items, collection, query, sortMode, now)
+                // Regroup only the display projection. Keep original records for preview and decisions.
                 val timeline = LibraryProjector.groupByExpirationDate(items, zone, now)
+                    .flatMap { it.items }
+                    .groupBy { requireNotNull(it.expiresAtInstant).atZone(zone).toLocalDate() }
+                    .toSortedMap()
+                    .map { (date, day) ->
+                        TimelineDayGroup(
+                            date = date,
+                            isOverdue = day.any { !requireNotNull(it.expiresAtInstant).isAfter(now) },
+                            items = day.sortedBy { it.expiresAtEpochMs },
+                            totalKnownBytes = day.sumOf { it.byteSize ?: 0L },
+                        )
+                    }
                 val previewItem = previewId?.let { id -> items.firstOrNull { it.id == id } }
                 val previewState = LibraryProjector.resolvePreviewState(
                     selectedItem = previewItem,
@@ -273,24 +281,12 @@ class MementoViewModel(
         }
     }
 
-    fun dismissOpeningSequence() {
-        savedStateHandle[KEY_INTRO_DISMISSED] = true
-        _uiState.update { it.copy(showOpeningOverlay = false) }
+    fun completeOnboarding() {
         viewModelScope.launch {
             val prefs = repository.getPreferences()
-            if (!prefs.introCompleted) {
-                repository.savePreferences(prefs.copy(introCompleted = true))
-            }
-        }
-    }
-
-    fun replayOpeningSequence() {
-        savedStateHandle[KEY_INTRO_DISMISSED] = false
-        _uiState.update {
-            it.copy(
-                showOpeningOverlay = true,
-                openingReplayKey = it.openingReplayKey + 1,
-            )
+            val completed = prefs.copy(introCompleted = true)
+            repository.savePreferences(completed)
+            _uiState.update { it.copy(preferences = completed, showOpeningOverlay = false) }
         }
     }
 
@@ -402,13 +398,13 @@ class MementoViewModel(
                         isReconciling = false,
                         isLoading = false,
                         statusBanner = if (!batch.permissionSnapshot.hasImages || !batch.permissionSnapshot.hasVideos) {
-                            batch.permissionSnapshot.statusTitle
+                            null // Library and Devices already show access and the next action.
                         } else if (batch.results.isEmpty() || (batch.results + grants).any { !it.available }) {
                             "Some locations could not be checked. Review access and retry."
                         } else if (summary.insertedCount > 0 || summary.updatedCount > 0 || summary.markedMissingCount > 0) {
-                            "Reconciled: +${summary.insertedCount} new, ${summary.updatedCount} updated, ${summary.markedMissingCount} missing."
+                            "Library updated."
                         } else {
-                            "Media index up to date."
+                            null
                         },
                     )
                 }
@@ -522,7 +518,7 @@ class MementoViewModel(
                 when {
                     !sameSheet -> state.copy(savingExpiration = false)
                     result.isFailure -> state.copy(savingExpiration = false,
-                        expirationError = result.exceptionOrNull()?.message ?: "Could not save. Try again.")
+                        expirationError = "Could not save. Check access and reopen the item to try again.")
                     else -> state.copy(savingExpiration = false, expirationTargetItem = null,
                         pendingCaptures = state.pendingCaptures.filterNot { it.id == target.id },
                         statusBanner = if (preset == null) "Marked Keep Forever." else "Expiration saved.")
@@ -538,7 +534,7 @@ class MementoViewModel(
                 _uiState.update { it.copy(statusBanner = "Marked Keep Forever.") }
                 schedulePendingSync()
             }.onFailure { err ->
-                _uiState.update { it.copy(errorMessage = err.message ?: "Could not update item.") }
+                _uiState.update { it.copy(errorMessage = "Could not update this item. Open it again and retry.") }
             }
         }
     }
@@ -737,7 +733,6 @@ class MementoViewModel(
     )
 
     companion object {
-        private const val KEY_INTRO_DISMISSED = "intro_dismissed"
         private const val KEY_COLLECTION = "selected_collection"
         private const val KEY_MONTH = "calendar_month"
         private const val KEY_DATE = "calendar_date"

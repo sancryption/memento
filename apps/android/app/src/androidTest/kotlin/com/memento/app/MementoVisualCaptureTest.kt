@@ -125,27 +125,19 @@ class MementoVisualCaptureTest {
         val repo = MediaRepository(db)
 
         // 1. Capture opening animation frames across the 8-step sequence
-        if (composeRule.onAllNodesWithTag("opening_skip_button").fetchSemanticsNodes().isNotEmpty()) {
+        composeRule.waitForLaunch()
+        if (composeRule.onAllNodesWithTag("opening_enter_button").fetchSemanticsNodes().isNotEmpty()) {
             Thread.sleep(250)
             saveShot("01_opening_early_strokes")
             Thread.sleep(700)
             saveShot("02_opening_mid_choreography")
             Thread.sleep(1150)
             saveShot("03_opening_settled")
-            composeRule.onNodeWithTag("opening_skip_button").performClick()
-            Thread.sleep(900)
-        } else {
-            // Replay from Settings so opening animation evidence is always captured
-            composeRule.onNodeWithTag("nav_settings").performClick()
-            composeRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("settings_replay_intro_button"))
-            composeRule.onNodeWithTag("settings_replay_intro_button").performClick()
-            Thread.sleep(250)
-            saveShot("01_opening_early_strokes")
-            Thread.sleep(700)
-            saveShot("02_opening_mid_choreography")
-            Thread.sleep(1150)
-            saveShot("03_opening_settled")
-            composeRule.onNodeWithTag("opening_skip_button").performClick()
+            composeRule.enterAfterDelay()
+            composeRule.waitUntil(5000) { composeRule.onAllNodesWithTag("setup_done").fetchSemanticsNodes().isNotEmpty() }
+        }
+        if (composeRule.onAllNodesWithTag("setup_done").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("setup_done").performClick()
             Thread.sleep(900)
         }
 
@@ -186,7 +178,7 @@ class MementoVisualCaptureTest {
         }
         Thread.sleep(800)
 
-        // 4. Library (Light) — hero, collection index, gallery, inverted band
+        // 4. Library (Light) â€” hero, collection index, gallery, inverted band
         composeRule.onNodeWithTag("nav_library").performClick()
         Thread.sleep(1000)
         saveShot("04_library_light_top")

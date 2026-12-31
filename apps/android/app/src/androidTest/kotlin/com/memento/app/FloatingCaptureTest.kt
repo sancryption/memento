@@ -54,21 +54,34 @@ class FloatingCaptureTest {
         val prefs = context.getSharedPreferences("floating_fallback_test", 0)
         prefs.edit().putBoolean("enabled", true).commit()
         val notifications = CaptureNotifications(context)
-        runner.runOnMainSync {
-            val prompt = FloatingCapturePrompt(context, prefs)
-            try {
-                val older = item.copy(id = "older", identityToken = "older-token", mediaStoreId = 0L)
-                val pending = listOf(older, item)
-                val shown = prompt.present(pending, setOf(item.id)) {}
-                assertFalse(shown)
-                notifications.update("synthetic-fallback", pending, false, retry = true, floating = shown)
-                val manager = context.getSystemService(android.app.NotificationManager::class.java)
-                assertTrue(manager.activeNotifications.any { it.id == CaptureNotifications.ID })
-            } finally {
-                prompt.dismiss()
-                notifications.cancel()
-                prefs.edit().clear().commit()
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        try {
+            assertTrue("Enable notifications on the isolated emulator", manager.areNotificationsEnabled())
+            runner.runOnMainSync {
+                val prompt = FloatingCapturePrompt(context, prefs)
+                try {
+                    val older = item.copy(id = "older", identityToken = "older-token", mediaStoreId = 0L)
+                    val pending = listOf(older, item)
+                    val shown = prompt.present(pending, setOf(item.id)) {}
+                    assertFalse(shown)
+                    notifications.update("synthetic-fallback", pending, false, retry = true, floating = shown)
+                } finally {
+                    prompt.dismiss()
+                }
             }
+            // Android publishes notifications asynchronously. Wait off the UI thread.
+            val deadline = android.os.SystemClock.elapsedRealtime() + 5000
+            fun posted() = manager.activeNotifications.any {
+                it.id == CaptureNotifications.ID &&
+                    it.notification.extras.getString(android.app.Notification.EXTRA_TITLE) == "2 new captures - Review"
+            }
+            while (!posted() && android.os.SystemClock.elapsedRealtime() < deadline) {
+                android.os.SystemClock.sleep(50)
+            }
+            assertTrue("Expected a two-capture review notification", posted())
+        } finally {
+            notifications.cancel()
+            prefs.edit().clear().commit()
         }
     }
 }

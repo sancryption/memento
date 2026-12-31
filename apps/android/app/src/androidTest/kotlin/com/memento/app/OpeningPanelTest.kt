@@ -6,7 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import com.memento.app.ui.brand.OpeningHourglass
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.test.platform.app.InstrumentationRegistry
 import com.memento.app.ui.brand.OpeningSequenceOverlay
 import com.memento.app.ui.theme.MementoTheme
@@ -44,7 +44,7 @@ class OpeningPanelTest {
         var dismissed = false
         compose.setContent {
             MementoTheme(mode, reducedMotionOverride = true) {
-                OpeningSequenceOverlay(1, onCompleted = { dismissed = true })
+                OpeningSequenceOverlay(onOpenLibrary = { dismissed = true })
             }
         }
         val overlay = compose.onNodeWithTag("opening_sequence_overlay")
@@ -60,7 +60,10 @@ class OpeningPanelTest {
                 assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
             }
         }
-        button.performClick()
+        compose.mainClock.advanceTimeBy(3500)
+        button.assertIsNotEnabled()
+        compose.runOnIdle { assertTrue(!dismissed) }
+        compose.enterAfterDelay()
         compose.runOnIdle { assertTrue(dismissed) }
     }
 }

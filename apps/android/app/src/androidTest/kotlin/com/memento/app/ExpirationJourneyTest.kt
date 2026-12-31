@@ -22,6 +22,7 @@ class ExpirationJourneyTest {
     @Test fun confirmThenDeferThenKeepOnSyntheticCapture() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("disposableFixture") == "true")
         check(android.os.Build.MODEL.contains("sdk", ignoreCase = true))
+        compose.enterIfNeeded()
         val vm = compose.runOnIdle { ViewModelProvider(compose.activity)[MementoViewModel::class.java] }
         fun state() = vm.uiState.value
         compose.waitUntil(20000) { state().captureReady && state().allItems.isNotEmpty() }
@@ -42,7 +43,7 @@ class ExpirationJourneyTest {
         compose.waitUntil(10000) { item().lifecycleVersion == original.lifecycleVersion + 1 }
         val scheduled = item()
         assertTrue(kotlin.math.abs(scheduled.expiresAtEpochMs!! - System.currentTimeMillis() - 10800000L) < 60000)
-        assertEquals(scheduled.expiresAtInstant!!.atZone(ZoneId.of(scheduled.decisionTimezone)).toLocalDate(),
+        assertEquals(scheduled.expiresAtInstant!!.atZone(ZoneId.systemDefault()).toLocalDate(),
             state().timelineGroups.single { scheduled in it.items }.date)
         open()
         tap("Decide later")
