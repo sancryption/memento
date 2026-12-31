@@ -22,6 +22,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import android.content.Intent
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.heightIn
 import android.provider.Settings
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.TextButton
@@ -56,12 +58,13 @@ private fun FloatingPromptSetting() {
     var unavailable by remember { mutableStateOf(false) }
     LifecycleResumeEffect(context) {
         granted = context.overlayAllowed()
+        enabled = granted && prefs.getBoolean("enabled", false)
         onPauseOrDispose {}
     }
     val colors = MementoTheme.colors
     Column(Modifier.padding(horizontal = 20.dp).clip(RoundedCornerShape(22.dp))
         .background(colors.moduleSoft).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch) {
+        Row(Modifier.fillMaxWidth().toggleable(enabled, enabled = granted, role = Role.Switch) {
             enabled = it
             prefs.edit().putBoolean("enabled", it).apply()
         }, verticalAlignment = Alignment.CenterVertically) {
@@ -70,15 +73,15 @@ private fun FloatingPromptSetting() {
         }
         Text("Display over other apps lets Memento ask how long to keep a new capture while you use another app. " +
             "Only the type and count appear. Drag the heading to move it.", style = MementoType.bodySecondary, color = colors.ink)
-        if (enabled) {
+        Column {
             Text(when {
                 granted -> "Display access granted."
                 unavailable -> "Display settings unavailable. Use notifications or Library."
-                else -> "Display access is off. Notifications and Library are still available."
+                else -> "Display access is off. Choose Memento in Android settings to allow it."
             }, style = MementoType.bodySecondary, color = colors.inkMetadata)
             TextButton(onClick = {
                 unavailable = runCatching {
-                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                    context.startActivity(com.memento.app.overlaySettings(context))
                 }.isFailure
             }) { Text("Display over other apps", color = colors.ink) }
         }
@@ -92,7 +95,6 @@ fun SettingsScreen(
     onSetReducedMotion: (Boolean) -> Unit,
     onSetPrivacyBlur: (Boolean) -> Unit,
     onSetTimezone: (String) -> Unit,
-    onReplayIntro: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MementoTheme.colors
@@ -125,9 +127,16 @@ fun SettingsScreen(
         item {
             SettingsGroupLabel("Capture review")
             FloatingPromptSetting()
+            val context = androidx.compose.ui.platform.LocalContext.current
+            TextButton(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                },
+            ) { Text("Manage notifications", color = colors.ink) }
             Text(
-                text = "Allow photo and video access for capture prompts. Android may delay alerts in the background. " +
-                    "If alerts are off, open Library and tap Choose. After a force-stop, reopen Memento to catch up.",
+                text = "Allow photo and video access for prompts. Android may delay alerts. You can always check Review.",
                 style = MementoType.bodySecondary,
                 color = colors.inkMetadata,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -144,31 +153,15 @@ fun SettingsScreen(
                     .clip(RoundedCornerShape(22.dp))
                     .background(colors.module),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        imageVector = if (colors.isDark) MementoIcons.Moon else MementoIcons.Sun,
-                        contentDescription = null,
-                        tint = colors.ink,
-                        modifier = Modifier.size(19.dp),
-                    )
-                    Text(
-                        text = "Theme",
-                        style = MementoType.rowTitle,
-                        color = colors.ink,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Theme", style = MementoType.rowTitle, color = colors.ink)
+                    Column {
                         ThemeMode.entries.forEach { mode ->
                             val active = state.preferences.themeMode == mode
                             Column(
                                 modifier = Modifier
-                                    .clickable { onSetTheme(mode) }
+                                    .fillMaxWidth().heightIn(min = 48.dp)
+                                    .selectable(active, role = Role.RadioButton) { onSetTheme(mode) }
                                     .padding(vertical = 8.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
@@ -205,6 +198,7 @@ fun SettingsScreen(
                 SettingsSwitchRow(
                     icon = MementoIcons.EyeOff,
                     title = "Hide thumbnails",
+                    hint = "Show media details without previews.",
                     checked = state.preferences.privacyBlurThumbnails,
                     onCheckedChange = onSetPrivacyBlur,
                 )
@@ -212,45 +206,16 @@ fun SettingsScreen(
                 SettingsSwitchRow(
                     icon = MementoIcons.Clock,
                     title = "Reduce motion",
+                    hint = "Limit animation when opening Memento.",
                     checked = state.preferences.reducedMotionOverride,
                     onCheckedChange = onSetReducedMotion,
                 )
-                HairlineDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp)
-                        .testTag("settings_replay_intro_button")
-                        .clickable(onClick = onReplayIntro)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        imageVector = MementoIcons.Replay,
-                        contentDescription = null,
-                        tint = colors.ink,
-                        modifier = Modifier.size(19.dp),
-                    )
-                    Text(
-                        text = "Replay opening",
-                        style = MementoType.rowTitle,
-                        color = colors.ink,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        imageVector = MementoIcons.ChevronRight,
-                        contentDescription = null,
-                        tint = colors.inkMetadata,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
             }
         }
 
-        // Dates & cleanup grouped module
+        // Expiration dates grouped module
         item {
-            SettingsGroupLabel("Dates & cleanup")
+            SettingsGroupLabel("Expiration dates")
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -262,7 +227,7 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(58.dp)
+                        .heightIn(min = 58.dp)
                         .clickable { onSetTimezone(commonZones[nextZoneIdx]) }
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -288,63 +253,6 @@ fun SettingsScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                HairlineDivider()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(58.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(
-                        imageVector = MementoIcons.Lock,
-                        contentDescription = null,
-                        tint = colors.ink,
-                        modifier = Modifier.size(19.dp),
-                    )
-                    Text(
-                        text = "Cleanup execution",
-                        style = MementoType.rowTitle,
-                        color = colors.ink,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "Off",
-                        style = MementoType.metadataStrong,
-                        color = colors.inkMetadata,
-                    )
-                }
-            }
-        }
-
-        // About & licenses
-        item {
-            SettingsGroupLabel("About")
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(colors.module)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = "Memento Android · 0.7.0",
-                    style = MementoType.rowTitle,
-                    color = colors.ink,
-                )
-                Text(
-                    text = "Background checks run when Android allows, not to the exact second. Cleanup disabled.",
-                    style = MementoType.metadata,
-                    color = colors.inkSecondary,
-                )
-                Text(
-                    text = "Fonts: Figtree and Atkinson Hyperlegible Next (bundled locally, SIL OFL-1.1). Vault disabled.",
-                    style = MementoType.metadata,
-                    color = colors.inkMetadata,
-                )
             }
         }
     }
@@ -365,6 +273,7 @@ private fun SettingsGroupLabel(text: String) {
 private fun SettingsSwitchRow(
     icon: ImageVector,
     title: String,
+    hint: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
@@ -384,12 +293,10 @@ private fun SettingsSwitchRow(
             tint = colors.ink,
             modifier = Modifier.size(19.dp),
         )
-        Text(
-            text = title,
-            style = MementoType.rowTitle,
-            color = colors.ink,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+            Text(title, style = MementoType.rowTitle, color = colors.ink)
+            Text(hint, style = MementoType.metadata, color = colors.inkMetadata)
+        }
         Switch(
             checked = checked,
             onCheckedChange = null,

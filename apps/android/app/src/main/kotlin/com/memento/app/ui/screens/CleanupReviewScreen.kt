@@ -49,13 +49,6 @@ import com.memento.domain.SyncStatus
 import com.memento.media.ThumbnailLoader
 import com.memento.data.db.*
 
-/**
- * Approved v2.0.0 Read-only Cleanup Review screen:
- * - One calm soft-greige module with small lock icon, "Cleanup disabled",
- *   "Review only. No files will change.", and flat non-interactive gray disabled button.
- * - Flat hairline item rows offering "Inspect" and "Keep forever".
- * - Preserves `review_trash_disabled_button` testTag and fail-closed state.
- */
 @Composable
 fun CleanupReviewScreen(
     state: MementoUiState,
@@ -89,7 +82,7 @@ fun CleanupReviewScreen(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Cleanup Review",
+                    text = "Review",
                     style = MementoType.screenTitle,
                     color = colors.ink,
                 )
@@ -104,7 +97,7 @@ fun CleanupReviewScreen(
             items(pending, key = { "pending-" + it.id }) { capture ->
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
                     Text(capture.displayName, style = MementoType.rowTitle, color = colors.ink)
-                    Text(PresentationFormatters.formatBytes(capture.byteSize),
+                    Text(PresentationFormatters.captureDetails(capture),
                         style = MementoType.metadata, color = colors.inkMetadata)
                     MementoTextAction("Set expiration", { onChoose(capture) },
                         modifier = Modifier.semantics { contentDescription = "Set expiration for ${capture.displayName}" })
@@ -130,58 +123,7 @@ fun CleanupReviewScreen(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
         }
 
-        // Calm soft-greige read-only module
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(colors.module)
-                    .padding(20.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        imageVector = MementoIcons.Lock,
-                        contentDescription = null,
-                        tint = colors.ink,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "Cleanup disabled",
-                        style = MementoType.sectionTitle,
-                        color = colors.ink,
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Review only. No files will change.",
-                    style = MementoType.bodyBase,
-                    color = colors.inkSecondary,
-                )
-                Text(
-                    text = "Trash and restore are unavailable. Android cannot verify the same item throughout approval. Offline review is available.",
-                    style = MementoType.bodyBase,
-                    color = colors.inkSecondary,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                MementoButton(
-                    text = "Move to trash · Disabled",
-                    onClick = {},
-                    variant = MementoButtonVariant.DISABLED,
-                    enabled = false,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("review_trash_disabled_button")
-                        .semantics { stateDescription = "Cleanup disabled" },
-                )
-            }
-        }
-
-        item {
+        if (eligibleItems.isNotEmpty()) item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -190,7 +132,7 @@ fun CleanupReviewScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Waiting for review",
+                    text = "Review required",
                     style = MementoType.sectionTitle,
                     color = colors.ink,
                 )
@@ -202,7 +144,7 @@ fun CleanupReviewScreen(
             }
         }
 
-        if (eligibleItems.isEmpty()) {
+        if (eligibleItems.isEmpty() && pending.isEmpty()) {
             item {
                 Column(
                     modifier = Modifier
@@ -221,19 +163,19 @@ fun CleanupReviewScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = if (state.isLoading) "Checking local items…" else "Nothing due",
+                        text = if (state.isLoading) "Checking local items…" else "No expirations due",
                         style = MementoType.sectionTitle,
                         color = colors.ink,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (state.isLoading) "Loading review queue." else "No expired items need review.",
+                        text = if (state.isLoading) "Loading review queue." else "New captures and expired items will appear here for your decision.",
                         style = MementoType.metadata,
                         color = colors.inkMetadata,
                     )
                 }
             }
-        } else {
+        } else if (eligibleItems.isNotEmpty()) {
             item {
                 HairlineDivider(modifier = Modifier.padding(horizontal = 20.dp))
             }

@@ -50,7 +50,7 @@ import java.time.Instant
  *   (Loading, Available, PrivacyHidden, Unsupported, Missing, PermissionDenied, Failed)
  * - Rounded-top 26dp canvas sheet with drag handle, title, quiet status + size/type,
  *   one yellow primary action ("Choose an expiration") + quiet greige ("Keep forever"),
- *   flat hairline metadata rows, and "No files will change".
+ *   flat hairline metadata rows, and "On this device".
  */
 @Composable
 fun MediaPreviewSheet(
@@ -135,10 +135,10 @@ fun MediaPreviewSheet(
                     )
                 }
                 is PreviewState.Unsupported -> {
-                    DarkStageMessage("Unsupported media", state.reason)
+                    DarkStageMessage("Unsupported media", "Try opening it in your gallery.")
                 }
                 is PreviewState.Failed -> {
-                    DarkStageMessage("Preview unavailable", state.message)
+                    DarkStageMessage("Preview unavailable", "Check photo access and try again.")
                 }
                 is PreviewState.PrivacyHidden -> {
                     Column(
@@ -297,28 +297,14 @@ fun MediaPreviewSheet(
                     value = when {
                         currentItem.keepForever -> "Kept forever"
                         currentItem.expiresAtEpochMs != null ->
-                            PresentationFormatters.formatLocalInstant(currentItem.expiresAtEpochMs!!, currentItem.decisionTimezone)
+                            PresentationFormatters.formatLocalInstant(currentItem.expiresAtEpochMs!!, java.time.ZoneId.systemDefault().id)
                         else -> "Not set"
                     },
                 )
-                if (currentItem.relativePath != null) {
-                    MetadataRow("Folder", currentItem.relativePath!!)
-                }
                 if (currentItem.widthPx != null && currentItem.heightPx != null) {
                     MetadataRow("Dimensions", "${currentItem.widthPx} × ${currentItem.heightPx}")
                 }
-                MetadataRow(
-                    label = "Sync",
-                    value = "${PresentationFormatters.syncStatusLabel(currentItem.syncStatus)} · v${currentItem.lifecycleVersion}",
-                )
-                if (currentItem.expiresAtEpochMs != null && !currentItem.keepForever) {
-                    MetadataRow(
-                        label = "UTC",
-                        value = PresentationFormatters.formatUtcInstant(currentItem.expiresAtEpochMs!!),
-                        technical = true,
-                    )
-                }
-
+                MetadataRow("Availability", PresentationFormatters.availability(currentItem))
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -330,7 +316,7 @@ fun MediaPreviewSheet(
                         onClick = onClose,
                     )
                     Text(
-                        text = "No files will change",
+                        text = "On this device",
                         style = MementoType.metadata,
                         color = colors.inkMetadata,
                     )

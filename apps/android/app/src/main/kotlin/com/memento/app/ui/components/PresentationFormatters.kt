@@ -6,6 +6,7 @@ import com.memento.domain.LifecycleState
 import com.memento.domain.MediaItem
 import com.memento.domain.ObservationAvailability
 import com.memento.domain.SyncStatus
+import com.memento.domain.captureLabel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -33,6 +34,23 @@ object PresentationFormatters {
     private val weekdayShortDateFormatter = DateTimeFormatter.ofPattern("EEE · MMM d", Locale.US)
     private val dateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm", Locale.US)
     private val utcFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'", Locale.US)
+
+    fun captureDetails(item: MediaItem): String = buildString {
+        append(item.captureLabel())
+        append(" · ").append(formatBytes(item.byteSize))
+        if (item.dateAddedEpochMs > 0) {
+            append("\n").append(formatLocalInstant(item.dateAddedEpochMs, ZoneId.systemDefault().id))
+        }
+    }
+
+    fun availability(item: MediaItem): String = when (item.availability) {
+        ObservationAvailability.AVAILABLE -> "Available on this device"
+        ObservationAvailability.MISSING -> "Missing on device"
+        ObservationAvailability.PERMISSION_REQUIRED -> "Permission required"
+        ObservationAvailability.PENDING -> "Checking availability"
+        ObservationAvailability.EXCLUDED -> "Excluded"
+        ObservationAvailability.UNAVAILABLE -> "Currently unavailable"
+    }
 
     fun formatBytes(bytes: Long?): String {
         if (bytes == null || bytes < 0L) return "Size unknown"
@@ -81,7 +99,7 @@ object PresentationFormatters {
         if (item.syncStatus == SyncStatus.CONFLICT) return "Conflict needs review"
         if (status == ExpirationStatus.ELIGIBLE_FOR_CLEANUP) return "Review required"
         val expires = item.expiresAtInstant ?: return "Not scheduled"
-        val zone = ExpirationResolver.parseZoneId(item.decisionTimezone) ?: ZoneId.systemDefault()
+        val zone = ZoneId.systemDefault()
         val expDate = expires.atZone(zone).toLocalDate()
         val today = now.atZone(zone).toLocalDate()
         return when {
@@ -104,7 +122,7 @@ object PresentationFormatters {
         if (item.syncStatus == SyncStatus.CONFLICT) {
             return StatusPresentation("Conflict needs review", StatusVisualKind.REVIEW_WARNING_ICON)
         }
-        if (item.isNewlyDetected) return StatusPresentation("Pending decision", StatusVisualKind.NEUTRAL_DOT)
+        if (item.isNewlyDetected) return StatusPresentation("Needs a decision", StatusVisualKind.NEUTRAL_DOT)
         return when (ExpirationResolver.computeExpirationStatus(item, now)) {
             ExpirationStatus.ELIGIBLE_FOR_CLEANUP ->
                 StatusPresentation("Review required", StatusVisualKind.REVIEW_WARNING_ICON)

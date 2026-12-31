@@ -27,13 +27,13 @@ data class MediaPermissionSnapshot(
     val statusDescription: String
         get() = when (accessLevel) {
             PermissionAccessLevel.FULL_ACCESS ->
-                "Memento reads local metadata only. No photos or videos leave this device."
+                "Memento can find new captures. Photos and videos stay on your phone."
             PermissionAccessLevel.SELECTED_MEDIA_ONLY ->
-                "Android 14+ selected-access mode is active. Memento can only observe items you explicitly selected."
+                "Only the photos and videos you choose appear here."
             PermissionAccessLevel.DENIED ->
-                "Grant photo and video access (or choose selected items) to discover local media. Memento stays usable without access."
+                "Allow access to find new captures, or choose individual photos and videos."
             PermissionAccessLevel.TEMPORARILY_UNAVAILABLE ->
-                "Storage or MediaStore access is currently unavailable. Existing local metadata is preserved."
+                "Your photos are unavailable right now. Saved details are still here."
         }
 }
 

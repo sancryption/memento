@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,18 +107,9 @@ class MainActivity : ComponentActivity() {
                 return@setContent
             }
             val state by viewModel.uiState.collectAsStateWithLifecycle()
-            androidx.compose.runtime.LaunchedEffect(state.captureReady, state.showOpeningOverlay, state.pendingCaptures.isEmpty()) {
-                if (state.captureReady && !state.showOpeningOverlay && state.pendingCaptures.isEmpty()) {
-                    val prefs = getSharedPreferences("capture_alerts", MODE_PRIVATE)
-                    if (!prefs.getBoolean("asked", false) &&
-                        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-                        android.content.pm.PackageManager.PERMISSION_GRANTED
-                    ) {
-                        prefs.edit().putBoolean("asked", true).apply()
-                        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                }
-            }
+            var setup by rememberSaveable { mutableStateOf(false) }
+            var launching by rememberSaveable { mutableStateOf(intent.action == Intent.ACTION_MAIN) }
+            val opening = state.showOpeningOverlay || launching
             val systemDark = isSystemInDarkTheme()
             val isDark = when (state.preferences.themeMode) {
                 ThemeMode.SYSTEM -> systemDark
@@ -125,10 +117,38 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
 
+            // The app theme can differ from Android's system theme.
+            androidx.compose.runtime.SideEffect {
+                val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = !isDark
+                // The opening wave uses the opposite surface from the rest of the screen.
+                bars.isAppearanceLightNavigationBars = if (opening) isDark else !isDark
+            }
             MementoTheme(
                 themeMode = state.preferences.themeMode,
                 reducedMotionOverride = state.preferences.reducedMotionOverride,
             ) {
+                if (!state.openingReady) {
+                    androidx.activity.compose.BackHandler { }
+                    Box(Modifier.fillMaxSize().background(MementoTheme.colors.canvas))
+                    return@MementoTheme
+                }
+                if (opening) {
+                    OpeningSequenceOverlay(autoEnter = !state.showOpeningOverlay, onOpenLibrary = {
+                        launching = false
+                        setup = state.showOpeningOverlay || !captureAccessComplete()
+                        if (state.showOpeningOverlay) viewModel.completeOnboarding()
+                    })
+                    return@MementoTheme
+                }
+                if (setup) {
+                    CapturePermissionSetup(
+                        requestMedia = { mediaPermissionLauncher.launch(MediaPermissionInspector.requiredPermissions()) },
+                        requestNotifications = { notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS) },
+                        onDone = { setup = false },
+                    )
+                    return@MementoTheme
+                }
                 MementoAppShell(
                     viewModel = viewModel,
                     reviewRequested = reviewRequested,
@@ -156,6 +176,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        syncFloatingAccess()
         viewModel.refreshPermissionsAndReconcile(forceFull = true)
     }
 
@@ -182,10 +203,9 @@ private fun MementoAppShell(
 
     androidx.activity.compose.BackHandler(
         enabled = activeDestination != AppDestination.LIBRARY || state.selectedItemIds.isNotEmpty() ||
-            state.showOpeningOverlay || state.previewState != com.memento.domain.PreviewState.None,
+            state.previewState != com.memento.domain.PreviewState.None,
     ) {
         when {
-            state.showOpeningOverlay -> viewModel.dismissOpeningSequence()
             state.previewState != com.memento.domain.PreviewState.None -> viewModel.closePreview()
             state.selectedItemIds.isNotEmpty() -> viewModel.clearSelection()
             else -> activeDestination = AppDestination.LIBRARY
@@ -243,12 +263,6 @@ private fun MementoAppShell(
                             onOpenPhotoPicker = onOpenPhotoPicker,
                             onOpenFolder = onOpenFolder,
                             onReconcileNow = { viewModel.refreshPermissionsAndReconcile() },
-                            onSyncNow = viewModel::triggerSyncNow,
-                            onReviewConflict = viewModel::reviewConflict,
-                            onDismissConflict = viewModel::dismissConflict,
-                            onSaveBackendUrl = viewModel::setBackendBaseUrl,
-                            onSignInAndRegister = viewModel::signInAndRegisterDevice,
-                            onSignOut = viewModel::signOut,
                         )
                         AppDestination.SETTINGS -> SettingsScreen(
                             state = state,
@@ -256,7 +270,6 @@ private fun MementoAppShell(
                             onSetReducedMotion = viewModel::setReducedMotionOverride,
                             onSetPrivacyBlur = viewModel::setPrivacyBlur,
                             onSetTimezone = viewModel::setDecisionTimezone,
-                            onReplayIntro = viewModel::replayOpeningSequence,
                         )
                     }
                 }
@@ -273,7 +286,7 @@ private fun MementoAppShell(
 
         // Quiet status / error toast positioned cleanly above the floating dock
         val bannerText = state.errorMessage ?: state.statusBanner
-        if (bannerText != null && !state.showOpeningOverlay) {
+        if (bannerText != null) {
             val isError = state.errorMessage != null
             Row(
                 modifier = Modifier
@@ -283,7 +296,8 @@ private fun MementoAppShell(
                     .padding(start = 20.dp, end = 20.dp, bottom = 94.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (isError) colors.danger else colors.chromeDark)
-                    .clickable { viewModel.clearBanner() }
+                    .heightIn(min = 48.dp)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { viewModel.clearBanner() }
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -325,7 +339,6 @@ private fun MementoAppShell(
                 suggestedId = suggestion.first
                 suggestedChoice = suggestion.second
                 activeDestination = AppDestination.REVIEW
-                viewModel.dismissOpeningSequence()
                 viewModel.clearSelection()
                 viewModel.closePreview()
                 viewModel.closeExpirationSheet()
@@ -334,15 +347,12 @@ private fun MementoAppShell(
             }
         }
         val queue = if (state.captureReady) state.pendingCaptures else emptyList()
-        androidx.compose.runtime.LaunchedEffect(state.showOpeningOverlay, state.promptId) {
-            if (state.showOpeningOverlay && state.promptId != null) viewModel.dismissOpeningSequence()
-        }
         fun finishPrompt() {
             suggestedId = null
             suggestedChoice = null
             viewModel.dismissPrompt()
         }
-        val automatic = !reviewRequested && !state.showOpeningOverlay &&
+        val automatic = !reviewRequested &&
             state.previewState == com.memento.domain.PreviewState.None && state.selectedItemIds.isEmpty()
         val trigger = suggestedId ?: state.promptId
         val target = state.expirationTargetItem ?: queue.singleOrNull { it.id == trigger && automatic }
@@ -368,14 +378,6 @@ private fun MementoAppShell(
                     finishPrompt()
                     viewModel.closeExpirationSheet()
                 },
-            )
-        }
-
-        // Approved opening sequence overlay
-        if (state.showOpeningOverlay) {
-            OpeningSequenceOverlay(
-                replayKey = state.openingReplayKey,
-                onCompleted = viewModel::dismissOpeningSequence,
             )
         }
     }

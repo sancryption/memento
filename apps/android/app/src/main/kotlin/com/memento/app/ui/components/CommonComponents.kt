@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -227,7 +228,7 @@ fun MementoButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(bg)
             .clickable(enabled = enabled && effectiveVariant != MementoButtonVariant.DISABLED, onClick = onClick)
@@ -249,8 +250,6 @@ fun MementoButton(
             text = text,
             style = MementoType.button,
             color = fg,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -306,7 +305,7 @@ fun MementoTextAction(
     Column(
         modifier = modifier
             .width(IntrinsicSize.Max)
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 4.dp)
             .semantics { role = Role.Button },
@@ -317,7 +316,6 @@ fun MementoTextAction(
             text = text,
             style = MementoType.button,
             color = inkColor,
-            maxLines = 1,
         )
         Spacer(modifier = Modifier.height(2.dp))
         Box(
@@ -384,16 +382,17 @@ fun FloatingBottomNavDock(
     modifier: Modifier = Modifier,
 ) {
     val colors = MementoTheme.colors
-    Box(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(start = 16.dp, end = 16.dp, bottom = 18.dp),
     ) {
+        val showLabels = maxWidth >= 288.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.05f
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .heightIn(min = 64.dp)
                 .shadow(
                     elevation = 14.dp,
                     shape = RoundedCornerShape(999.dp),
@@ -415,7 +414,7 @@ fun FloatingBottomNavDock(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("nav_${dest.name.lowercase()}")
                         .clip(RoundedCornerShape(999.dp))
                         .clickable { onSelect(dest) }
@@ -457,7 +456,7 @@ fun FloatingBottomNavDock(
                         }
                     }
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(
+                    if (showLabels) Text(
                         text = dest.label,
                         style = MementoType.navLabel,
                         color = labelColor,

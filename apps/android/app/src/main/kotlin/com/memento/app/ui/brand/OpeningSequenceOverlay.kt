@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,35 +65,55 @@ import kotlinx.coroutines.launch
  * - Masked tagline ("Review before cleanup") & "Memento" wordmark reveal
  * - Expanding hairline rule
  * - Contrasting base wave with yellow "Open Library" action
- * - Always skippable (Skip button or Back), replayable from Settings, instant under reduced motion
  */
 @Composable
 fun OpeningSequenceOverlay(
-    replayKey: Int,
-    onCompleted: () -> Unit,
+    onOpenLibrary: () -> Unit,
     modifier: Modifier = Modifier,
+    autoEnter: Boolean = false,
 ) {
     val colors = MementoTheme.colors
-    val reducedMotion = MementoTheme.reducedMotion
+    val played = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val restored = remember { played.value }
+    androidx.compose.runtime.SideEffect { played.value = true }
+    val reducedMotion = MementoTheme.reducedMotion || restored
     val scope = rememberCoroutineScope()
 
-    val taglineReveal = remember(replayKey) { Animatable(if (reducedMotion) 0f else 1f) }
-    val wordmarkReveal = remember(replayKey) { Animatable(if (reducedMotion) 0f else 1f) }
-    val blobProgress = remember(replayKey) { Animatable(if (reducedMotion) 1f else 0f) }
-    val waveProgress = remember(replayKey) { Animatable(if (reducedMotion) 1f else 0f) }
-    val ruleScale = remember(replayKey) { Animatable(if (reducedMotion) 1f else 0f) }
-    val subtitleAlpha = remember(replayKey) { Animatable(if (reducedMotion) 1f else 0f) }
-    val footerAlpha = remember(replayKey) { Animatable(if (reducedMotion) 1f else 0f) }
-    val footerOffset = remember(replayKey) { Animatable(if (reducedMotion) 0f else 1f) }
-    val curtainExit = remember(replayKey) { Animatable(0f) }
+    val taglineReveal = remember { Animatable(if (reducedMotion) 0f else 1f) }
+    val wordmarkReveal = remember { Animatable(if (reducedMotion) 0f else 1f) }
+    val blobProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val waveProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val ruleScale = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val subtitleAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val footerAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val footerOffset = remember { Animatable(if (reducedMotion) 0f else 1f) }
+    val curtainExit = remember { Animatable(0f) }
 
-    var isExiting by remember(replayKey) { mutableStateOf(false) }
+    var isExiting by remember { mutableStateOf(false) }
 
-    fun triggerDismiss() {
-        if (isExiting) return
+    var remaining by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableLongStateOf(3_800L) }
+    val ready = remaining == 0L
+    val currentEnter by androidx.compose.runtime.rememberUpdatedState(onOpenLibrary)
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        var started: Long? = null
+        val timer = scope.launch {
+            androidx.compose.runtime.withFrameNanos { }
+            started = android.os.SystemClock.elapsedRealtime()
+            kotlinx.coroutines.delay(remaining)
+            remaining = 0L
+            if (autoEnter) currentEnter()
+        }
+        onPauseOrDispose {
+            timer.cancel()
+            started?.let { remaining = (remaining - (android.os.SystemClock.elapsedRealtime() - it)).coerceAtLeast(0L) }
+        }
+    }
+
+    fun enterLibrary() {
+        if (!ready || isExiting) return
         isExiting = true
         if (reducedMotion) {
-            onCompleted()
+            onOpenLibrary()
             return
         }
         scope.launch {
@@ -102,15 +124,13 @@ fun OpeningSequenceOverlay(
                     easing = MementoMotion.Editorial,
                 ),
             )
-            onCompleted()
+            onOpenLibrary()
         }
     }
 
-    BackHandler(enabled = !isExiting) {
-        triggerDismiss()
-    }
+    BackHandler { /* Only Open Library completes onboarding. */ }
 
-    LaunchedEffect(replayKey, reducedMotion) {
+    LaunchedEffect(reducedMotion) {
         if (reducedMotion) {
             taglineReveal.snapTo(0f)
             wordmarkReveal.snapTo(0f)
@@ -204,34 +224,15 @@ fun OpeningSequenceOverlay(
             drawPath(path = path, color = if (colors.isDark) MementoTheme.palette(false).canvas else colors.chromeDark)
         }
 
-        // Top-right Skip action (>= 48dp touch target, immediately interactive)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .safeDrawingPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-                .testTag("opening_skip_button")
-                .clip(RoundedCornerShape(999.dp))
-                .clickable(onClick = ::triggerDismiss)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = "Skip opening animation"
-                },
-        ) {
-            Text(
-                text = "Skip",
-                style = MementoType.button,
-                color = colors.ink,
-            )
-        }
-
         // Centered choreography column
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 28.dp)
-                .padding(bottom = 84.dp),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 68.dp, bottom = 152.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -302,7 +303,7 @@ fun OpeningSequenceOverlay(
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(
+            if (!autoEnter) Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -310,7 +311,7 @@ fun OpeningSequenceOverlay(
                     .clip(RoundedCornerShape(14.dp))
                     .background(colors.accent)
                     .then(if (colors.isDark) Modifier.border(2.dp, colors.accent, RoundedCornerShape(14.dp)) else Modifier)
-                    .clickable(onClick = ::triggerDismiss)
+                    .clickable(enabled = ready && !isExiting) { enterLibrary() }
                     .padding(horizontal = 20.dp)
                     .semantics {
                         role = Role.Button
@@ -336,7 +337,7 @@ fun OpeningSequenceOverlay(
             Text(
                 text = "Expiration means review only",
                 style = MementoType.navLabel,
-                color = if (colors.isDark) Color(0xFFE2DFD6) else colors.chromeDarkMuted,
+                color = if (colors.isDark) MementoTheme.palette(false).ink else colors.chromeDarkMuted,
                 textAlign = TextAlign.Center,
             )
         }

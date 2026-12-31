@@ -3,13 +3,14 @@ package com.memento.app
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.assertIsNotEnabled
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -45,6 +46,106 @@ class IsolatedReviewTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun onlyOpenLibraryEntersWithReducedMotion() {
+        val theme = mutableStateOf(ThemeMode.LIGHT)
+        var entered = 0
+        compose.setContent {
+            MementoTheme(theme.value, reducedMotionOverride = true) {
+                com.memento.app.ui.brand.OpeningSequenceOverlay(
+                    onOpenLibrary = { entered++ },
+                )
+            }
+        }
+        compose.onNodeWithTag("opening_skip_button").assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(0, entered)
+            theme.value = ThemeMode.DARK
+        }
+        compose.onNodeWithTag("opening_enter_button").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        captureEvidence("opening_dark")
+        compose.enterAfterDelay()
+        compose.runOnIdle {
+            assertEquals(1, entered)
+        }
+    }
+
+    @Test
+    fun localDecisionsReachLibraryTimelineAndReview() {
+        val zone = java.time.ZoneId.systemDefault()
+        val now = java.time.Instant.now()
+        val loader = ThumbnailLoader(context)
+        val page = mutableStateOf("library")
+        val screen = mutableStateOf(MementoUiState())
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, com.memento.data.db.MementoDatabase::class.java).build()
+        val repository = com.memento.data.MediaRepository(db)
+        fun addCapture(n: Long) = runBlocking {
+            val time = now.toEpochMilli() + n
+            db.observedMediaDao().insert(com.memento.data.db.ObservedMediaEntity(
+                db.owner, "capture-$n", "synthetic-$n", "content://fixture/$n", "fixture", n,
+                "Screenshot $n.png", "image/png", "IMAGE", 240000, 1080, 2400, null, "Pictures/Screenshots/",
+                time, time, n, "AWAITING_DECISION", 1, 1, false, false, null, zone.id,
+                "AVAILABLE", "LOCAL_ONLY", true, time, time,
+            ))
+        }
+        fun refresh() {
+            val items = runBlocking { repository.observeMediaItems().first() }
+            screen.value = MementoUiState(
+                isLoading = false, captureReady = true, allItems = items, filteredItems = items,
+                pendingCaptures = runBlocking { repository.pendingCaptures() },
+                counts = LibraryProjector.computeCounts(items, now), now = now,
+                timelineGroups = LibraryProjector.groupByExpirationDate(items, zone, now),
+                permissionSnapshot = MediaPermissionInspector.classify(
+                    sdkInt = 35, imagesGranted = true, videosGranted = true, userSelectedGranted = false,
+                ),
+            )
+        }
+        try {
+            addCapture(1)
+            val first = runBlocking { repository.pendingCaptures().single() }
+            runBlocking {
+                repository.assignExpiration(first.id, ExpirationPreset.TONIGHT, zone.id,
+                    expectedVersion = first.lifecycleVersion, now = now).getOrThrow()
+            }
+            refresh()
+            compose.setContent {
+                val state = screen.value
+                MementoTheme(ThemeMode.LIGHT, reducedMotionOverride = true) {
+                    when (page.value) {
+                        "library" -> com.memento.app.ui.screens.LibraryScreen(
+                            state, loader, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                            modifier = androidx.compose.ui.Modifier.safeDrawingPadding(),
+                        )
+                        "timeline" -> com.memento.app.ui.screens.TimelineScreen(state, loader, {}, {}, {}, androidx.compose.ui.Modifier.safeDrawingPadding())
+                        else -> CleanupReviewScreen(state, loader, {}, {}, androidx.compose.ui.Modifier.safeDrawingPadding())
+                    }
+                }
+            }
+            compose.onNodeWithTag("gallery_tile_" + first.id).performScrollTo().assertIsDisplayed()
+            captureEvidence("scheduled_library")
+            compose.runOnIdle { page.value = "timeline" }
+            compose.onNodeWithTag("timeline_screen").performScrollToNode(androidx.compose.ui.test.hasText(first.displayName))
+            captureEvidence("scheduled_timeline")
+            addCapture(2)
+            refresh()
+            compose.runOnIdle { page.value = "review" }
+            val pending = screen.value.pendingCaptures.single()
+            compose.onNodeWithText(pending.displayName).assertIsDisplayed()
+            captureEvidence("second_capture")
+            runBlocking { repository.markKeepForever(pending.id, expectedVersion = pending.lifecycleVersion).getOrThrow() }
+            refresh()
+            assertTrue(screen.value.pendingCaptures.isEmpty())
+            assertTrue(screen.value.allItems.single { it.id == pending.id }.keepForever)
+            assertEquals(first.id, screen.value.timelineGroups.single().items.single().id)
+            compose.runOnIdle { page.value = "library" }
+            compose.onNodeWithTag("gallery_tile_" + pending.id).performScrollTo().assertIsDisplayed()
+            captureEvidence("kept_library")
+            runBlocking { assertTrue(db.cleanupJournal().observe().first().isEmpty()) }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun reviewSelectsOnlyTheRequestedPendingCapture() {
         val item = MediaItem(
             "test", "synthetic", "content://fixture/test", "fixture", 1L, "test.png",
@@ -60,7 +161,7 @@ class IsolatedReviewTest {
         val loader = ThumbnailLoader(context)
         compose.setContent {
             MementoTheme(ThemeMode.LIGHT, reducedMotionOverride = true) {
-                CleanupReviewScreen(state, loader, {}, {}, onChoose = { chosen = it })
+                CleanupReviewScreen(state, loader, {}, {}, androidx.compose.ui.Modifier.safeDrawingPadding(), onChoose = { chosen = it })
             }
         }
         compose.onNodeWithContentDescription("Set expiration for second.png")
@@ -121,6 +222,7 @@ class IsolatedReviewTest {
         compose.onNodeWithText("Custom").performScrollTo().performClick()
         compose.onNodeWithTag("expiration_time").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Save schedule").performScrollTo().assertIsDisplayed()
+        captureEvidence("custom_expiration")
         compose.runOnIdle { kept = false }
         compose.onNodeWithText("Decide later").performScrollTo().performClick()
         compose.runOnIdle {
@@ -232,15 +334,16 @@ class IsolatedReviewTest {
                 MementoTheme(mode.value, reducedMotionOverride = true) {
                     check(MementoTheme.reducedMotion)
                     check(MementoTheme.colors == if (mode.value == ThemeMode.LIGHT) WarmPaperColors else QuietObsidianColors)
-                    CleanupReviewScreen(state, loader, {}, {})
+                    CleanupReviewScreen(state, loader, {}, {}, androidx.compose.ui.Modifier.safeDrawingPadding())
                 }
             }
         }
         for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             compose.runOnIdle { mode.value = theme }
             compose.onNodeWithTag("cleanup_review_screen")
-                .performScrollToNode(hasTestTag("review_trash_disabled_button"))
-            compose.onNodeWithTag("review_trash_disabled_button").assertIsDisplayed().assertIsNotEnabled()
+                .performScrollToNode(androidx.compose.ui.test.hasText("No expirations due"))
+            captureEvidence("review_" + theme.name.lowercase())
+            compose.onNodeWithTag("review_trash_disabled_button").assertDoesNotExist()
         }
     }
 }
